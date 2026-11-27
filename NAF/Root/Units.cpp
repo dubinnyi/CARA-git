@@ -27,10 +27,10 @@ using namespace Root;
 const void* Root::null_pointer = 0;
 
 const double Math::Pi = 3.14159265359;
-const UInt32 Math::maxULong = ULONG_MAX;
+const UInt32 Math::maxULong = UINT_MAX;
 const UInt32 Math::minULong = 0;
-const Int32 Math::maxLong = LONG_MAX;
-const Int32 Math::minLong = LONG_MIN;
+const Int32 Math::maxLong = INT_MAX;
+const Int32 Math::minLong = INT_MIN;
 const UInt16 Math::maxUShort	= USHRT_MAX;
 const UInt16 Math::minUShort = 0;
 const Int16 Math::maxShort = SHRT_MAX;

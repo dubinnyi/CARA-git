@@ -20,11 +20,12 @@
 
 #include "SymbolString.h"
 #include <limits.h>
+#include <QHash>
 using namespace Root;
 
 uint qHash( const Root::SymbolString& s ) 
 { 
-	return (uint) s.data(); 
+	return ::qHash( quint64( reinterpret_cast<quintptr>( s.data() ) ) ); 
 }
 
 // TODO Threadsafe

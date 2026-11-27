@@ -226,7 +226,7 @@ int LuaWidgetStack2::addWidget(lua_State *L)
 {
 	Q3WidgetStack* obj = QtObject<Q3WidgetStack>::check( L, 1 );
 	QWidget* w = QtObject<QWidget>::check( L, 2 );
-	obj->addWidget( w, int( w ) );
+	obj->addWidget( w );
 	return 0;
 }
 
@@ -293,8 +293,7 @@ int LuaMultiLineEdit2::insertLine(lua_State *L)
 int LuaMultiLineEdit2::setAlignment(lua_State *L)
 {
 	Q3MultiLineEdit* obj = QtObject<Q3MultiLineEdit>::check( L, 1 );
-	Qt::Alignment f;
-	f &= luaL_checkinteger( L, 2 );
+	Qt::Alignment f( int( luaL_checkinteger( L, 2 ) ) );
 	obj->setAlignment( f );
 	return 0;
 }

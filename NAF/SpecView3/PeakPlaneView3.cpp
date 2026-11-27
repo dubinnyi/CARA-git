@@ -533,7 +533,7 @@ bool PeakPlaneView3::formatSelection( QByteArray & s, PeakPlaneView3* v, int lim
     if( v->d_found != 0 && v->d_found != int(sel.size()) && sel.size() == 1 )
         str.sprintf( "Found %d peaks, one selected: ", v->d_found );
 	else
-		str.sprintf( "Selected %d peaks: ", sel.size() );
+		str.sprintf( "Selected %d peaks: ", int( sel.size() ) );
 	int i = 0;
 	PeakPlaneView3::Selection::const_iterator p;
 	PeakSpace* ps = v->getModel();

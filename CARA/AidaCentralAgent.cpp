@@ -874,7 +874,7 @@ void AidaCentralAgent::importAtomList(Project* pro, EasyProtonList* pl, bool fra
 		}
 		Root::MessageLog::inst()->warning( "Import Atom List", str );
 		str.sprintf( "The atom list contains %d spins which are already defined in project. "
-			"Continue anyway?", doubles.size() );
+			"Continue anyway?", int( doubles.size() ) );
 		if( QMessageBox::warning( this, "Import Atom List", str, 
 			"&Import", "&Cancel", QString::null, 1, 1 ) != 0 )		
 			return;	// Cancel
@@ -1001,7 +1001,7 @@ void AidaCentralAgent::importAtomList(Project* pro, EasyProtonList* pl, bool fra
 		Root::MessageLog::inst()->warning( "Import Atom List", str );
 		str.sprintf( "%d spins could not be assigned to their spin system "
 			"due to label uniqueness violation. Check message log for details.", 
-			doubles.size() );
+			int( doubles.size() ) );
 		QMessageBox::warning( this, "Import Atom List", 
 			str, "&OK" );
 	}

@@ -846,7 +846,7 @@ bool SpectrumListView::importAlias(QWidget* w, PointSet* ps, Spec::Project* pro,
 	{
 		str.sprintf( "Cannot import. There are %d ambiguous shifts for "
 			"the following atom numbers (see message log):\n", 
-			ambig.size() );
+			int( ambig.size() ) );
 		for( p3 = ambig.begin(); p3 != ambig.end(); ++p3 )
 		{
 			str += QString().setNum( (*p3) );
@@ -860,7 +860,7 @@ bool SpectrumListView::importAlias(QWidget* w, PointSet* ps, Spec::Project* pro,
 	{
 		str.sprintf( "Cannot import. The %d following atom numbers "
 			"have another atom type than the referenced spin (see message log):\n", 
-			wrongColor.size() );
+			int( wrongColor.size() ) );
 		for( p3 = wrongColor.begin(); p3 != wrongColor.end(); ++p3 )
 		{
 			str += QString().setNum( (*p3) );
@@ -878,7 +878,7 @@ bool SpectrumListView::importAlias(QWidget* w, PointSet* ps, Spec::Project* pro,
 			return false;	// Cancel
 	}else if( !ali.empty() )
 	{
-		str.sprintf( "Do you really want to import %d alias shifts? Cannot be undone!", ali.size() );
+		str.sprintf( "Do you really want to import %d alias shifts? Cannot be undone!", int( ali.size() ) );
 		if( QMessageBox::warning( w, "Import Alias Shifts", str, "&Import", "&Cancel", QString::null, 1, 1 ) != 0 )		
 			return false;	// Cancel
 	}else
@@ -955,7 +955,7 @@ bool SpectrumListView::importLinks(QWidget* w, PointSet* ps, Spec::Project* pro,
 	{
 		str.sprintf( "Cannot import. The %d following atom numbers "
 			"have another atom type than the referenced spin (see message log):\n", 
-			wrongColor.size() );
+			int( wrongColor.size() ) );
 		for( p3 = wrongColor.begin(); p3 != wrongColor.end(); ++p3 )
 		{
 			str += QString().setNum( (*p3) );

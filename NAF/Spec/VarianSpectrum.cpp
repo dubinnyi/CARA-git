@@ -54,20 +54,20 @@ using namespace Spec;
 /* Used at start of each data file (FIDs, spectra, 2D) */
 struct datafilehead
 {
-	long nblocks; /* number of blocks in file */
-	long ntraces; /* number of traces per block */
-	long np; /* number of elements per trace (16-bit integers, 32-bit integers, 
+	Root::Int32 nblocks; /* number of blocks in file */
+	Root::Int32 ntraces; /* number of traces per block */
+	Root::Int32 np; /* number of elements per trace (16-bit integers, 32-bit integers, 
 				or 32-bit floating point numbers) in one trace. It is equal to 
 				twice the number of complex data points. */
-	long ebytes; /* number of bytes per element, 
+	Root::Int32 ebytes; /* number of bytes per element, 
 					either 2 (for 16-bit integers in single
 					precision FIDs) or 4 (for all others). */
-	long tbytes; /* number of bytes per trace, np*ebytes */
-	long bbytes; /* number of bytes per block, (ntraces*tbytes + nbheaders*sizeof(struct
+	Root::Int32 tbytes; /* number of bytes per trace, np*ebytes */
+	Root::Int32 bbytes; /* number of bytes per block, (ntraces*tbytes + nbheaders*sizeof(struct
 					datablockhead)). The size of the datablockhead structure is 28 bytes. */
-	short vers_id; /* software version, file_id status bits */
-	short status; /* status of whole file. Bits below. */
-	long nbheaders; /* number of block headers per block */
+	Root::Int16 vers_id; /* software version, file_id status bits */
+	Root::Int16 status; /* status of whole file. Bits below. */
+	Root::Int32 nbheaders; /* number of block headers per block */
 };
 
 /*
@@ -95,11 +95,11 @@ Bits 7.14: file header status bits (bits 10 and 15 are unused):
 /* Each file block contains the following header */
 struct datablockhead
 {
-	short scale; /* scaling factor */
-	short status; /* status of data in block */
-	short index; /* block index */
-	short mode; /* mode of data in block */
-	long ctcount; /* ct value for FID */
+	Root::Int16 scale; /* scaling factor */
+	Root::Int16 status; /* status of data in block */
+	Root::Int16 index; /* block index */
+	Root::Int16 mode; /* mode of data in block */
+	Root::Int32 ctcount; /* ct value for FID */
 	float lpval; /* f2 (2D-f1) left phase in phasefile */
 	float rpval; /* f2 (2D-f1) right phase in phasefile */
 	float lvl; /* level drift correction */
@@ -118,11 +118,11 @@ below (all other bits must be zero):
 
 struct hypercmplxbhead
 {
-	short s_spare1; /* short word: spare */
-	short status; /* status word for block header */
-	short s_spare2; /* short word: spare */
-	short s_spare3; /* short word: spare */
-	long l_spare1; /* long word: spare */
+	Root::Int16 s_spare1; /* short word: spare */
+	Root::Int16 status; /* status word for block header */
+	Root::Int16 s_spare2; /* short word: spare */
+	Root::Int16 s_spare3; /* short word: spare */
+	Root::Int32 l_spare1; /* long word: spare */
 	float lpval1; /* 2D-f2 left phase */
 	float rpval1; /* 2D-f2 right phase */
 	float f_spare1; /* float word: spare */

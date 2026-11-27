@@ -109,8 +109,8 @@ public:
 
 	FILE* d_file;
 	Root::Byte* d_start;
-	int d_size;
-	int d_cursor;
+	Root::Int64 d_size;
+	Root::Int64 d_cursor;
 	bool d_ok;
 };
 
@@ -119,8 +119,9 @@ _MappedFileImp::_MappedFileImp(const char * path, bool readwrite)
 	d_file = ::fopen( path, readwrite ? "r+b" : "rb" );
 	if( d_file == 0 )
 		throw Root::Exception( "Cannot open file ", path );
-    ::fseek( d_file, 0, 2 );
-    d_size = ::ftell( d_file );
+    ::fseeko( d_file, 0, SEEK_END );
+    d_size = ::ftello( d_file );
+    d_cursor = 0;
 
     d_start = (Root::Byte*) ::mmap( 0, d_size, PROT_READ, MAP_PRIVATE, fileno( d_file ), 0 );
 	if( d_start == (void*) -1L )
@@ -186,7 +187,7 @@ bool MappedFile::isOk() const
 
 void MappedFile::read(Root::Byte * buffer, Root::UInt32 length) // not used
 {
-    if( ( d_this->d_cursor + int(length) ) > d_this->d_size )
+    if( ( d_this->d_cursor + Root::Int64(length) ) > d_this->d_size )
 		d_this->d_ok = false; // Error: Index überschreitet Dateigrösse
 	else
 	{

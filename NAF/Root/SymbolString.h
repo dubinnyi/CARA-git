@@ -41,7 +41,7 @@ namespace Root
 	class SymbolString  
 	{
 	public:
-		typedef Root::UInt32 Symbol;
+		typedef quintptr Symbol;
 
 		SymbolString();
 		SymbolString( const QString& );
@@ -69,7 +69,7 @@ namespace Root
 		const char* data() const { return d_str; }
 		bool empty() const { return d_str == 0 || *d_str == 0; }
 		bool isNull() const { return d_str == 0 || *d_str == 0; }
-		Symbol getSymbol() const { return (Symbol) d_str; } // RISK
+		Symbol getSymbol() const { return reinterpret_cast<Symbol>( d_str ); } // RISK
 	private:
 		const char* d_str;
 	};

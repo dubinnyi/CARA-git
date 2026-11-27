@@ -1122,7 +1122,7 @@ void MonoScope::handleCheckPeakDoubles(Action & a)
 	{
 		Root::MessageLog::inst()->warning( "Report Degenerate Peaks", str.toLatin1() );
 		str.sprintf( "The peaklist contains %d degenerate peaks. "
-			"Check message log for details.", res.size() );
+			"Check message log for details.", int( res.size() ) );
 		QMessageBox::information( getQt(), "Report Degenerate Peaks", str.toLatin1(), "&OK" );
 	}else
 		QMessageBox::information( getQt(), "Report Degenerate Peaks", 

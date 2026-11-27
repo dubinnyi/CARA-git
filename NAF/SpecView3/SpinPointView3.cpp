@@ -101,7 +101,7 @@ bool SpinPointView3::formatSelection( QByteArray & s, SpinPointView3* v, LabelTy
     if( v->d_found != 0 && v->d_found != int(sel.size()) && sel.size() == 1 )
         str.sprintf( "Found %d points, one selected: ", v->d_found );
 	else
-        str.sprintf( "Selected %d points: ", sel.size() );
+        str.sprintf( "Selected %d points: ", int( sel.size() ) );
 	int i = 0;
 	SpinPointView3::Selection::const_iterator p;
 	for( p = sel.begin(); p != sel.end(); ++p, i++ )
@@ -128,7 +128,7 @@ static inline void dump( const SpinPoint& p )
 	qDebug( "**** Dump Point" );
 	while( i < p.maxSize() && p[i] )
 	{
-        qDebug( "adr=%x id=%d", (unsigned int)p[i], p[i]->getId() );
+        qDebug( "adr=%p id=%d", (const void*)p[i], p[i]->getId() );
 		i++;
 	}
 }

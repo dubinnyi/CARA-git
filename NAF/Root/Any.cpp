@@ -361,7 +361,7 @@ const char* Any::getCStr() const
 		return ""; // null
 	case Any::Object:
 	case Any::Pointer:
-        ::sprintf( g_buffer, "#%x", (unsigned int)getObject() );
+        ::sprintf( g_buffer, "#%llx", (unsigned long long)reinterpret_cast<quintptr>(getObject()) );
 		return g_buffer;
 	case Any::Short:
 	case Any::Long:
@@ -469,7 +469,7 @@ void Any::setObject(Root::Resource * o, bool refcount )
 {
 	if( refcount )
 		Resource::addRef( o );	// Zuerst, falls man selbes Objekt zuordnet, es nicht zuerst gelöscht wird.
-	setWord( (long)o );
+	setWord( (qptrdiff)o );
 	if( refcount )
 		d_type = Any::Object;
 	else
@@ -1186,6 +1186,6 @@ void Any::setOid(Root::ULong d)
 
 void Any::setLiteral(const char * str)
 {
-	setWord( (long)str );
+	setWord( (qptrdiff)str );
 	d_type = Any::Literal;
 }

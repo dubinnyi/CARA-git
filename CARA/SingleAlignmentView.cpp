@@ -252,7 +252,7 @@ void SingleAlignmentView::load()
 	}
 
 	g_temp.sprintf( "%d Matches out of %d possible", count, // d_ass->getMatchCount(), 
-		d_ass->getBase()->getSeq()->getResi().size() - d_ass->getFragment().size() + 1 );
+		int( d_ass->getBase()->getSeq()->getResi().size() - d_ass->getFragment().size() + 1 ) );
 	d_label->setText( g_temp );
 	// nein, neu Fixed: d_list->resizeColumnToContents( 0 );
 }
