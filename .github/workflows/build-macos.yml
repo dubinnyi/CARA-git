@@ -133,9 +133,10 @@ jobs:
           done
 
           # Sign bundled dylibs and plugins, then the outer app bundle (inside-out)
-          find tmp/CARA.app/Contents/Frameworks tmp/CARA.app/Contents/PlugIns \
-            -type f \( -name '*.dylib' -o -name '*.so' \) 2>/dev/null \
-            -exec codesign --force --sign - {} \;
+          for dir in tmp/CARA.app/Contents/Frameworks tmp/CARA.app/Contents/PlugIns; do
+            [ -d "$dir" ] || continue
+            find "$dir" -type f \( -name '*.dylib' -o -name '*.so' \) -print -exec codesign --force --sign - {} \;
+          done
           codesign --force --sign - tmp/CARA.app
           codesign --verify --verbose=1 tmp/CARA.app
 
