@@ -11,6 +11,9 @@ win32 {
         DEFINES += _DEBUG
      }
 	DEFINES += QT_LARGEFILE_SUPPORT
+	win32-g++* {
+		QMAKE_CXXFLAGS += -Wno-reorder -Wno-unused-parameter
+	}
  }else {
 	DESTDIR = ./tmp
     OBJECTS_DIR = ./tmp

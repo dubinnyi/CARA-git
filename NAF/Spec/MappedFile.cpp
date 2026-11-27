@@ -39,8 +39,8 @@ public:
 	HANDLE d_file;
 	HANDLE d_mapping;
 	Root::Byte* d_start;
-	DWORD d_size;
-	DWORD d_cursor;
+	Root::Int64 d_size;
+	Root::Int64 d_cursor;
 	bool d_ok;
 };
 
@@ -56,27 +56,30 @@ _MappedFileImp::_MappedFileImp(const char * path, bool readwrite)
 		access2 |= FILE_MAP_WRITE;
 	}
 
-	d_file = ::CreateFile( path, access, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL );
+	d_file = ::CreateFileA( path, access, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL );
 
 	if( d_file == INVALID_HANDLE_VALUE )
 	{
 		throw Root::Exception( "Cannot open file ", path );
 	}
-	d_mapping = ::CreateFileMapping( d_file, NULL, protect, 0, 0, NULL );
+	d_mapping = ::CreateFileMappingA( d_file, NULL, protect, 0, 0, NULL );
 	if( d_mapping == NULL )
+	{
+		::CloseHandle( d_file );
 		throw Root::Exception( "Cannot create memory mapping for ", path );
+	}
 
-	SYSTEM_INFO si;
-	::GetSystemInfo( &si );
-	d_size = ::GetFileSize( d_file, NULL );
+	LARGE_INTEGER fileSize;
+	if( !::GetFileSizeEx( d_file, &fileSize ) )
+	{
+		::CloseHandle( d_mapping );
+		::CloseHandle( d_file );
+		throw Root::Exception( "Cannot determine size of file ", path );
+	}
+	d_size = fileSize.QuadPart;
 
-	DWORD bytesToMap = 0; // 0: Mappe gesamte Datei
-	if( d_size < si.dwAllocationGranularity )
-		bytesToMap = d_size;
-	else
-		bytesToMap = 0; //si.dwAllocationGranularity; // * 5; // Eine Allocation entspricht 64KByte.
-			//. RISK: unter Win98 läufts nur so. Andernfalls gibts eine Exception ab 64k.
-	d_start = (Root::Byte*) ::MapViewOfFile( d_mapping, access2 | PAGE_WRITECOPY, 0, 0, bytesToMap ); 
+	SIZE_T bytesToMap = 0; // 0: map entire file
+	d_start = (Root::Byte*) ::MapViewOfFile( d_mapping, access2, 0, 0, bytesToMap ); 
 	if( d_start == 0 )
 	{
 		throw Root::Exception( "Not enough memory available for mapping file ", path );
