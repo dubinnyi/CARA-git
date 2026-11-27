@@ -24,6 +24,9 @@
 #include <SpecView/SpecViewer.h>
 #include <Lexi/MainWindow.h> // TODO: anderst versorgen.
 #include <QProgressDialog> // RISK
+#include <QHash>
+#include <QPainterPath>
+#include <vector>
 #include <time.h>
 using namespace Lexi;
 using namespace Root;
@@ -330,6 +333,173 @@ static const _LineCases g_lineCases[] =
 	{ { -1, -1, -1, -1, -1 } }
 };
 
+namespace
+{
+	inline quint64 makeContourEdgeKey( int cellX, int cellY, int localEdge )
+	{
+		int gx = cellX;
+		int gy = cellY;
+		quint64 isVert = 0;
+		switch( localEdge )
+		{
+		case 0: break;                      // top horizontal: (cellX, cellY)
+		case 1: isVert = 1; gx += 1; break; // right vertical: (cellX+1, cellY)
+		case 2: gy += 1; break;             // bottom horizontal: (cellX, cellY+1)
+		case 3: isVert = 1; break;          // left vertical: (cellX, cellY)
+		}
+		return ( isVert << 62 ) | ( quint64( quint32( gy ) ) << 31 ) | quint64( quint32( gx ) );
+	}
+
+	struct ContourNode
+	{
+		QPointF pt;
+		int n0;
+		int n1;
+		bool visited;
+		ContourNode( const QPointF& p ) : pt( p ), n0( -1 ), n1( -1 ), visited( false ) {}
+	};
+
+	struct ContourGraph
+	{
+		QHash<quint64, int> edgeToNode;
+		std::vector<ContourNode> nodes;
+
+		int getOrCreateNode( quint64 edgeKey, const QPointF& pt )
+		{
+			QHash<quint64, int>::const_iterator it = edgeToNode.constFind( edgeKey );
+			if( it != edgeToNode.constEnd() )
+				return it.value();
+			const int id = int( nodes.size() );
+			nodes.push_back( ContourNode( pt ) );
+			edgeToNode.insert( edgeKey, id );
+			return id;
+		}
+
+		void addSegment( quint64 k0, const QPointF& p0, quint64 k1, const QPointF& p1 )
+		{
+			if( k0 == k1 )
+				return;
+			const int u = getOrCreateNode( k0, p0 );
+			const int v = getOrCreateNode( k1, p1 );
+			if( u == v )
+				return;
+			if( nodes[u].n0 == -1 )
+				nodes[u].n0 = v;
+			else if( nodes[u].n1 == -1 )
+				nodes[u].n1 = v;
+
+			if( nodes[v].n0 == -1 )
+				nodes[v].n0 = u;
+			else if( nodes[v].n1 == -1 )
+				nodes[v].n1 = u;
+		}
+
+		static inline bool samePoint( const QPointF& a, const QPointF& b )
+		{
+			return qAbs( a.x() - b.x() ) <= 1e-6 && qAbs( a.y() - b.y() ) <= 1e-6;
+		}
+
+		static inline bool isCollinearBetween( const QPointF& a, const QPointF& b, const QPointF& c )
+		{
+			const qreal ux = c.x() - a.x();
+			const qreal uy = c.y() - a.y();
+			const qreal vx = b.x() - a.x();
+			const qreal vy = b.y() - a.y();
+			const qreal len2 = ux * ux + uy * uy;
+			if( len2 <= 1e-12 )
+				return true;
+			const qreal dot = vx * ux + vy * uy;
+			if( dot < 0.0 || dot > len2 )
+				return false;
+			const qreal cross = vx * uy - vy * ux;
+			return ( cross * cross ) <= ( 1e-6 * len2 );
+		}
+
+		static inline void pushPoint( std::vector<QPointF>& poly, const QPointF& pt )
+		{
+			if( !poly.empty() && samePoint( poly.back(), pt ) )
+				return;
+			if( poly.size() >= 2 && isCollinearBetween( poly[poly.size() - 2], poly.back(), pt ) )
+				poly.back() = pt;
+			else
+				poly.push_back( pt );
+		}
+
+		void appendToPath( QPainterPath& path )
+		{
+			const int count = int( nodes.size() );
+			if( count == 0 )
+				return;
+
+			std::vector<QPointF> poly;
+			poly.reserve( 64 );
+
+			// Pass 1: open polylines starting at degree-1 endpoints
+			for( int start = 0; start < count; ++start )
+			{
+				if( nodes[start].visited )
+					continue;
+				if( nodes[start].n0 == -1 || nodes[start].n1 != -1 )
+					continue;
+
+				poly.clear();
+				int prev = -1;
+				int cur = start;
+				while( cur != -1 && !nodes[cur].visited )
+				{
+					nodes[cur].visited = true;
+					pushPoint( poly, nodes[cur].pt );
+					const int next = ( nodes[cur].n0 == prev ) ? nodes[cur].n1 : nodes[cur].n0;
+					prev = cur;
+					cur = next;
+				}
+				if( poly.size() >= 2 )
+				{
+					path.moveTo( poly[0] );
+					for( size_t k = 1; k < poly.size(); ++k )
+						path.lineTo( poly[k] );
+				}
+			}
+
+			// Pass 2: closed contour rings (remaining unvisited nodes have degree 2)
+			for( int start = 0; start < count; ++start )
+			{
+				if( nodes[start].visited || nodes[start].n0 == -1 )
+					continue;
+
+				poly.clear();
+				int prev = -1;
+				int cur = start;
+				while( cur != -1 && !nodes[cur].visited )
+				{
+					nodes[cur].visited = true;
+					pushPoint( poly, nodes[cur].pt );
+					const int next = ( nodes[cur].n0 == prev ) ? nodes[cur].n1 : nodes[cur].n0;
+					prev = cur;
+					cur = next;
+				}
+				while( poly.size() > 1 && samePoint( poly.back(), poly.front() ) )
+					poly.pop_back();
+				if( poly.size() >= 3 && isCollinearBetween( poly[poly.size() - 2], poly.back(), poly.front() ) )
+					poly.pop_back();
+				size_t first = 0;
+				if( poly.size() >= 3 && isCollinearBetween( poly.back(), poly[0], poly[1] ) )
+					first = 1;
+
+				const size_t n = poly.size() - first;
+				if( n >= 2 )
+				{
+					path.moveTo( poly[first] );
+					for( size_t k = first + 1; k < poly.size(); ++k )
+						path.lineTo( poly[k] );
+					if( n >= 3 )
+						path.closeSubpath();
+				}
+			}
+		}
+	};
+}
+
 void ContourView::drawContour(
 				Canvas& canvas,
 				float originX, 
@@ -347,20 +517,7 @@ void ContourView::drawContour(
 	// time_t start, cur;
 	const time_t start = ::time( 0 );
 	QProgressDialog* pdp = 0;
-	// TEST Root::AppAgent::begin();
-	/*
-	QProgressDialog pd( "Contour plot update in progress...", "Abort",
-
-		range[ DimY ].first, range[DimX].second - 1) ;
-
-	pd.setWindowTitle( "CARA Contour Engine" );
-	pd.setMinimumDuration( 10000 );
-
-	pd.reset();
-
-	pd.hide();
-
-	*/
+	const bool exact = canvas.isExact();
 
 	//. NOTE: es werden fr die Flche des Buffers Kontourlinien erzeugt. Diese haben
 	//. Float-Koordinaten in der Einheit "Samples". 
@@ -383,6 +540,8 @@ void ContourView::drawContour(
 		}
 	}
 
+	std::vector<ContourGraph> graphs( d_levels.size() );
+
 	// Die folgenden Variablen werden in den for-Schleifen verwendet, jedoch
 	// hier definiert. Dadurch wird nachweislich 10% Performancegewinn erzielt.
 	int jOffset;
@@ -394,7 +553,8 @@ void ContourView::drawContour(
 	const int edges[4][2] = { {0,1}, {1,3}, {3,2}, {2,0} };
 	const _LineCases* lineCase;
 	const _EdgeList* edge;
-	_ContourPoint p[2];
+	QPointF p[2];
+	quint64 k[2];
 	float x[2];
 	float value;
 	int index;
@@ -404,79 +564,22 @@ void ContourView::drawContour(
 	float t;
 	float* x1;
 	float* x2;
-	QColor clr;
-	// Traverse all pixel cells, generating line segements using marching squares.
+	// Traverse all pixel cells, generating chained polylines using marching squares.
 	for( int j = range[ DimY ].first; j < range[ DimY ].second; j++ )
 	{
 		jOffset = j * ext[DimX];
 		pts[0][1] = originY + j * zy;
 		yp = originY + ( j + 1 ) * zy;
 
-		/* TEST 060706 RK: musste das ausschalten, ansonsten gibt es doppelte
-
-		   Paint-Lufe und Qt-Reklamationen wegen Painter not active.
-
-
-		cur = ::time( 0 );
-		if( cur - start > 0 )	// Alle Sekunden
-
-		{
-
-			if( !Root::AppAgent::yield() )
-			{
-
-				Root::AppAgent::commit();
-
-				return;
-			}
-
-			start = cur;
-
-		}
-
-		*/
-		/*
-
-		if( pdp )
-		{
-
-			pdp->setValue( j );
-
-			qApp->processEvents();
-			if( pdp->wasCanceled() )
-			{
-
-				pdp->deleteLater();
-				return;
-			}
-
-		}
-
-		*/
-		if( pdp == 0 && ::time( 0 ) - start > s_timeout )	
+		if( !exact && pdp == 0 && ::time( 0 ) - start > s_timeout )	
 		{
 			QString str;
 			str.sprintf( "WARNING: contour plot timed out after %d seconds, switching to auto contour", s_timeout );
 			Lexi::ShowStatusMessage msg( str );
 			canvas.getViewport()->traverseUp( msg );
-			// canvas.drawText( p[0].x(), p[0].y(), str.toAscii(), 0, clr );
 			createLevelsAuto();
 			return;
-			/*
-			assert( pdp == 0 );
-
-			pdp = new QProgressDialog( "Contour plot update in progress...", "Abort",
-				range[ DimY ].first, range[DimX].second - 1) ;
-
-			pdp->setWindowTitle( "CARA Contour Engine" );
-			*/
 		}
-		/*
-		pd.setValue( j );
-
-		if( pd.wasCanceled() )
-			return;
-			*/
 
 		for( int i = range[DimX].first; i < range[DimX].second; i++ )
 		{
@@ -519,10 +622,6 @@ void ContourView::drawContour(
 			for( int level = 0; level < d_levels.size(); level++ )
 			{
 				value = d_levels[ level ];
-				if( value >= 0 )
-					clr = d_posColor;
-				else
-					clr = d_negColor;
 
 				// Build the case table
 				for( ii=0, index = 0; ii < 4; ii++)
@@ -544,7 +643,8 @@ void ContourView::drawContour(
 				{
 					for( int ii=0; ii<2; ii++ ) //insert line
 					{
-						vert = edges[ edge[ ii ] ];
+						const int localEdge = edge[ ii ];
+						vert = edges[ localEdge ];
 						t = ( value - s[ vert[0] ] ) / ( s[ vert[1] ] - s[ vert[0] ] );
 						x1 = pts[ vert[ 0 ] ];
 						x2 = pts[ vert[ 1 ] ];
@@ -552,20 +652,30 @@ void ContourView::drawContour(
 						{
 							x[ jj ] = x1[ jj ] + t * ( x2[ jj ] - x1[ jj ] );
 						}
-						// Point erhlt Einheit Twips
-						p[ ii ] = _ContourPoint( x[ 0 ] * 20.0 + 0.5, 
-							x[ 1 ] * 20.0 + 0.5 );
+						p[ ii ] = QPointF( x[ 0 ], x[ 1 ] );
+						k[ ii ] = makeContourEdgeKey( i, j, localEdge );
 					}
 
-					if( !p[0].isEqual( p[1] ) ) //check for degenerate line
-					{
-						canvas.drawLine( p[0].x(), p[0].y(), p[1].x(), p[1].y(), clr, d_width );
-					}
-
+					graphs[ level ].addSegment( k[ 0 ], p[ 0 ], k[ 1 ], p[ 1 ] );
 				}//for each line
 			}//for all contours
 		}//for i
 	}//for j
+
+	QPainterPath posPath;
+	QPainterPath negPath;
+	for( int level = 0; level < d_levels.size(); level++ )
+	{
+		if( d_levels[ level ] >= 0 )
+			graphs[ level ].appendToPath( posPath );
+		else
+			graphs[ level ].appendToPath( negPath );
+	}
+	if( !posPath.isEmpty() )
+		canvas.drawPath( posPath, d_posColor, d_width );
+	if( !negPath.isEmpty() )
+		canvas.drawPath( negPath, d_negColor, d_width );
+
 	if( pdp )
 		pdp->deleteLater();
 }

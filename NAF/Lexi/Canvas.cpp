@@ -191,6 +191,20 @@ void Canvas::drawLine(Twips x1, Twips y1, Twips x2, Twips y2, QColor c, Twips wi
 		QPointF( t2p( x2 ), t2p( y2 ) ) );
 }
 
+void Canvas::drawPath( const QPainterPath& path, QColor c, Twips width )
+{
+	CHECK_PAINTER
+	if( path.isEmpty() )
+		return;
+	setWidth( width );
+	setColor( c );
+	d_painter->setPen( d_pen );
+	const QBrush oldBrush = d_painter->brush();
+	d_painter->setBrush( Qt::NoBrush );
+	d_painter->drawPath( path );
+	d_painter->setBrush( oldBrush );
+}
+
 void Canvas::bevelFrame(Twips x, Twips y, Twips w, Twips h, bool filled, bool raised, Twips width )
 {
 	CHECK_PAINTER

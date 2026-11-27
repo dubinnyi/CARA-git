@@ -21,6 +21,9 @@
 #include "ContourView3.h"
 #include <QProgressDialog>
 #include <QPainter>
+#include <QPainterPath>
+#include <QHash>
+#include <vector>
 #include <time.h>
 using namespace Root;
 using namespace Spec;
@@ -357,6 +360,174 @@ static const _LineCases g_lineCases[] =
     { { -1, -1, -1, -1, -1 } }
 };
 
+
+namespace
+{
+    inline quint64 makeContourEdgeKey3( int cellX, int cellY, int localEdge )
+    {
+        int gx = cellX;
+        int gy = cellY;
+        quint64 isVert = 0;
+        switch( localEdge )
+        {
+        case 0: break;                      // top horizontal: (cellX, cellY)
+        case 1: isVert = 1; gx += 1; break; // right vertical: (cellX+1, cellY)
+        case 2: gy += 1; break;             // bottom horizontal: (cellX, cellY+1)
+        case 3: isVert = 1; break;          // left vertical: (cellX, cellY)
+        }
+        return ( isVert << 62 ) | ( quint64( quint32( gy ) ) << 31 ) | quint64( quint32( gx ) );
+    }
+
+    struct ContourNode3
+    {
+        QPointF pt;
+        int n0;
+        int n1;
+        bool visited;
+        ContourNode3( const QPointF& p ) : pt( p ), n0( -1 ), n1( -1 ), visited( false ) {}
+    };
+
+    struct ContourGraph3
+    {
+        QHash<quint64, int> edgeToNode;
+        std::vector<ContourNode3> nodes;
+
+        int getOrCreateNode( quint64 edgeKey, const QPointF& pt )
+        {
+            QHash<quint64, int>::const_iterator it = edgeToNode.constFind( edgeKey );
+            if( it != edgeToNode.constEnd() )
+                return it.value();
+            const int id = int( nodes.size() );
+            nodes.push_back( ContourNode3( pt ) );
+            edgeToNode.insert( edgeKey, id );
+            return id;
+        }
+
+        void addSegment( quint64 k0, const QPointF& p0, quint64 k1, const QPointF& p1 )
+        {
+            if( k0 == k1 )
+                return;
+            const int u = getOrCreateNode( k0, p0 );
+            const int v = getOrCreateNode( k1, p1 );
+            if( u == v )
+                return;
+            if( nodes[u].n0 == -1 )
+                nodes[u].n0 = v;
+            else if( nodes[u].n1 == -1 )
+                nodes[u].n1 = v;
+
+            if( nodes[v].n0 == -1 )
+                nodes[v].n0 = u;
+            else if( nodes[v].n1 == -1 )
+                nodes[v].n1 = u;
+        }
+
+        static inline bool samePoint( const QPointF& a, const QPointF& b )
+        {
+            return qAbs( a.x() - b.x() ) <= 1e-6 && qAbs( a.y() - b.y() ) <= 1e-6;
+        }
+
+        static inline bool isCollinearBetween( const QPointF& a, const QPointF& b, const QPointF& c )
+        {
+            const qreal ux = c.x() - a.x();
+            const qreal uy = c.y() - a.y();
+            const qreal vx = b.x() - a.x();
+            const qreal vy = b.y() - a.y();
+            const qreal len2 = ux * ux + uy * uy;
+            if( len2 <= 1e-12 )
+                return true;
+            const qreal dot = vx * ux + vy * uy;
+            if( dot < 0.0 || dot > len2 )
+                return false;
+            const qreal cross = vx * uy - vy * ux;
+            return ( cross * cross ) <= ( 1e-6 * len2 );
+        }
+
+        static inline void pushPoint( std::vector<QPointF>& poly, const QPointF& pt )
+        {
+            if( !poly.empty() && samePoint( poly.back(), pt ) )
+                return;
+            if( poly.size() >= 2 && isCollinearBetween( poly[poly.size() - 2], poly.back(), pt ) )
+                poly.back() = pt;
+            else
+                poly.push_back( pt );
+        }
+
+        void appendToPath( QPainterPath& path )
+        {
+            const int count = int( nodes.size() );
+            if( count == 0 )
+                return;
+
+            std::vector<QPointF> poly;
+            poly.reserve( 64 );
+
+            // Pass 1: open polylines starting at degree-1 endpoints
+            for( int start = 0; start < count; ++start )
+            {
+                if( nodes[start].visited )
+                    continue;
+                if( nodes[start].n0 == -1 || nodes[start].n1 != -1 )
+                    continue;
+
+                poly.clear();
+                int prev = -1;
+                int cur = start;
+                while( cur != -1 && !nodes[cur].visited )
+                {
+                    nodes[cur].visited = true;
+                    pushPoint( poly, nodes[cur].pt );
+                    const int next = ( nodes[cur].n0 == prev ) ? nodes[cur].n1 : nodes[cur].n0;
+                    prev = cur;
+                    cur = next;
+                }
+                if( poly.size() >= 2 )
+                {
+                    path.moveTo( poly[0] );
+                    for( size_t k = 1; k < poly.size(); ++k )
+                        path.lineTo( poly[k] );
+                }
+            }
+
+            // Pass 2: closed contour rings
+            for( int start = 0; start < count; ++start )
+            {
+                if( nodes[start].visited || nodes[start].n0 == -1 )
+                    continue;
+
+                poly.clear();
+                int prev = -1;
+                int cur = start;
+                while( cur != -1 && !nodes[cur].visited )
+                {
+                    nodes[cur].visited = true;
+                    pushPoint( poly, nodes[cur].pt );
+                    const int next = ( nodes[cur].n0 == prev ) ? nodes[cur].n1 : nodes[cur].n0;
+                    prev = cur;
+                    cur = next;
+                }
+                while( poly.size() > 1 && samePoint( poly.back(), poly.front() ) )
+                    poly.pop_back();
+                if( poly.size() >= 3 && isCollinearBetween( poly[poly.size() - 2], poly.back(), poly.front() ) )
+                    poly.pop_back();
+                size_t first = 0;
+                if( poly.size() >= 3 && isCollinearBetween( poly.back(), poly[0], poly[1] ) )
+                    first = 1;
+
+                const size_t n = poly.size() - first;
+                if( n >= 2 )
+                {
+                    path.moveTo( poly[first] );
+                    for( size_t k = first + 1; k < poly.size(); ++k )
+                        path.lineTo( poly[k] );
+                    if( n >= 3 )
+                        path.closeSubpath();
+                }
+            }
+        }
+    };
+}
+
 void ContourView3::drawContour(
                 QPainter& painter,
                 const Points origX,
@@ -385,8 +556,9 @@ void ContourView3::drawContour(
 
     const Amplitude min = _find( d_levels, qLess<Amplitude>() );
     const Amplitude max = _find( d_levels, qGreater<Amplitude>() );
+    std::vector<ContourGraph3> graphs( d_levels.size() );
 
-    // Traverse all pixel cells, generating line segements using marching squares.
+    // Traverse all pixel cells, generating chained polylines using marching squares.
     for( int row = range[ DimY ].first; row < range[ DimY ].second; row++ )
     {
         const Root::Extension& bufferExt = d_model->getBuffer().getExtension();
@@ -500,10 +672,12 @@ void ContourView3::drawContour(
                 for( const _EdgeList* edgeList = lineCase->edgeList; edgeList[0] > -1; edgeList += 2 )
                 {
                     QPointF p[2];
+                    quint64 k[2];
                     for( int n = 0; n < 2; n++ )
                     {
                         static const int edges[4][2] = { {0,1}, {1,3}, {3,2}, {2,0} };
-                        const int* const edge = edges[ edgeList[ n ] ];
+                        const int localEdge = edgeList[ n ];
+                        const int* const edge = edges[ localEdge ];
                         const qreal ratio = ( level - cell[ edge[0] ] ) / ( cell[ edge[1] ] - cell[ edge[0] ] );
                         const qreal* const pos1 = position[ edge[ 0 ] ];
                         const qreal* const pos2 = position[ edge[ 1 ] ];
@@ -513,21 +687,38 @@ void ContourView3::drawContour(
                             pos[ dim ] = pos1[ dim ] + ratio * ( pos2[ dim ] - pos1[ dim ] );
                         // Point erhlt Einheit Points
                         p[ n ] = QPointF( pos[ 0 ], pos[ 1 ] );
+                        k[ n ] = makeContourEdgeKey3( col, row, localEdge );
                     }
 
-                    //const int x = qrand();
-                    //const QColor clr = QColor( ( x >> 8 ) & 0xff, ( x >> 16 ) & 0xff, x & 0xff );
-
-                    const QColor clr = ( level >= 0 )? d_params.d_pos : d_params.d_neg;
-
-                    // painter.setPen( QPen( clr, d_penWidth ) );
-                    painter.setPen( QPen ( clr, d_params.d_width, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin ) );
-                    painter.drawLine( p[0], p[1] );
-
+                    graphs[ levelNr ].addSegment( k[ 0 ], p[ 0 ], k[ 1 ], p[ 1 ] );
                 }
             }//for all levels
         }//for col
     }//for row
+
+    QPainterPath posPath;
+    QPainterPath negPath;
+    for( int levelNr = 0; levelNr < d_levels.size(); levelNr++ )
+    {
+        if( d_levels[ levelNr ] >= 0 )
+            graphs[ levelNr ].appendToPath( posPath );
+        else
+            graphs[ levelNr ].appendToPath( negPath );
+    }
+    const QBrush oldBrush = painter.brush();
+    painter.setBrush( Qt::NoBrush );
+    if( !posPath.isEmpty() )
+    {
+        painter.setPen( QPen( d_params.d_pos, d_params.d_width, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin ) );
+        painter.drawPath( posPath );
+    }
+    if( !negPath.isEmpty() )
+    {
+        painter.setPen( QPen( d_params.d_neg, d_params.d_width, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin ) );
+        painter.drawPath( negPath );
+    }
+    painter.setBrush( oldBrush );
+
     if( pdp )
         pdp->deleteLater();
 }

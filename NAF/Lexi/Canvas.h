@@ -28,6 +28,7 @@
 #include <Lexi/Units.h>
 #include <Lexi/Allocation.h>
 #include <QPainter>
+#include <QPainterPath>
 
 namespace Lexi
 {
@@ -58,6 +59,9 @@ namespace Lexi
 		void bevelFrame( Twips x, Twips y, Twips w, Twips h, bool filled = false, 
 			bool raised = true, Twips = 20 );
 		void drawLine( Twips x1, Twips y1, Twips x2, Twips y2, QColor, Twips = 20 );
+		void drawPath( const QPainterPath& path, QColor c, Twips = 20 );
+		bool isExact() const { return d_exact; }
+		float toPointF( Twips x ) const { return t2p( x ); }
 		void drawChar( Twips x, Twips y, CharCode ch, const QFont* f, QColor c );
 		//. Zeichne ch, wobei y der Basislinie und x dem logischen Ursprung entspricht.
 		void fillRect( Twips x, Twips y, Twips w, Twips h, QColor c);

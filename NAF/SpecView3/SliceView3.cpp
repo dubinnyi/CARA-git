@@ -20,6 +20,7 @@
 
 #include "SliceView3.h"
 #include <QPainter>
+#include <QPainterPath>
 using namespace Spec;
 
 SliceView3::SliceView3(SpecBufferMdl3* m, MinMaxMdl * minMax):
@@ -54,21 +55,23 @@ void SliceView3::paint( QPainter& painter )
 	const Amplitude max = d_minMax->getMax();
 
     painter.setPen( QPen( d_color, 1.0 ) );
+    const QBrush oldBrush = painter.brush();
+    painter.setBrush( Qt::NoBrush );
     if( area->inUse( DimY ) )		// Vertikalkurve
     {
         const Points pixmax = area->getSpan( DimX ) - 1.0;
 		const Amplitude step = pixmax / ( max - min );	// Float-Range pro Pixel
 		const Points zero = ( 0 - min ) * step;				// Pixel-Position der Nullinie
 
-        QPointF p0( area->getOrig( DimX ) + zero, orig );
+        QPainterPath path;
+        path.moveTo( area->getOrig( DimX ) + zero, orig );
 
         for( Sample i = 0; i < buf.getCellCount(); i++ )
         {
 			const Points pos = ( buf.getAt( i ) - min ) * step;
-            const QPointF p1( area->getOrig(DimX) + pos, orig + Points(i) * zoom );
-            painter.drawLine( p0, p1 );
-            p0 = p1;
+            path.lineTo( area->getOrig(DimX) + pos, orig + Points(i) * zoom );
         }
+        painter.drawPath( path );
         painter.drawLine( QPointF(area->getOrig(DimX) + zero, orig), QPointF(area->getOrig(DimX) + zero, orig + len ) );
     }else if( area->inUse( DimX ) )	// Horizontalkurve
     {
@@ -76,18 +79,18 @@ void SliceView3::paint( QPainter& painter )
 		const Amplitude step = pixmax / ( max - min );	// Float-Range pro Pixel
 		const Points zero = ( 0 - min ) * step;				// Pixel-Position der Nullinie
 
-        QPointF p0( orig, area->getEnd(DimY) - zero );
+        QPainterPath path;
+        path.moveTo( orig, area->getEnd(DimY) - zero );
 
         for( Sample i = 0; i < buf.getCellCount(); i++ )
         {
 			const Points pos = ( buf.getAt( i ) - min ) * step;
-
-            const QPointF p1( orig + Points(i) * zoom, area->getEnd(DimY) - pos );
-            painter.drawLine( p0, p1 );
-            p0 = p1;
+            path.lineTo( orig + Points(i) * zoom, area->getEnd(DimY) - pos );
         }
+        painter.drawPath( path );
         painter.drawLine( QPointF( orig, area->getEnd(DimY) - zero), QPointF( orig + len, area->getEnd(DimY) - zero ) );
     }
+    painter.setBrush( oldBrush );
 }
 
 void SliceView3::recalcMinMax(bool reset)

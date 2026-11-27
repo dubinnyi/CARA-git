@@ -19,6 +19,7 @@
  */
 
 #include <SpecView/SliceView.h>
+#include <QPainterPath>
 using namespace Lexi;
 using namespace Spec;
 
@@ -62,13 +63,15 @@ void SliceView::drawEnvSpec(Canvas & p, const Allocation & a)
 		Amplitude step = pixmax / ( d_max - d_min );	// Float-Range pro Pixel
 		Twips zero = ( 0 - d_min ) * step;				// Pixel-Position der Nullinie
 
-		p.moveTo( a.getLeft() + zero, orig );
+		QPainterPath path;
+		path.moveTo( p.toPointF( a.getLeft() + zero ), p.toPointF( orig ) );
 
 		for( Sample i = 0; i < buf.getCellCount(); i++ )
 		{
 			Twips pos = ( buf.getAt( i ) - d_min ) * step;
-			p.lineTo( a.getLeft() + pos, orig + ( off + i * zoom ), d_color );
+			path.lineTo( p.toPointF( a.getLeft() + pos ), p.toPointF( orig + ( off + i * zoom ) ) );
 		}
+		p.drawPath( path, d_color );
 		p.drawLine( a.getLeft() + zero, orig, a.getLeft() + zero, orig + len, d_color );
 	}else if( area->inUse( DimX ) )	// Horizontalkurve
 	{
@@ -77,13 +80,15 @@ void SliceView::drawEnvSpec(Canvas & p, const Allocation & a)
 		Amplitude step = pixmax / ( d_max - d_min );	// Float-Range pro Pixel
 		Twips zero = ( 0 - d_min ) * step;				// Pixel-Position der Nullinie
 
-		p.moveTo( orig, a.getBottom() - zero );
+		QPainterPath path;
+		path.moveTo( p.toPointF( orig ), p.toPointF( a.getBottom() - zero ) );
 
 		for( Sample i = 0; i < buf.getCellCount(); i++ )
 		{
 			Twips pos = ( buf.getAt( i ) - d_min ) * step;
-			p.lineTo( orig + ( off + i * zoom ), a.getBottom() - pos, d_color );
+			path.lineTo( p.toPointF( orig + ( off + i * zoom ) ), p.toPointF( a.getBottom() - pos ) );
 		}
+		p.drawPath( path, d_color );
 		p.drawLine( orig, a.getBottom() - zero, orig + len, a.getBottom() - zero, d_color );
 	}
 }
@@ -103,12 +108,15 @@ void SliceView::drawLineSpec(Canvas & p, const Allocation & a)
 		Amplitude step = pixmax / ( d_max - d_min );	// Float-Range pro Pixel
 		Twips zero = ( 0 - d_min ) * step;				// Pixel-Position der Nullinie
 
+		QPainterPath path;
 		for( Sample i = 0; i < buf.getCellCount(); i++ )
 		{
 			Twips pos = ( buf.getAt( i ) - d_min ) * step;
 			x = orig + i * zoom + delta;
-			p.drawLine( a.getLeft() + zero, x, a.getLeft() + pos, x, d_color );
+			path.moveTo( p.toPointF( a.getLeft() + zero ), p.toPointF( x ) );
+			path.lineTo( p.toPointF( a.getLeft() + pos ), p.toPointF( x ) );
 		}
+		p.drawPath( path, d_color );
 		p.drawLine( a.getLeft() + zero, orig, a.getLeft() + zero, orig + len, d_color );
 	}else if( area->inUse( DimX ) )	// Horizontalkurve
 	{
@@ -117,12 +125,15 @@ void SliceView::drawLineSpec(Canvas & p, const Allocation & a)
 		Amplitude step = pixmax / ( d_max - d_min );	// Float-Range pro Pixel
 		Twips zero = ( 0 - d_min ) * step;				// Pixel-Position der Nullinie
 
+		QPainterPath path;
 		for( Sample i = 0; i < buf.getCellCount(); i++ )
 		{
 			Twips pos = ( buf.getAt( i ) - d_min ) * step;
 			x = orig + i * zoom + delta;
-			p.drawLine( x, a.getBottom() - zero, x, a.getBottom() - pos, d_color );
+			path.moveTo( p.toPointF( x ), p.toPointF( a.getBottom() - zero ) );
+			path.lineTo( p.toPointF( x ), p.toPointF( a.getBottom() - pos ) );
 		}
+		p.drawPath( path, d_color );
 		p.drawLine( orig, a.getBottom() - zero, orig + len, a.getBottom() - zero, d_color );
 	}
 }
