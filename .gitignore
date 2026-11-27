@@ -1,0 +1,27 @@
+# Local credentials / secrets (never commit)
+.ssh/
+
+# Build directories and artifacts
+build-*/
+CARA/tmp/
+CARA/tmp-dbg/
+CARA/moc/
+CARA/Makefile
+CARA/Cara2.pro.user
+tmp/
+tmp-dbg/
+moc/
+Makefile
+*.o
+*.user
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Untracked local duplicate subdirectories inside CARA/
+CARA/CARA/
+CARA/Expat/
+CARA/Lua/
+CARA/NAF/
+CARA/Newmat/

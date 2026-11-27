@@ -1,0 +1,119 @@
+name: Build CARA (macOS x86_64)
+
+on:
+  push:
+    branches: [ master, main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ master, main ]
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: 'GitHub Actions macOS runner label'
+        required: false
+        default: 'macos-15-intel'
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos:
+    name: macOS x86_64 (MacPorts / Qt 4.8.7)
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Detect macOS version
+        id: macos
+        run: |
+          MAJOR=$(sw_vers -productVersion | cut -d. -f1)
+          ARCH=$(uname -m)
+          echo "major=${MAJOR}" >> "$GITHUB_OUTPUT"
+          echo "arch=${ARCH}" >> "$GITHUB_OUTPUT"
+          echo "Runner macOS major=${MAJOR}, arch=${ARCH}"
+
+      - name: Cache MacPorts software archives
+        uses: actions/cache@v4
+        with:
+          path: /opt/local/var/macports/software
+          key: macports-qt4-${{ steps.macos.outputs.major }}-${{ steps.macos.outputs.arch }}-v1
+          restore-keys: |
+            macports-qt4-${{ steps.macos.outputs.major }}-${{ steps.macos.outputs.arch }}-
+
+      - name: Install MacPorts
+        run: |
+          MAJOR="${{ steps.macos.outputs.major }}"
+          PKG_URL=$(curl -fsSL https://api.github.com/repos/macports/macports-base/releases/latest \
+            | python3 -c "import sys, json, re
+          data = json.load(sys.stdin)
+          major = '${MAJOR}'
+          for a in data.get('assets', []):
+              name = a['name']
+              if name.endswith('.pkg') and f'-{major}-' in name:
+                  print(a['browser_download_url'])
+                  break
+          ")
+          if [ -z "$PKG_URL" ]; then
+            echo "Could not find MacPorts .pkg for macOS ${MAJOR}" >&2
+            exit 1
+          fi
+          echo "Downloading $PKG_URL"
+          curl -fL "$PKG_URL" -o /tmp/MacPorts.pkg
+          sudo installer -pkg /tmp/MacPorts.pkg -target /
+          rm -f /tmp/MacPorts.pkg
+          echo "/opt/local/bin" >> "$GITHUB_PATH"
+          echo "/opt/local/sbin" >> "$GITHUB_PATH"
+          echo "/opt/local/libexec/qt4/bin" >> "$GITHUB_PATH"
+
+      - name: Install Qt 4.8.7 (qt4-mac)
+        run: |
+          sudo /opt/local/bin/port -N selfupdate
+          sudo /opt/local/bin/port -N install qt4-mac
+          /opt/local/libexec/qt4/bin/qmake -version
+
+      - name: Configure and build CARA (macOS Release)
+        run: |
+          mkdir -p build-macos
+          cd build-macos
+          /opt/local/libexec/qt4/bin/qmake ../CARA/Cara2.pro \
+            CONFIG+=release \
+            CONFIG-=debug \
+            QMAKE_CXXFLAGS+=-std=gnu++11
+          make -j"$(sysctl -n hw.ncpu)"
+          ls -la tmp/
+          file tmp/CARA.app/Contents/MacOS/CARA
+
+      - name: Bundle Qt4 frameworks into standalone CARA.app
+        run: |
+          cd build-macos
+          /opt/local/libexec/qt4/bin/macdeployqt tmp/CARA.app -verbose=1
+          codesign --force --deep --sign - tmp/CARA.app
+
+      - name: Package macOS ZIP and DMG
+        run: |
+          ARCH="${{ steps.macos.outputs.arch }}"
+          ditto -c -k --sequesterRsrc --keepParent build-macos/tmp/CARA.app "CARA-macos-${ARCH}.zip"
+          mkdir -p dist-dmg
+          cp -R build-macos/tmp/CARA.app dist-dmg/
+          ln -s /Applications dist-dmg/Applications
+          hdiutil create -volname "CARA" -srcfolder dist-dmg -ov -format UDZO "CARA-macos-${ARCH}.dmg"
+          ls -lh "CARA-macos-${ARCH}.zip" "CARA-macos-${ARCH}.dmg"
+
+      - name: Upload macOS build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: CARA-macos-${{ steps.macos.outputs.arch }}
+          path: |
+            CARA-macos-*.zip
+            CARA-macos-*.dmg
+
+      - name: Attach to GitHub Release (on tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            CARA-macos-*.zip
+            CARA-macos-*.dmg
