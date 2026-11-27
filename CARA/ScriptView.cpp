@@ -20,6 +20,7 @@
 #include <QInputDialog>
 #include <QMessageBox>
 #include <QFileDialog>
+#include <Gui/FileDialog.h>
 #include <QFileInfo>
 #include <QToolButton>
 #include <Root/Application.h>
@@ -306,7 +307,7 @@ void ScriptView::handleCreateScript(Root::Action & a)
 void ScriptView::handleShowFile(Root::Action & a)
 {
     ACTION_ENABLED_IF( a, true );
-    QString fileName = QFileDialog::getOpenFileName(this, tr("Show File"), Root::AppAgent::getCurrentDir(),
+    QString fileName = Gui::getOpenFileName(this, tr("Show File"), Root::AppAgent::getCurrentDir(),
         "Lua Script (*.lua)");
     if( fileName.isNull() )
         return;
@@ -563,7 +564,7 @@ void ScriptView::handleEditScript(Root::Action & a)
 void ScriptView::handleImportScript(Root::Action & a)
 {
 	ACTION_ENABLED_IF( a, true );
-	QString fileName = QFileDialog::getOpenFileName( this, tr("Import Lua Script"), 
+	QString fileName = Gui::getOpenFileName( this, tr("Import Lua Script"), 
 		Root::AppAgent::getCurrentDir(), "Lua Script (*.lua)" );
 	if( fileName.isEmpty() )
 		return;
@@ -702,7 +703,7 @@ void ScriptView::handleExportBinary(Root::Action & a)
 void ScriptView::handleRunFromFile(Root::Action & a)
 {
     ACTION_ENABLED_IF( a, !d_lua->isExecuting() );
-	QString fileName = QFileDialog::getOpenFileName(this, tr("Run From File"), Root::AppAgent::getCurrentDir(), 
+	QString fileName = Gui::getOpenFileName(this, tr("Run From File"), Root::AppAgent::getCurrentDir(), 
 		"Lua Script (*.lua)");
 	if( fileName.isNull() )
 		return;

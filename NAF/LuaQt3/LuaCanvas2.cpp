@@ -22,6 +22,7 @@
 #include <QMenu> 
 #include <qmenubar.h>
 #include <QFileDialog>
+#include <Gui/FileDialog.h>
 #include <qfileinfo.h>
 #include <qmessagebox.h> 
 #include <qprinter.h>
@@ -95,7 +96,7 @@ void LuaCanvas2::handleSave()
 
 void LuaCanvas2::handleLoad()
 {
-	QString fileName = QFileDialog::getOpenFileName( this, "Load Picture",
+	QString fileName = Gui::getOpenFileName( this, "Load Picture",
                                                      Root::AppAgent::getCurrentDir(),
                                                     "*.pic" );
 	if( fileName.isNull() ) 

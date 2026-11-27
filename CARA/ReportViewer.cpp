@@ -21,6 +21,7 @@ using namespace Spec;
 #include <qinputdialog.h> 
 #include <qmessagebox.h>
 #include <QFileDialog>
+#include <Gui/FileDialog.h>
 #include <qdir.h> 
 #include <qmenubar.h>
 #include <qsplitter.h> 
@@ -1796,7 +1797,7 @@ void ReportViewer::handleSaveSettings(Action & a)
 void ReportViewer::handleLoadSettings(Action & a)
 {
 	ACTION_ENABLED_IF( a, true );
-	QString fileName = QFileDialog::getOpenFileName( this, "Load Settings",
+	QString fileName = Gui::getOpenFileName( this, "Load Settings",
                                                      AppAgent::getCurrentDir(),
                                                      "Setup File (*.ini *.set)" );
 	if( fileName.isNull() ) 

@@ -16,7 +16,8 @@
 #include "AidaCentralAgent.h"
 #include <QInputDialog>
 #include <QMessageBox>
-#include <QFileDialog> 
+#include <QFileDialog>
+#include <Gui/FileDialog.h> 
 #include <QFileInfo> 
 #include <QApplication>
 #include <QHeaderView>
@@ -649,12 +650,12 @@ void AidaCentralAgent::createProject(const char *_name, bool loadSeq )
 	{
 		try
 		{
-			QString fileName = QFileDialog::getOpenFileName( this, tr("Select Sequence File"),
+			QString fileName = Gui::getOpenFileName( this, tr("Select Sequence File"),
 				Root::AppAgent::getCurrentDir(), "Sequence (*.seq)" );
 			if( !fileName.isNull() ) 
 			{
 				sf = new SequenceFile();
-				sf->loadFromFile( rep, fileName );
+				sf->loadFromFile( rep, QFile::encodeName( fileName ).constData() );
 				// Wenn man Cancel drckt, wird ein Projekt ohne Sequenz angelegt.
 
 				QFileInfo info( fileName );
@@ -1026,7 +1027,7 @@ void AidaCentralAgent::handleImportAtomList(Action & a)
 			return;	// Cancel
 	}
 
-	QString fileName = QFileDialog::getOpenFileName( this, tr("Select Atom List"),
+	QString fileName = Gui::getOpenFileName( this, tr("Select Atom List"),
 		Root::AppAgent::getCurrentDir(), "Atom List (*.prot)" );
 	if( fileName.isNull() )
 		return;
@@ -1055,7 +1056,7 @@ void AidaCentralAgent::handleImportAtomList(Action & a)
 	Root::Ref<EasyProtonList> pl;
 	try
 	{
-		pl = new EasyProtonList( fileName.toLatin1().data() );
+		pl = new EasyProtonList( QFile::encodeName( fileName ).constData() );
 	}catch( Root::Exception& e )
 	{
 		QApplication::restoreOverrideCursor();
@@ -1233,7 +1234,7 @@ void AidaCentralAgent::handleImportProject(Action & a)
 	try
 	{
 		QString str;
-		QString fileName = QFileDialog::getOpenFileName( this, tr("Select BMRB File"),
+		QString fileName = Gui::getOpenFileName( this, tr("Select BMRB File"),
 			Root::AppAgent::getCurrentDir(), "BMRB File (*.bmrb *.str)" );
 		if( fileName.isNull() ) 
 			return;

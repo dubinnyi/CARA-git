@@ -17,7 +17,8 @@
 
 #include <QMessageBox>
 #include <QMenuBar>
-#include <QFileDialog> 
+#include <QFileDialog>
+#include <Gui/FileDialog.h> 
 #include <QApplication>
 #include <QFileInfo> 
 #include <QInputDialog> 
@@ -461,12 +462,12 @@ void AidaCentral::handleOpenSpectrum( Action& a )
 {
 	ACTION_ENABLED_IF( a, true );
 
-	QString fileName = QFileDialog::getOpenFileName( getQt(), "Select Spectrum File", 
+	QString fileName = Gui::getOpenFileName( getQt(), "Select Spectrum File", 
         AppAgent::getCurrentDir(), Spectrum::s_fileFilter );
     if( fileName.isNull() ) 
 		return;
 
-	openSpectrum( fileName );
+	openSpectrum( QFile::encodeName( fileName ).constData() );
 }
 
 void AidaCentral::handleTest( Action& a )
@@ -634,7 +635,7 @@ void AidaCentral::handleFileOpen( Action& a )
 	if( !askToCloseProject() )
 		return;
 
-	QString fileName = QFileDialog::getOpenFileName( getQt(), 
+	QString fileName = Gui::getOpenFileName( getQt(), 
 		"Select Repository", AppAgent::getCurrentDir(), 
 		"Repository (*.cara)" );
     if( fileName.isNull() ) 
@@ -644,7 +645,7 @@ void AidaCentral::handleFileOpen( Action& a )
 	fileName = info.absFilePath();
 	AppAgent::setCurrentDir( info.dirPath( true ) );
 
-	openRepository( fileName );
+	openRepository( QFile::encodeName( fileName ).constData() );
 }
 
 void AidaCentral::handleFileNew( Action& a )
@@ -731,7 +732,7 @@ void AidaCentral::handleNewFromTemplate(Action & a)
 	if( !askToCloseProject() )
 		return;
 
-	QString fileName = QFileDialog::getOpenFileName( getQt(), 
+	QString fileName = Gui::getOpenFileName( getQt(), 
 		"Select Template", AppAgent::getCurrentDir(), 
 		"Repository (*.cara)" );
     if( fileName.isNull() ) 
@@ -743,7 +744,7 @@ void AidaCentral::handleNewFromTemplate(Action & a)
 	try
 	{
 		QApplication::setOverrideCursor( Qt::waitCursor );
-		d_app->newFromTemplate( fileName );
+		d_app->newFromTemplate( QFile::encodeName( fileName ).constData() );
 		d_app->reloadSpecs();
 		QApplication::restoreOverrideCursor();
 	}catch( Root::Exception& e )
@@ -782,7 +783,7 @@ void AidaCentral::handleOpenPhaser(Action & a)
 {
 	ACTION_ENABLED_IF( a, true );
 
-	QString fileName = QFileDialog::getOpenFileName( getQt(), "Select Real Part Spectrum",
+	QString fileName = Gui::getOpenFileName( getQt(), "Select Real Part Spectrum",
         AppAgent::getCurrentDir(), Spectrum::s_fileFilter );
     if( fileName.isNull() ) 
 		return;
@@ -811,7 +812,7 @@ void AidaCentral::handleOpenSpecRot(Action & a)
 {
 	ACTION_ENABLED_IF( a, true );
 
-	QString fileName = QFileDialog::getOpenFileName( getQt(), "Select Spectrum File", 
+	QString fileName = Gui::getOpenFileName( getQt(), "Select Spectrum File", 
         AppAgent::getCurrentDir(), Spectrum::s_fileFilter );
     if( fileName.isNull() ) 
 		return;
@@ -860,7 +861,7 @@ void AidaCentral::handleConvert(Action & a)
 {
 	ACTION_ENABLED_IF( a, true );
 
-	QString fileName = QFileDialog::getOpenFileName( getQt(), "Select Source Spectrum File",
+	QString fileName = Gui::getOpenFileName( getQt(), "Select Source Spectrum File",
         AppAgent::getCurrentDir(), Spectrum::s_fileFilter );
     if( fileName.isNull() ) 
 		return;
@@ -892,7 +893,7 @@ void AidaCentral::handleConvert2(Action & a)
 {
 	ACTION_ENABLED_IF( a, true );
 
-	QString fileName = QFileDialog::getOpenFileName( getQt(), "Select Source Spectrum File",
+	QString fileName = Gui::getOpenFileName( getQt(), "Select Source Spectrum File",
         AppAgent::getCurrentDir(), Spectrum::s_fileFilter );
     if( fileName.isNull() ) 
 		return;
@@ -961,7 +962,7 @@ void AidaCentral::handleFlatten(Action & a)
 {
 	ACTION_ENABLED_IF( a, true );
 
-	QString fileName = QFileDialog::getOpenFileName( getQt(), "Select Source Spectrum File", 
+	QString fileName = Gui::getOpenFileName( getQt(), "Select Source Spectrum File", 
         AppAgent::getCurrentDir(), Spectrum::s_fileFilter );
     if( fileName.isNull() ) 
 		return;
@@ -1093,7 +1094,7 @@ void AidaCentral::handleOpenSitar(Action & a)
 {
 	ACTION_ENABLED_IF( a, true );
 
-	QString fileName = QFileDialog::getOpenFileName( getQt(), "Select Spectrum File", AppAgent::getCurrentDir(), 
+	QString fileName = Gui::getOpenFileName( getQt(), "Select Spectrum File", AppAgent::getCurrentDir(), 
 		"Sitar Spectrum (*.sitar)" );
     if( fileName.isNull() ) 
 		return;

@@ -16,7 +16,8 @@
 #include "SpectrumListView.h"
 #include <QInputDialog>
 #include <QMessageBox>
-#include <QFileDialog> 
+#include <QFileDialog>
+#include <Gui/FileDialog.h> 
 #include <QApplication>
 #include <QComboBox>
 #include <QInputDialog>
@@ -1133,13 +1134,16 @@ void SpectrumListView::handleAddSpectrum(Root::Action & a)
 	QFileDialog dlg( this, "Select Spectrum Files", Root::AppAgent::getCurrentDir(),
 		Spectrum::s_fileFilter );
 	dlg.setFileMode( QFileDialog::ExistingFiles );
+#if defined(Q_WS_MAC) || defined(Q_OS_MAC)
+	dlg.setOption( QFileDialog::DontUseNativeDialog, true );
+#endif
 
 	if( dlg.exec() != QDialog::Accepted )
 		return;
 
 	const QStringList files = dlg.selectedFiles();
 #else
-	const QStringList files = QFileDialog::getOpenFileNames( this, "Select Spectrum Files",
+	const QStringList files = Gui::getOpenFileNames( this, "Select Spectrum Files",
 															 Root::AppAgent::getCurrentDir(), Spectrum::s_fileFilter );
 #endif
 	QString str;
@@ -1440,14 +1444,14 @@ void SpectrumListView::handleImportAlias(Action & a)
 	ACTION_ENABLED_IF( a, currentItem() && currentItem()->parent() == 0 );
 	_SpectrumListItem* i = (_SpectrumListItem*) currentItem();
 
-	QString fileName = QFileDialog::getOpenFileName( this, "Open Peaklist", Root::AppAgent::getCurrentDir(), 
+	QString fileName = Gui::getOpenFileName( this, "Open Peaklist", Root::AppAgent::getCurrentDir(), 
 			"*.peaks" );
 	if( fileName.isNull() ) 
 		return;
 	Root::Ref<PointSet> ps;
 	try
 	{
-		ps = Factory::createEasyPeakList( fileName );
+		ps = Factory::createEasyPeakList( QFile::encodeName( fileName ).constData() );
 	}catch( Root::Exception& e )
 	{
 		QMessageBox::critical( this, "Error Opening Peaklist", e.what(), "&Cancel" );
@@ -1676,7 +1680,7 @@ void SpectrumListView::handleReplaceSpec(Root::Action & a)
 
 	_SpectrumListItem* i = (_SpectrumListItem*) currentItem();
 
-	QString fileName = QFileDialog::getOpenFileName( this, "Replace Spectrum",
+	QString fileName = Gui::getOpenFileName( this, "Replace Spectrum",
 		Root::AppAgent::getCurrentDir(), 
         Spectrum::s_fileFilter );
     if( fileName.isNull() ) 
@@ -1688,7 +1692,7 @@ void SpectrumListView::handleReplaceSpec(Root::Action & a)
 	try
 	{
 		Root::AppAgent::setCurrentDir( info.dirPath( true ) );
-		Root::Ref<Spectrum> spec = Factory::createSpectrum( fileName );
+		Root::Ref<Spectrum> spec = Factory::createSpectrum( QFile::encodeName( fileName ).constData() );
 		if( spec == 0 )
 		{
 			QApplication::restoreOverrideCursor();

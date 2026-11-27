@@ -21,6 +21,8 @@
 #include "SequenceFile.h"
 #include <Spec/Repository.h>
 #include <qstring.h> // qDebug
+#include <QFile>
+#include <QByteArray>
 #include <fstream>
 #include <stdio.h>
 #include <Root/Vector.h>
@@ -28,82 +30,81 @@ using namespace Spec;
 
 void SequenceFile::loadFromFile(Repository* rep, const char *path, Root::Index start)
 {
-	const int MAXLINE = 80;
-	FILE* fp;
-	char line[ MAXLINE ];
-	char name[ 16 ];
-	char comment[ MAXLINE ];
-
-	fp = ::fopen( path, "r");
-	if( fp == NULL )
+	QFile file( QFile::decodeName( path ) );
+	if( !file.open( QIODevice::ReadOnly ) )
 		throw Root::Exception( "Cannot open file for input" );
+
+	QByteArray data = file.readAll();
+	file.close();
+	// Strip UTF-8 BOM if present
+	if( data.size() >= 3 && (unsigned char)data[0] == 0xEF &&
+		(unsigned char)data[1] == 0xBB && (unsigned char)data[2] == 0xBF )
+		data.remove( 0, 3 );
+	// Normalize Windows (CRLF) and classic Mac (CR) line endings to LF
+	data.replace( "\r\n", "\n" );
+	data.replace( '\r', '\n' );
 
 	assert( rep );
 	ResidueType* rt = 0;
 	Slot resi;
-	
-	int id = (start)?start:1; 
+
+	int id = (start)?start:1;
 	int nr = 0, lastNr = -999999999; // RISK
 	int hit;
 	d_hasSys = false;
 	d_hasId = false;
 
-	while( true ) 
+	const QList<QByteArray> lines = data.split( '\n' );
+	for( int lineIdx = 0; lineIdx < lines.size(); ++lineIdx )
 	{
-		if( feof( fp ) )
-			break;
-		if( ::fgets( line, MAXLINE, fp ) == 0 )
-			break;
-		if( line[0] != '#' ) 
+		const QByteArray& rawLine = lines[ lineIdx ];
+		const QByteArray trimmed = rawLine.trimmed();
+		if( trimmed.isEmpty() )
+			continue;
+		if( trimmed[0] == '#' )
+			continue;
+
+		char name[ 64 ];
+		QByteArray commentBuf( rawLine.size() + 1, '\0' );
+		hit = ::sscanf( rawLine.constData(), "%63s %d %d \"%[^\"\r\n]\"",
+			name, &nr, &resi.d_sys, commentBuf.data() );
+		if( hit <= 0 )
 		{
-			hit = ::sscanf( line, "%s %d %d \"%[^\"\r\n]\"", 
-				name, &nr, &resi.d_sys, comment );
-			if( hit < 3 )
-				resi.d_sys = 0; // XEASY verwendet -1 stattdessen
-			else
-				d_hasSys = true;
-
-			if( hit >= 2 ) 
-			{
-				if( start == 0 )
-					id = nr;
-				d_hasId = true;
-			}else if( start == 0 )
-			{
-				// hit < 2: Die Zeile enthält keine IDs
-				// Caller hat mit start==0 mitgeteilt, dass id irgend einen Wert haben darf.
-				nr = id;
-			}else
-				nr++;
-
-			if( nr <= lastNr )
-				throw Root::Exception( "Residue numbers not in ascending order: ", line );
-			lastNr = nr;
-
-			if( d_seq.find( id ) != d_seq.end() )
-			{
-				::fclose( fp );
-				throw Root::Exception( "Residue number not unique within sequence: ", line );
-			}
-			if( hit > 0 )
-			{
-				rt = rep->findResidueType( name );
-				if( rt == 0 )
-				{
-					::fclose( fp ); 
-					throw Root::Exception( "Invalid residue type: ", name );
-				}
-				resi.d_resi = new Residue( id, rt, nr );
-				if( hit == 4 )
-					resi.d_resi->setFieldValue( "Comment", comment );
-				d_seq[ id ] = resi;
-				id++;
-			}else
-				qDebug( "SequenceFile Warning: Empty Line at Residue %d", id );
+			qDebug( "SequenceFile Warning: Empty Line at Residue %d", id );
+			continue;
 		}
-	}                         
-	::fclose( fp );
+		if( hit < 3 )
+			resi.d_sys = 0; // XEASY verwendet -1 stattdessen
+		else
+			d_hasSys = true;
 
+		if( hit >= 2 )
+		{
+			if( start == 0 )
+				id = nr;
+			d_hasId = true;
+		}else if( start == 0 )
+		{
+			nr = id;
+		}else
+			nr++;
+
+		if( nr <= lastNr )
+			throw Root::Exception( "Residue numbers not in ascending order: ", rawLine.constData() );
+		lastNr = nr;
+
+		if( d_seq.find( id ) != d_seq.end() )
+			throw Root::Exception( "Residue number not unique within sequence: ", rawLine.constData() );
+
+		rt = rep->findResidueType( name );
+		if( rt == 0 )
+			throw Root::Exception( "Invalid residue type: ", name );
+		resi.d_resi = new Residue( id, rt, nr );
+		if( hit == 4 )
+			resi.d_resi->setFieldValue( "Comment", commentBuf.constData() );
+		d_seq[ id ] = resi;
+		id++;
+	}
 }
 
 SequenceFile::SequenceFile()

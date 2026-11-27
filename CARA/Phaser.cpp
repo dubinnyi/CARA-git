@@ -19,6 +19,7 @@
 #include <qinputdialog.h> 
 #include <qmessagebox.h>
 #include <QFileDialog>
+#include <Gui/FileDialog.h>
 #include <qfileinfo.h> 
 #include <qdir.h> 
 #include <qmenubar.h>
@@ -308,7 +309,7 @@ void Phaser::openImag(Dimension d)
 {
 	QString fileName;
 	fileName.sprintf( "Select Imaginary Part Spectrum Dim. %c", char( 'X' + d ) );
-	fileName= QFileDialog::getOpenFileName( getQt(), fileName, AppAgent::getCurrentDir(),
+	fileName= Gui::getOpenFileName( getQt(), fileName, AppAgent::getCurrentDir(),
         Spectrum::s_fileFilter );
     if( fileName.isNull() ) 
 		return;

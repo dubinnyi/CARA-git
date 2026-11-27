@@ -16,6 +16,7 @@
 #include "SpectrumTypeView.h"
 #include <qinputdialog.h>
 #include <QFileDialog>
+#include <Gui/FileDialog.h>
 #include <qfileinfo.h> 
 #include <qmessagebox.h>
 #include <qlabel.h>
@@ -801,7 +802,7 @@ void SpectrumTypeView::handleImportTypes(Root::Action & a)
 {
 	ACTION_ENABLED_IF( a, true );
 
-	QString fileName = QFileDialog::getOpenFileName( this, "Select Repository",
+	QString fileName = Gui::getOpenFileName( this, "Select Repository",
                                                      Root::AppAgent::getCurrentDir(),
                                                     "Repository (*.cara)" );
     if( fileName.isNull() ) 

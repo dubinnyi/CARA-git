@@ -19,6 +19,7 @@
 #include <qinputdialog.h> 
 #include <qmessagebox.h>
 #include <QFileDialog>
+#include <Gui/FileDialog.h>
 #include <qfileinfo.h> 
 #include <qdir.h> 
 #include <qmenubar.h>
@@ -816,7 +817,7 @@ void MonoScope::handleImportPeaklist(Action & a)
 	ACTION_ENABLED_IF( a, true );
 	//if( !askToClosePeaklist() )
 	//	return;
-	QString fileName = QFileDialog::getOpenFileName( getQt(), "Import Peaklist", AppAgent::getCurrentDir(),
+	QString fileName = Gui::getOpenFileName( getQt(), "Import Peaklist", AppAgent::getCurrentDir(),
 			"*.peaks" );
 	if( fileName.isNull() ) 
 		return;
@@ -824,7 +825,7 @@ void MonoScope::handleImportPeaklist(Action & a)
 	try
 	{
 		QFileInfo info( fileName );
-		Root::Ref<PointSet> ps = Factory::createEasyPeakList( fileName );
+		Root::Ref<PointSet> ps = Factory::createEasyPeakList( QFile::encodeName( fileName ).constData() );
 		ColorMap psClr;
 		ps->getColors( psClr );
 		PeakList* pl = new PeakList( psClr, d_agent->getMainSpec() );

@@ -23,6 +23,7 @@
 #include <Spec/Scale.h>
 #include <fstream>
 #include <stdio.h>
+#include <QFile>
 using namespace Spec;
 using namespace Spec::Private;
 
@@ -146,144 +147,155 @@ void EasyPeakList::readPeakList()
 	d_peaks.clear();
 	d_nextId = 1;
 
-	FILE *fp;
-	fp = ::fopen( d_filePath.data(), "r" );
-	if( fp == NULL )
+	QFile file( QFile::decodeName( d_filePath.data() ) );
+	if( !file.open( QIODevice::ReadOnly ) )
 		throw Root::Exception( "Can't open file for input" );
 
-	const int lineSize = 240;
-	char lineBuffer[ lineSize ];
+	QByteArray data = file.readAll();
+	file.close();
+	if( data.size() >= 3 && (unsigned char)data[0] == 0xEF &&
+		(unsigned char)data[1] == 0xBB && (unsigned char)data[2] == 0xBF )
+		data.remove( 0, 3 );
+	data.replace( "\r\n", "\n" );
+	data.replace( '\r', '\n' );
+
+	const QList<QByteArray> lines = data.split( '\n' );
+	int lineIdx = 0;
 
 	// Lese Header
 	int dimCount = 0;
 	Root::Vector<double> sum;
-	if( ::fscanf(fp, "# Number of dimensions %1d\n", &dimCount ) != 1 ) 
+	if( lineIdx < lines.size() &&
+		::sscanf( lines[ lineIdx ].constData(), "# Number of dimensions %1d", &dimCount ) == 1 )
+	{
+		lineIdx++;
+	}else
 	{
 		dimCount = 2; // Altes Easy-Format oder Dateifehler
 	}
 	sum.assign( dimCount, 0.0 );
 	d_labels.assign( dimCount, "" );
 	d_colors.assign( dimCount, AtomType() );
-	char ch = 0;
-	while( ( ch = getc( fp ) ) == '#' )	// NOTE: GCC auf Irix verträgt kein :: vor getc.
+
+	while( lineIdx < lines.size() && !lines[ lineIdx ].isEmpty() && lines[ lineIdx ][0] == '#' )
 	{
+		const char* hdr = lines[ lineIdx ].constData() + 1;
 		char parName[ 50 ];
 		int dim;
-		// Lese die Dimensionslabels, falls vorhanden
-		::fgets( lineBuffer, sizeof( lineBuffer ), fp );
-		if( ::sscanf( lineBuffer, "INAME%d", &dim ) )
+		if( ::sscanf( hdr, "INAME%d", &dim ) == 1 )
 		{
-			dim--; // Zählung beginnt mit Null
+			dim--; // Zaehlung beginnt mit Null
 			if( dim >= dimCount || dim < 0 )
-			{
-				::fclose( fp );
 				throw Root::Exception( "Invalid dimension" );
-			}
-			if( ::sscanf( lineBuffer, "INAME%*d%7s", parName ) != 1 )
-			{
-				::fclose( fp );
+			if( ::sscanf( hdr, "INAME%*d%7s", parName ) != 1 )
 				throw Root::Exception( "Invalid dimension label" );
-			}
 			else
 				d_labels[ dim ] = parName;
-
 		}
-		// else: weitere Felder ignorieren
-	}                                
-	::ungetc( ch, fp);
+		lineIdx++;
+	}
 
 	Index last = 0;
-	while( feof( fp ) == 0 ) 
+	for( ; lineIdx < lines.size(); ++lineIdx )
 	{
-		do
+		const QByteArray& rawLine = lines[ lineIdx ];
+		const char* cur = rawLine.constData();
+		while( *cur == ' ' || *cur == '\t' )
+			cur++;
+		if( *cur == '\0' )
+			continue;
+
+		if( *cur == '#' )
 		{
-			// Überlese Whitespace
-			ch = ::fgetc( fp );
-		}while( ch == ' ' || ch == '\t' );
-		if( ch == '#' )
-		{
-			// Lese Kommentar zum vorangegangenen Peak
-			::fgets( lineBuffer, sizeof( lineBuffer ), fp ); 
-			int i;
-			for( i = 0; i < lineSize; i++ )
-				if( lineBuffer[ i ] == 13 || lineBuffer[ i ] == 10 )
-				{
-					lineBuffer[ i ] = 0; // fgets liefert CR zurück.
-					break;
-				}
-			char* start = lineBuffer;
-			while( *start == ' ' && *start != 0 ) // Trim left
-				start++;
+			cur++;
+			while( *cur == ' ' )
+				cur++;
 			if( d_peaks.size() == 0 )
-			{
-				::fclose( fp );
 				throw Root::Exception( "Invalid comment position" );
-			}else
-				d_peaks[ last ].d_comment = start;
-		}else if( feof( fp ) == 0 )
+			d_peaks[ last ].d_comment = cur;
+		}else
 		{
 			float parFloat;
 			char parName[ 50 ];
 			int parInt;
+			int consumed = 0;
 			EasyPeak peak;
 			peak.init( dimCount );
 			bool success = true;
-			int i;	// wegen gcc
+			int i;
 
-			::ungetc( ch, fp );
-			success &= ::fscanf( fp, "%d", &peak.d_id ) == 1;
-			// Lese die Shifts
-			for( i = 0; i < dimCount; i++ )
+			if( ::sscanf( cur, "%d%n", &peak.d_id, &consumed ) == 1 )
+				cur += consumed;
+			else
+				success = false;
+
+			for( i = 0; i < dimCount && success; i++ )
 			{
-				success &= ::fscanf( fp, "%f", &parFloat ) == 1;
-				sum[ i ] += parFloat;
-				peak.d_point[ i ] = parFloat;
+				if( ::sscanf( cur, "%f%n", &parFloat, &consumed ) == 1 )
+				{
+					cur += consumed;
+					sum[ i ] += parFloat;
+					peak.d_point[ i ] = parFloat;
+				}else
+					success = false;
 			}
-			// Lese dimensionslose Parameter
+			if( success )
+			{
 #ifdef _EasyPeak_options_
-			success &= ::fscanf( fp, "%d %s %e %e %c", &parInt, parName, 
-				&peak.d_volume, &peak.d_volError, &peak.d_integrationMethod ) == 5;
-			peak.d_specType = parName;
+				if( ::sscanf( cur, "%d %49s %e %e %c%n", &parInt, parName,
+					&peak.d_volume, &peak.d_volError, &peak.d_integrationMethod, &consumed ) == 5 )
+				{
+					cur += consumed;
+					peak.d_specType = parName;
+				}else
+					success = false;
 #else
-			success &= ::fscanf( fp, "%d %s %e %e %c", &parInt, parName, 
-				&peak.d_volume, &parFloat, parName ) == 5;
+				if( ::sscanf( cur, "%d %49s %e %e %c%n", &parInt, parName,
+					&peak.d_volume, &parFloat, parName, &consumed ) == 5 )
+				{
+					cur += consumed;
+				}else
+					success = false;
 #endif
-			peak.d_color = parInt;
-
-			// Überlese die Null
-			success &= ( ::fscanf( fp, "%*d" ) == 0 );
-			// Lese die Atomnummern
-			for( i = 0; i < dimCount; i++ )
-			{
-				success &= ::fscanf( fp, "%d", &parInt ) == 1;
-#ifdef _EasyPeak_atoms_
-				peak.d_atoms[ i ] = parInt;
-#endif
+				peak.d_color = parInt;
 			}
-			// Fresse Rest der Zeile
-			::fgets( lineBuffer, sizeof( lineBuffer ), fp );
+			if( success )
+			{
+				int skipZero = 0;
+				if( ::sscanf( cur, "%d%n", &skipZero, &consumed ) == 1 )
+					cur += consumed;
+				else
+					success = false;
+			}
+			for( i = 0; i < dimCount && success; i++ )
+			{
+				if( ::sscanf( cur, "%d%n", &parInt, &consumed ) == 1 )
+				{
+					cur += consumed;
+#ifdef _EasyPeak_atoms_
+					peak.d_atoms[ i ] = parInt;
+#endif
+				}else
+					success = false;
+			}
 			last = peak.d_id;
 			if( success )
 			{
 				if( d_peaks.find( peak.d_id ) != d_peaks.end() )
-				{
-					::fclose( fp );
 					throw Root::Exception( "Duplicate ID" );
-				}
 				d_peaks[ peak.d_id ] = peak;
 			}else
-			{
-				::fclose( fp );
 				throw Root::Exception( "Invalid Line" );
-			}
 			if( peak.d_id >= d_nextId )
 				d_nextId = peak.d_id + 1;
 		}
 	}
-	::fclose( fp );
 	float num = d_peaks.size();
-	for( Dimension d = 0; d < dimCount; d++ )
-		d_colors[ d ] = AtomType( AtomType::parse( d_labels[ d ].data(), sum[ d ] / num ) );
+	if( num > 0 )
+	{
+		for( Dimension d = 0; d < dimCount; d++ )
+			d_colors[ d ] = AtomType( AtomType::parse( d_labels[ d ].data(), sum[ d ] / num ) );
+	}
 }
 
 void EasyPeakList::clear()

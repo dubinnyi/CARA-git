@@ -25,7 +25,6 @@ win32 {
 	QMAKE_CXXFLAGS += -Wno-reorder -Wno-unused-parameter
  }
 macx {
-	CONFIG += x86
 	ICON=icon.icns
 	QMAKE_INFO_PLIST = MyInfo.plist
 	 }
@@ -63,6 +62,7 @@ HEADERS += ../NAF/Root/Action.h \
 	../NAF/Root/Units.h \
 	../NAF/Root/UpstreamFilter.h \
 	../NAF/Root/Vector.h \
+	../NAF/Gui/FileDialog.h \
 	../NAF/Gui/InputDlg.h \
 	../NAF/Gui/ListView.h \
 	../NAF/Lexi/Align.h \

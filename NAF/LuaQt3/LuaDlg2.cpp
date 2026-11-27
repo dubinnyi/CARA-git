@@ -34,6 +34,7 @@
 #include <qinputdialog.h>
 #include <qmessagebox.h>
 #include <QFileDialog>
+#include <Gui/FileDialog.h>
 #include <qfileinfo.h> 
 #include <q3progressdialog.h>
 #include <qapplication.h>
@@ -281,7 +282,7 @@ static int getSaveFileName(lua_State *L)
 	{
 		QFileInfo info( fileName );
 		Root::AppAgent::setCurrentDir( info.dirPath( true ) );
-		lua_pushstring( L, fileName );
+		lua_pushstring( L, QFile::encodeName( fileName ).constData() );
 	}
 	return 1;
 }
@@ -306,7 +307,7 @@ static int getOpenFileName(lua_State *L)
 	QString pattern;
 	if( lua_gettop(L) > 1 )
 		pattern = luaL_checkstring( L, 2 );
-	QString fileName = QFileDialog::getOpenFileName( 0, title,
+	QString fileName = Gui::getOpenFileName( 0, title,
 		Root::AppAgent::getCurrentDir(), pattern );
 	if( fileName.isNull() ) 
 		lua_pushnil( L );
@@ -314,7 +315,7 @@ static int getOpenFileName(lua_State *L)
 	{
 		QFileInfo info( fileName );
 		Root::AppAgent::setCurrentDir( info.dirPath( true ) );
-		lua_pushstring( L, fileName );
+		lua_pushstring( L, QFile::encodeName( fileName ).constData() );
 	}
 	return 1;
 }

@@ -255,40 +255,39 @@ struct _StatsLine
 static _StatsLine* readFile( const char* path, QByteArray & err )
 {
 	assert( path );
-    QFile file( path );
+	QFile file( QFile::decodeName( path ) );
 	if( !file.open( QIODevice::ReadOnly ) )
 	{
 		err = "Cannot open file ";
 		err += path;
 		return 0;
 	}
-	char buf[ 128 ];
-	
-	int res = file.readLine( buf, sizeof( buf ) );
-	// -1 bei Error
-	if( res == -1 )
-	{
-		err = "Error reading file";
-		return 0;
-	}
+	QByteArray data = file.readAll();
+	file.close();
+	if( data.size() >= 3 && (unsigned char)data[0] == 0xEF &&
+		(unsigned char)data[1] == 0xBB && (unsigned char)data[2] == 0xBF )
+		data.remove( 0, 3 );
+	data.replace( "\r\n", "\n" );
+	data.replace( '\r', '\n' );
+
+	const QList<QByteArray> lines = data.split( '\n' );
 	_StatsLine* first = 0;
 	_StatsLine* last = 0;
 	bool ok = true;
 	_StatsLine tmp;
-	tmp.d_line = 1;
 	QString str;
-    //const char* test;
-	while( res != -1 )
+	for( int idx = 0; idx < lines.size(); ++idx )
 	{
-		if( res >=76 && res <= 78 )
+		tmp.d_line = idx + 1;
+		const QByteArray& buf = lines[ idx ];
+		const int res = buf.size() + 1; // match readLine() length including trailing '\n'
+		if( res >= 76 && res <= 78 )
 		{
-			// Es handelt sich um eine reguläre Zeile.
-			str = QByteArray ( buf, 7 ).data();
+			str = QByteArray( buf.constData(), 7 ).data();
 			tmp.d_rt = str.stripWhiteSpace().toLatin1();
-			str = QByteArray ( buf + 8, 8 ).data();
+			str = QByteArray( buf.constData() + 8, 8 ).data();
 			tmp.d_label = str.stripWhiteSpace().toLatin1();
-			str = QByteArray ( buf + 55, 11 ).data();
-            //test = str.toLatin1();
+			str = QByteArray( buf.constData() + 55, 11 ).data();
 			tmp.d_mean = str.stripWhiteSpace().toFloat( &ok );
 			if( !ok )
 			{
@@ -296,8 +295,7 @@ static _StatsLine* readFile( const char* path, QByteArray & err )
 				err += QString().setNum( tmp.d_line ).toLatin1();
 				goto error;
 			}
-			str = QByteArray ( buf + 66, 11 ).data();
-            //test = str.toLatin1();
+			str = QByteArray( buf.constData() + 66, 11 ).data();
 			tmp.d_dev = str.stripWhiteSpace().toFloat( &ok );
 			if( !ok || tmp.d_dev < 0.0 )
 			{
@@ -314,8 +312,6 @@ static _StatsLine* readFile( const char* path, QByteArray & err )
 				first = last = new _StatsLine( tmp );
 			}
 		}
-		res = file.readLine( buf, sizeof( buf ) );
-		tmp.d_line++;
 	}
 	return first;
 error:

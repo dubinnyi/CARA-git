@@ -86,13 +86,14 @@ bool XmlHandler::parse( const char* fileName )
 {
 	d_error = "";
 
-	QFileInfo info( fileName );
+	const QString qPath = QFile::decodeName( fileName );
+	QFileInfo info( qPath );
 	if( !info.exists() )
 	{
 		d_error.sprintf( "File '%s' doesn't exist", fileName );
 		return false;
 	}
-    QFile file( fileName );
+    QFile file( qPath );
 	if( !file.open( QIODevice::ReadOnly ) )
 	{
 		d_error.sprintf( "Cannot open file '%s'", fileName );

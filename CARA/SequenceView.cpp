@@ -19,6 +19,7 @@
 #include <qinputdialog.h>
 #include <qmessagebox.h>
 #include <QFileDialog>
+#include <Gui/FileDialog.h>
 #include <QApplication>
 #include <Dlg.h>
 #include <Root/Application.h>
@@ -355,7 +356,7 @@ void SequenceView::handleImportValues(Root::Action & a)
 {
 	ACTION_ENABLED_IF( a, true );
 
-	QString fileName = QFileDialog::getOpenFileName( this, "Select Residue Library File",
+	QString fileName = Gui::getOpenFileName( this, "Select Residue Library File",
                                                      Root::AppAgent::getCurrentDir(),
 		"Residue Library (*.rel);;BMRB Stats File (*.stats)" );
     if( fileName.isNull() ) 
@@ -367,14 +368,14 @@ void SequenceView::handleImportValues(Root::Action & a)
 	QApplication::setOverrideCursor( Qt::waitCursor );
 	if( info.extension(false).upper() == "REL" )
 	{
-		if( !db.read( fileName, d_pro->getRepository(), d_pro->getSequence() ) )
+		if( !db.read( QFile::encodeName( fileName ).constData(), d_pro->getRepository(), d_pro->getSequence() ) )
 		{
 			QMessageBox::critical( this, "Error Import Values",
 					db.d_result.data(), "&Cancel" );
 		}
 	}else if( info.extension(false).upper() == "STATS" )
 	{
-		if( !db.readStats( fileName, d_pro->getRepository(), d_pro->getSequence() ) )
+		if( !db.readStats( QFile::encodeName( fileName ).constData(), d_pro->getRepository(), d_pro->getSequence() ) )
 		{
 			QMessageBox::critical( this, "Error Import Values",
 					db.d_result.data(), "&Cancel" );
@@ -528,13 +529,13 @@ void SequenceView::handleAddChain(Root::Action & a)
 	{
 		const Root::Index next = d_pro->getSequence()->getNextId();
 		Root::Ref<SequenceFile> sf;
-		QString fileName = QFileDialog::getOpenFileName( this, "Select Sequence File",
+		QString fileName = Gui::getOpenFileName( this, "Select Sequence File",
                                                           Root::AppAgent::getCurrentDir(),
                                                             "Sequence (*.seq)" );
 		if( !fileName.isNull() ) 
 		{
 			sf = new SequenceFile();
-			sf->loadFromFile( d_pro->getRepository(), fileName, next );
+			sf->loadFromFile( d_pro->getRepository(), QFile::encodeName( fileName ).constData(), next );
 
 			QFileInfo info( fileName );
 			Root::AppAgent::setCurrentDir( info.dirPath( true ) );

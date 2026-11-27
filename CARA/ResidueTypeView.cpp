@@ -17,6 +17,7 @@
 #include <qinputdialog.h>
 #include <qmessagebox.h>
 #include <QFileDialog>
+#include <Gui/FileDialog.h>
 #include <qlabel.h>
 #include <qlineedit.h> 
 #include <qlayout.h>
@@ -655,7 +656,7 @@ void ResidueTypeView::handleImportValues(Root::Action & a)
 {
 	ACTION_ENABLED_IF( a, true );
 
-	QString fileName = QFileDialog::getOpenFileName( this, "Select Residue Library File",
+	QString fileName = Gui::getOpenFileName( this, "Select Residue Library File",
                                                      Root::AppAgent::getCurrentDir(),
 		"Residue Library (*.rel);;BMRB Stats File (*.stats)" );
     if( fileName.isNull() ) 
@@ -667,7 +668,7 @@ void ResidueTypeView::handleImportValues(Root::Action & a)
 	QApplication::setOverrideCursor( Qt::waitCursor );
 	if( info.extension(false).upper() == "REL" )
 	{
-		if( !db.read( fileName, d_rep ) )
+		if( !db.read( QFile::encodeName( fileName ).constData(), d_rep ) )
 		{
 			QMessageBox::critical( this, "Error Import Values",
 					db.d_result.data(), "&Cancel" );
@@ -675,7 +676,7 @@ void ResidueTypeView::handleImportValues(Root::Action & a)
 			refill();
 	}else if( info.extension(false).upper() == "STATS" )
 	{
-		if( !db.readStats( fileName, d_rep ) )
+		if( !db.readStats( QFile::encodeName( fileName ).constData(), d_rep ) )
 		{
 			QMessageBox::critical( this, "Error Import Values",
 					db.d_result.data(), "&Cancel" );
@@ -724,7 +725,7 @@ void ResidueTypeView::handleImportTypes(Root::Action & a)
 {
 	ACTION_ENABLED_IF( a, true );
 
-	QString fileName = QFileDialog::getOpenFileName( this, "Select Repository",
+	QString fileName = Gui::getOpenFileName( this, "Select Repository",
                                                      Root::AppAgent::getCurrentDir(),
                                                     "Repository (*.cara)" );
     if( fileName.isNull() ) 

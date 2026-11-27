@@ -23,6 +23,7 @@
 #include <qstring.h> // qDebug
 #include <string.h>
 #include <qfileinfo.h>
+#include <QFile>
 using namespace Spec;
 
 GCC_IGNORE( -Wunused-result );
@@ -31,7 +32,7 @@ EasyProtonList::EasyProtonList(const char* filePath):
 	d_filePath( filePath )
 {
 	readFromFile();
-	QFileInfo info( d_filePath.data() );	// RISK
+	QFileInfo info( QFile::decodeName( d_filePath.data() ) );	// RISK
 	d_filePath = info.baseName().toLatin1().data();
 
 }
@@ -44,45 +45,44 @@ EasyProtonList::~EasyProtonList()
 void EasyProtonList::readFromFile()
 {
 	int res;
-	const int MAXLINE = 80;
-	char line[MAXLINE];
-	char label[16];
+	char label[64];
 	float dummy1;
 	Atom atom;
-	FILE* fp;
 	d_atoms.clear();
 
-	fp = ::fopen( d_filePath.data(), "r");
-	if( fp == NULL )
+	QFile file( QFile::decodeName( d_filePath.data() ) );
+	if( !file.open( QIODevice::ReadOnly ) )
 		throw Root::Exception( "Cannot open file for input" );
-	
-	::fgets(line, MAXLINE, fp);
-	if( ::strlen( line ) > 40 )	// Es handelt sich um das alte Format
-	{
-		::fclose( fp );
+
+	QByteArray data = file.readAll();
+	file.close();
+	if( data.size() >= 3 && (unsigned char)data[0] == 0xEF &&
+		(unsigned char)data[1] == 0xBB && (unsigned char)data[2] == 0xBF )
+		data.remove( 0, 3 );
+	data.replace( "\r\n", "\n" );
+	data.replace( '\r', '\n' );
+
+	const QList<QByteArray> lines = data.split( '\n' );
+	if( !lines.isEmpty() && lines[0].size() > 40 ) // Es handelt sich um das alte Format
 		throw Root::Exception( "Invalid file format" );
-	}
-	::rewind( fp );
-	while( !feof( fp ) ) 
+
+	for( int i = 0; i < lines.size(); ++i )
 	{
-		line[0] = '\0';
-		::fgets( line, MAXLINE, fp );
-		// strcore( line );
-		if( line[0] != '\0' && line[0] != '#' ) // Leerzeilen und Kommentare überlesen
+		const QByteArray trimmed = lines[i].trimmed();
+		if( !trimmed.isEmpty() && trimmed[0] != '#' )
 		{
-			res = ::sscanf(line, "%d %f %f %s %d",
+			res = ::sscanf( trimmed.constData(), "%d %f %f %63s %d",
 				&atom.d_spin, &atom.d_shift, &dummy1,
 				label, &atom.d_sys );
 			if( res != 5 )
 			{
-				qWarning( "Cannot read line '%s'", line );
+				qWarning( "Cannot read line '%s'", trimmed.constData() );
 				continue;
 			}
 			atom.d_label = label;
 			d_atoms.push_back( atom );
 		}
 	}
-	::fclose( fp );
 }
 
 EasyProtonList::EasyProtonList(Root::Index count):
