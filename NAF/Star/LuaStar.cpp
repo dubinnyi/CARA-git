@@ -23,6 +23,7 @@
 #include <Script2/QtValue.h>
 #include <QFile>
 #include <QBuffer>
+#include <Root/TextFile.h>
 #include <QtDebug>
 using namespace Star;
 using namespace Lua;
@@ -39,11 +40,14 @@ static int openDocument( lua_State* L )
 	bool errorException = true;
 	if( lua_gettop(L) > 3 )
 		errorException = lua_toboolean( L, 4 );
-	if( !in.open(QIODevice::ReadOnly) && errorException )
+	QByteArray data;
+	if( !Root::readTextFile( in.fileName(), data ) && errorException )
 		luaL_error( L, "cannot open file for reading '%s'", in.fileName().toLatin1().data() );
+	QBuffer buf( &data );
+	buf.open( QIODevice::ReadOnly );
 	StarParser* p = ValueBinding<StarParser>::create(L);
 	p->setNewSyntax(newSyntax);
-	if( !p->parse( &in, coding ) && errorException )
+	if( !p->parse( &buf, coding ) && errorException )
 		luaL_error( L, "error parsing STAR file: %s", p->getError().toLatin1().data() );
 	return 1;
 }
@@ -51,6 +55,7 @@ static int openDocument( lua_State* L )
 static int parseDocument( lua_State* L )
 {
 	QByteArray star = QtValueBase::toString( L, 1, true ).toUtf8();
+	Root::normalizeTextData( star );
 	bool newSyntax = false;
 	if( lua_gettop(L) > 1 )
 		newSyntax = lua_toboolean( L, 2 );

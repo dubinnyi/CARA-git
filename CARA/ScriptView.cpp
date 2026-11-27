@@ -21,6 +21,7 @@
 #include <QMessageBox>
 #include <QFileDialog>
 #include <Gui/FileDialog.h>
+#include <Root/TextFile.h>
 #include <QFileInfo>
 #include <QToolButton>
 #include <Root/Application.h>
@@ -594,6 +595,7 @@ void ScriptView::handleImportScript(Root::Action & a)
 			"Cannot import binary Lua scripts!", "&Cancel" );
 		return;
 	}
+	Root::normalizeTextData( code );
 	Script* s = d_rep->addScript( res.toLatin1() );
 	if( s == 0 )
 	{
@@ -696,7 +698,7 @@ void ScriptView::handleExportBinary(Root::Action & a)
 	}
 
 	Root::AppAgent::setCurrentDir( info.dirPath( true ) );
-    if( !d_lua->saveBinary( svi->d_script->getCode(), fileName.toLatin1() ) )
+    if( !d_lua->saveBinary( svi->d_script->getCode(), QFile::encodeName( fileName ) ) )
         QMessageBox::critical( this, tr("Export Binary Script"), d_lua->getLastError() );
 }
 
@@ -711,7 +713,7 @@ void ScriptView::handleRunFromFile(Root::Action & a)
 	QFileInfo info( fileName );
 	Root::AppAgent::setCurrentDir( info.dirPath( true ) );
 
-    if( !d_lua->executeFile( fileName.toLatin1() ) )
+    if( !d_lua->executeFile( QFile::encodeName( fileName ) ) )
     {
         if( !d_lua->isSilent() )
             QMessageBox::critical( this, tr("Run From File"), d_lua->getLastError() );

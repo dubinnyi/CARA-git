@@ -29,7 +29,8 @@
 #include <Spec/UcsfSpectrum.h>
 #include <Spec/FelixSpectrum.h>
 #include <Spec/PeakList.h>
-#include <qfileinfo.h> 
+#include <qfileinfo.h>
+#include <QFile> 
 #include <qregexp.h> 
 using namespace Spec;
 using namespace Spec::Private;
@@ -80,7 +81,7 @@ Spectrum* Factory::createBrukerSpectrum(const char *path)
 
 Spectrum* Factory::createSpectrum(const char *path)
 {
-	QFileInfo info( path );
+	QFileInfo info( QFile::decodeName( path ) );
 
 	QRegExp bruker( "[0-9][ir]+", false );
 

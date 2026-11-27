@@ -23,6 +23,7 @@
 #include <qdir.h>
 #include <Spec/Factory.h>
 #include <Spec/Buffer.h>
+#include <Root/TextFile.h>
 #include <qstring.h> // qDebug
 #include <stdio.h>
 using namespace Spec;
@@ -134,208 +135,182 @@ SitarSpectrum::~SitarSpectrum()
 
 void SitarSpectrum::readParams()
 {
-	FILE *fp;
-	fp = ::fopen( d_paramFile.data(), "r" );
-	if( fp == NULL )
+	QByteArray data;
+	if( !Root::readTextFile( d_paramFile.data(), data ) )
 		throw Root::Exception( "Cannot open sitar file" );
 
-	char parName[ 50 ] = "";
-	char parStr[ 256 ];
 	float parFloat;
 	QByteArray  lhs;
 	QByteArray  rhs;
 	PPM sw = 0, cw = 0;
 	Index sc = 0;
-	try
+	const QList<QByteArray> lines = data.split( '\n' );
+	for( int lineIdx = 0; lineIdx < lines.size(); ++lineIdx )
 	{
-		while( feof( fp ) == 0 ) 
-		{
-			int ret = ::fscanf( fp, "%[^=] = ", parName );
-			if( ret != 1 )
-				continue;
+		const QByteArray trimmed = lines[ lineIdx ].trimmed();
+		if( trimmed.isEmpty() )
+			continue;
+		const int eq = trimmed.indexOf( '=' );
+		if( eq <= 0 )
+			continue;
 
-			if( ::strlen( parName ) > 80 )	// Falls versehentlich ein Binärfile geöffnet wird.
-				parName[ 0 ] = 0;
-			if( ::strcmp( parName, "lhs" ) == 0 || ::strcmp( parName, "lhp" ) == 0 ) // lhs
+		const QByteArray key = trimmed.left( eq ).trimmed();
+		const QByteArray val = trimmed.mid( eq + 1 ).trimmed();
+		const char* parName = key.constData();
+		const char* parStr = val.constData();
+
+		if( key == "lhs" || key == "lhp" ) // lhs
+		{
+			if( val.isEmpty() )
+				throw Root::Exception( "Invalid parameter ", parName );
+			lhs = val;
+		}else if( key == "rhs" || key == "rhp" ) // rhs
+		{
+			if( val.isEmpty() )
+				throw Root::Exception( "Invalid parameter ", parName );
+			rhs = val;
+		}else if( key == "lbl" )
+		{
+			if( val.isEmpty() )
+				throw Root::Exception( "Invalid parameter ", parName );
+			d_lbl = val;
+		}else if( key == "rf" ) // rf in MHz
+		{
+			if( ::sscanf( parStr, "%f", &parFloat ) != 1 )
+				throw Root::Exception( "Invalid parameter ", parName );
+			d_rf = parFloat;
+		}else if( key == "cw" ) // Omega cw in PPM
+		{
+			if( ::sscanf( parStr, "%f", &parFloat ) != 1 )
+				throw Root::Exception( "Invalid parameter ", parName );
+			cw = parFloat;
+		}else if( key == "sc" )
+		{
+			if( ::sscanf( parStr, "%f", &parFloat ) != 1 )
+				throw Root::Exception( "Invalid parameter ", parName );
+			sc = parFloat;
+		}else if( key == "sw" )
+		{
+			if( ::sscanf( parStr, "%f", &parFloat ) != 1 )
+				throw Root::Exception( "Invalid parameter ", parName );
+			sw = parFloat;
+		}else if( key == "c" ) // gamma * B / 2pi in Hz
+		{
+			if( ::sscanf( parStr, "%f", &parFloat ) != 1 )
+				throw Root::Exception( "Invalid parameter ", parName );
+			d_c = parFloat;
+		}else if( key == "j" ) // J(I,S) in Hz
+		{
+			if( ::sscanf( parStr, "%f", &parFloat ) != 1 )
+				throw Root::Exception( "Invalid parameter ", parName );
+			d_j = parFloat;
+		}else if( key == "dir" ) // direction
+		{
+			if( val.isEmpty() )
+				throw Root::Exception( "Invalid parameter ", parName );
+			if( val == "asc" )
+				d_asc = true;
+			else if( val == "desc" )
+				d_asc = false;
+			else
+				throw Root::Exception( "Invalid value for parameter ", parName );
+		}else if( key == "pos" ) // positive
+		{
+			if( val.isEmpty() )
+				throw Root::Exception( "Invalid parameter ", parName );
+			if( ::strncmp( parStr, "lhp", 2 ) == 0 )
 			{
-				ret = ::fscanf( fp, "%[^\n\r]", parStr );
-				if( ret != 1 )
-					throw Root::Exception( "Invalid parameter ", parName );
-				lhs = parStr;
-			}else if( ::strcmp( parName, "rhs" ) == 0 || ::strcmp( parName, "rhp" ) == 0 ) // rhs
+				d_lhsPos = true;
+				d_rhsPos = false;
+			}else if( ::strncmp( parStr, "rhp", 2 ) == 0 )
 			{
-				ret = ::fscanf( fp, "%[^\n\r]", parStr );
-				if( ret != 1 )
-					throw Root::Exception( "Invalid parameter ", parName );
-				rhs = parStr;
-			}else if( ::strcmp( parName, "lbl" ) == 0 ) 
+				d_lhsPos = false;
+				d_rhsPos = true;
+			}else if( ::strncmp( parStr, "both", 2 ) == 0 )
 			{
-				ret = ::fscanf( fp, "%[^\n\r]", parStr );
-				if( ret != 1 )
-					throw Root::Exception( "Invalid parameter ", parName );
-				d_lbl = parStr;
-			}else if( ::strcmp( parName, "rf" ) == 0 ) // rf in MHz
+				d_lhsPos = true;
+				d_rhsPos = true;
+			}else if( ::strncmp( parStr, "none", 2 ) == 0 )
 			{
-				ret = ::fscanf( fp, "%f", &parFloat );
-				if( ret != 1 )
-					throw Root::Exception( "Invalid parameter ", parName );
-				d_rf = parFloat;
-			}else if( ::strcmp( parName, "cw" ) == 0 ) // Omega cw in PPM
-			{
-				ret = ::fscanf( fp, "%f", &parFloat );
-				if( ret != 1 )
-					throw Root::Exception( "Invalid parameter ", parName );
-				cw = parFloat;
-			}else if( ::strcmp( parName, "sc" ) == 0 ) 
-			{
-				ret = ::fscanf( fp, "%f", &parFloat );
-				if( ret != 1 )
-					throw Root::Exception( "Invalid parameter ", parName );
-				sc = parFloat;
-			}else if( ::strcmp( parName, "sw" ) == 0 ) 
-			{
-				ret = ::fscanf( fp, "%f", &parFloat );
-				if( ret != 1 )
-					throw Root::Exception( "Invalid parameter ", parName );
-				sw = parFloat;
-			}else if( ::strcmp( parName, "c" ) == 0 ) // gamma * B / 2pi in Hz
-			{
-				ret = ::fscanf( fp, "%f", &parFloat );
-				if( ret != 1 )
-					throw Root::Exception( "Invalid parameter ", parName );
-				d_c = parFloat;
-			}else if( ::strcmp( parName, "j" ) == 0 ) // J(I,S) in Hz
-			{
-				ret = ::fscanf( fp, "%f", &parFloat );
-				if( ret != 1 )
-					throw Root::Exception( "Invalid parameter ", parName );
-				d_j = parFloat;
-			}else if( ::strcmp( parName, "dir" ) == 0 ) // direction
-			{
-				ret = ::fscanf( fp, "%[^\n\r]", parStr );
-				if( ret != 1 )
-					throw Root::Exception( "Invalid parameter ", parName );
-				if( ::strcmp( parStr, "asc" ) == 0 )
-					d_asc = true;
-				else if( ::strcmp( parStr, "desc" ) == 0 )
-					d_asc = false;
-				else
-					throw Root::Exception( "Invalid value for parameter ", parName );
-			}else if( ::strcmp( parName, "pos" ) == 0 ) // positive
-			{
-				ret = ::fscanf( fp, "%[^\n\r]", parStr );
-				if( ret != 1 )
-					throw Root::Exception( "Invalid parameter ", parName );
-				if( ::strncmp( parStr, "lhp", 2 ) == 0 )
-				{
-					d_lhsPos = true;
-					d_rhsPos = false;
-				}else if( ::strncmp( parStr, "rhp", 2 ) == 0 )
-				{
-					d_lhsPos = false;
-					d_rhsPos = true;
-				}else if( ::strncmp( parStr, "both", 2 ) == 0 )
-				{
-					d_lhsPos = true;
-					d_rhsPos = true;
-				}else if( ::strncmp( parStr, "none", 2 ) == 0 )
-				{
-					d_lhsPos = false;
-					d_rhsPos = false;
-				}
-				else
-					throw Root::Exception( "Invalid value for parameter ", parName );
-			}else if( ::strcmp( parName, "lpol" ) == 0 ) // left hand projection polarization
-			{
-				ret = ::fscanf( fp, "%[^\n\r]", parStr );
-				if( ret != 1 )
-					throw Root::Exception( "Invalid parameter ", parName );
-				if( ::strncmp( parStr, "pos", 3 ) == 0 )
-					d_lhsPos = true;
-				else if( ::strncmp( parStr, "neg", 3 ) == 0 )
-					d_lhsPos = false;
-				else
-					throw Root::Exception( "Invalid value for parameter ", parName );
-			}else if( ::strncmp( parName, "rpol", 3 ) == 0 ) // left hand projection polization
-			{
-				ret = ::fscanf( fp, "%[^\n\r]", parStr );
-				if( ret != 1 )
-					throw Root::Exception( "Invalid parameter ", parName );
-				if( ::strncmp( parStr, "pos", 3 ) == 0 )
-					d_rhsPos = true;
-				else if( ::strncmp( parStr, "neg", 3 ) == 0 )
-					d_rhsPos = false;
-				else
-					throw Root::Exception( "Invalid value for parameter ", parName );
-			}else if( ::strcmp( parName, "matchgrad" ) == 0 ) // matchGrad
-			{
-				ret = ::fscanf( fp, "%[^\n\r]", parStr );
-				if( ret != 1 )
-					throw Root::Exception( "Invalid parameter ", parName );
-				if( ::strcmp( parStr, "yes" ) == 0 )
-					d_matchGradient = true;
-				else if( ::strcmp( parStr, "no" ) == 0 )
-					d_matchGradient = false;
-				else
-					throw Root::Exception( "Invalid value for parameter ", parName );
-			}else if( ::strcmp( parName, "interpolate" ) == 0 ) // interpolate
-			{
-				ret = ::fscanf( fp, "%[^\n\r]", parStr );
-				if( ret != 1 )
-					throw Root::Exception( "Invalid parameter ", parName );
-				if( ::strcmp( parStr, "yes" ) == 0 )
-					d_interpol = true;
-				else if( ::strcmp( parStr, "no" ) == 0 )
-					d_interpol = false;
-				else
-					throw Root::Exception( "Invalid value for parameter ", parName );
-			}else if( ::strcmp( parName, "clip" ) == 0 ) 
-			{
-				ret = ::fscanf( fp, "%[^\n\r]", parStr );
-				if( ret != 1 )
-					throw Root::Exception( "Invalid parameter ", parName );
-				if( ::strcmp( parStr, "yes" ) == 0 )
-					d_clip = true;
-				else if( ::strcmp( parStr, "no" ) == 0 )
-					d_clip = false;
-				else
-					throw Root::Exception( "Invalid value for parameter ", parName );
-			}else if( ::strcmp( parName, "rectify" ) == 0 ) 
-			{
-				ret = ::fscanf( fp, "%[^\n\r]", parStr );
-				if( ret != 1 )
-					throw Root::Exception( "Invalid parameter ", parName );
-				if( ::strcmp( parStr, "yes" ) == 0 )
-					d_rectify = true;
-				else if( ::strcmp( parStr, "no" ) == 0 )
-					d_rectify = false;
-				else
-					throw Root::Exception( "Invalid value for parameter ", parName );
-			}else if( ::strcmp( parName, "oneoff" ) == 0 ) 
-			{
-				ret = ::fscanf( fp, "%[^\n\r]", parStr );
-				if( ret != 1 )
-					throw Root::Exception( "Invalid parameter ", parName );
-				if( ::strcmp( parStr, "yes" ) == 0 )
-					d_oneOff = true;
-				else if( ::strcmp( parStr, "no" ) == 0 )
-					d_oneOff = false;
-				else
-					throw Root::Exception( "Invalid value for parameter ", parName );
-			}else
-				throw Root::Exception( "Unknown parameter ", parName );
-			
-			// Fresse Rest des Strings nach Parameter bis und mit Zeilenende
-			::fscanf( fp, "%*[^\n]" );
-			::fscanf( fp, "\n" );
-		}
-		::fclose( fp );
-	}catch( Root::Exception& )
-	{
-		::fclose( fp );
-		throw;
+				d_lhsPos = false;
+				d_rhsPos = false;
+			}
+			else
+				throw Root::Exception( "Invalid value for parameter ", parName );
+		}else if( key == "lpol" ) // left hand projection polarization
+		{
+			if( val.isEmpty() )
+				throw Root::Exception( "Invalid parameter ", parName );
+			if( ::strncmp( parStr, "pos", 3 ) == 0 )
+				d_lhsPos = true;
+			else if( ::strncmp( parStr, "neg", 3 ) == 0 )
+				d_lhsPos = false;
+			else
+				throw Root::Exception( "Invalid value for parameter ", parName );
+		}else if( key.startsWith( "rpo" ) ) // right hand projection polarization
+		{
+			if( val.isEmpty() )
+				throw Root::Exception( "Invalid parameter ", parName );
+			if( ::strncmp( parStr, "pos", 3 ) == 0 )
+				d_rhsPos = true;
+			else if( ::strncmp( parStr, "neg", 3 ) == 0 )
+				d_rhsPos = false;
+			else
+				throw Root::Exception( "Invalid value for parameter ", parName );
+		}else if( key == "matchgrad" ) // matchGrad
+		{
+			if( val.isEmpty() )
+				throw Root::Exception( "Invalid parameter ", parName );
+			if( val == "yes" )
+				d_matchGradient = true;
+			else if( val == "no" )
+				d_matchGradient = false;
+			else
+				throw Root::Exception( "Invalid value for parameter ", parName );
+		}else if( key == "interpolate" ) // interpolate
+		{
+			if( val.isEmpty() )
+				throw Root::Exception( "Invalid parameter ", parName );
+			if( val == "yes" )
+				d_interpol = true;
+			else if( val == "no" )
+				d_interpol = false;
+			else
+				throw Root::Exception( "Invalid value for parameter ", parName );
+		}else if( key == "clip" )
+		{
+			if( val.isEmpty() )
+				throw Root::Exception( "Invalid parameter ", parName );
+			if( val == "yes" )
+				d_clip = true;
+			else if( val == "no" )
+				d_clip = false;
+			else
+				throw Root::Exception( "Invalid value for parameter ", parName );
+		}else if( key == "rectify" )
+		{
+			if( val.isEmpty() )
+				throw Root::Exception( "Invalid parameter ", parName );
+			if( val == "yes" )
+				d_rectify = true;
+			else if( val == "no" )
+				d_rectify = false;
+			else
+				throw Root::Exception( "Invalid value for parameter ", parName );
+		}else if( key == "oneoff" )
+		{
+			if( val.isEmpty() )
+				throw Root::Exception( "Invalid parameter ", parName );
+			if( val == "yes" )
+				d_oneOff = true;
+			else if( val == "no" )
+				d_oneOff = false;
+			else
+				throw Root::Exception( "Invalid value for parameter ", parName );
+		}else
+			throw Root::Exception( "Unknown parameter ", parName );
 	}
-	QFileInfo mainPath( d_paramFile.data() );
+	QFileInfo mainPath( QFile::decodeName( d_paramFile.data() ) );
 	QString tmp;
 
 	if( d_rf == 0.0 )
@@ -343,19 +318,19 @@ void SitarSpectrum::readParams()
 	if( d_c == 0.0 )
 		throw Root::Exception( "Undefined gbpi attribute" );
 
-	QFileInfo lhsPath( lhs.data() );
+	QFileInfo lhsPath( QFile::decodeName( lhs.data() ).replace( '\\', '/' ) );
 	tmp = mainPath.dirPath( true ) + QDir::separator() + lhsPath.fileName();
 	//qDebug( "LHS: %s", tmp.latin1() );
-	d_lhs = Factory::createSpectrum( tmp.toLatin1() );
+	d_lhs = Factory::createSpectrum( QFile::encodeName( tmp ).constData() );
 	if( d_lhs == 0 )
 		throw Root::Exception( "Invalid spectrum format" );
 	if( d_lhs->getDimCount() != 2 )
 		throw Root::Exception( "Only 2D lhp spectra supported" );
 
-	QFileInfo rhsPath( rhs.data() );
+	QFileInfo rhsPath( QFile::decodeName( rhs.data() ).replace( '\\', '/' ) );
 	tmp = mainPath.dirPath( true ) + QDir::separator() + rhsPath.fileName();
 	//qDebug( "RHS: %s", tmp.latin1() );
-	d_rhs = Factory::createSpectrum( tmp.toLatin1() );
+	d_rhs = Factory::createSpectrum( QFile::encodeName( tmp ).constData() );
 	if( d_rhs == 0 )
 		throw Root::Exception( "Invalid spectrum format" );
 	if( d_rhs->getDimCount() != 2 )

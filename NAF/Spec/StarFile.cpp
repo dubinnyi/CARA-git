@@ -21,6 +21,8 @@
 #include "StarFile.h"
 #include <Root/Any.h>
 #include <QFile>
+#include <QBuffer>
+#include <Root/TextFile.h>
 using namespace Spec;
 
 StarFile::StarFile(const char* path):
@@ -81,8 +83,15 @@ bool StarFile::parse()
 		delete d_first;
 	d_first = 0;
 	d_seq.clear();
-	QFile file( d_fileName );
-	if( !d_star.parse( &file, "ASCII" ) )
+	QByteArray rawData;
+	if( !Root::readTextFile( d_fileName.data(), rawData ) )
+	{
+		d_err = "Cannot open file for reading";
+		return false;
+	}
+	QBuffer buf( &rawData );
+	buf.open( QIODevice::ReadOnly );
+	if( !d_star.parse( &buf, "ASCII" ) )
 	{
 		d_err = d_star.getError().toLatin1();
 		return false;

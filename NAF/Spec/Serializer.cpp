@@ -26,6 +26,7 @@
 #include <qfileinfo.h> 
 #include <qmessagebox.h>
 #include <QFileDialog>
+#include <Gui/FileDialog.h>
 #include <Spec/Repository.h>
 #include <Spec/Factory.h>
 #include <Spec/Structure.h>
@@ -1573,7 +1574,7 @@ namespace Spec
                 // Datei existiert, versuche sie zu öffnen
                 try
                 {
-                    spec = Spec::Factory::createSpectrum( fileCheck.absFilePath() );
+                    spec = Spec::Factory::createSpectrum( QFile::encodeName( fileCheck.absFilePath() ).constData() );
                     if( spec.isNull() )
                         throw Root::Exception( "Unknown spectrum format" );
                     if( spec->getDimCount() != specType->getDimCount() )
@@ -1596,6 +1597,7 @@ namespace Spec
             {
                 // Falls ein relativer Pfad gespeichert wurde, prüfe, ob dieser etwas bringt.
                 // Es wurde bereits Dir::setCurrentDir(repositoryPath) aufgerufen.
+                relPath.replace( '\\', '/' );
                 fileCheck.setFile( relPath );
                 if( fileCheck.exists() )
                     filePath = fileCheck.absoluteFilePath();
@@ -1633,7 +1635,7 @@ namespace Spec
 					case 0: // Yes
 						{
                             QDir dir( AppAgent::getCurrentDir() );
-							QString path = QFileDialog::getOpenFileName( 0, "Select Spectrum",
+							QString path = Gui::getOpenFileName( 0, "Select Spectrum",
                                                                dir.absFilePath( fileCheck.fileName() ),
                                                                "Spectrum (* *.*)" );
 							if( !path.isNull() )
@@ -2976,7 +2978,7 @@ void Serializer::deserialize(const char *path, bool asTemplate )
 
 	// Setze das aktuelle Verzeichnis auf dasjenige der Repository-Datei, damit
 	// alle Pfade relativ zu dieser interpretiert werden.
-	QFileInfo info( path );
+	QFileInfo info( QFile::decodeName( path ) );
 	if( !info.exists() )
 		throw Root::Exception( "Cannot find repository file ", path );
 
@@ -2996,7 +2998,7 @@ void Serializer::serialize(const char *path, const char* creator)
 
 	QString str;
 
-    QFile data( path );
+    QFile data( QFile::decodeName( path ) );
     if( !data.open(QFile::WriteOnly | QFile::Truncate) )
 		throw Root::Exception( "Cannot open file for writing" );
     
@@ -3447,8 +3449,9 @@ void Serializer::writeSpectrum(QTextStream & out, SpectrumPeer * spec)
 	// SpecType, Unique name und FilePath (relativ)
 	assert( spec->getType() );
 
-    const QByteArray absPath = QFileInfo( spec->getFilePath() ).absoluteFilePath().toAscii();
-    const QByteArray relPath = QDir( QFileInfo(d_rep->getFilePath()).path() ).relativeFilePath( absPath ).toAscii();
+    const QString absPathStr = QFileInfo( QFile::decodeName( spec->getFilePath() ) ).absoluteFilePath();
+    const QByteArray absPath = absPathStr.toAscii();
+    const QByteArray relPath = QDir( QFileInfo( QFile::decodeName( d_rep->getFilePath() ) ).path() ).relativeFilePath( absPathStr ).toAscii();
 
     Root::Index sampId = ( spec->getSample() )?spec->getSample()->getId():0;
 	s_tmp.sprintf( "<%s type='%s' id='%d' name='%s' path='%s' sample='%d' relPath='%s'>", SPECTRUM,

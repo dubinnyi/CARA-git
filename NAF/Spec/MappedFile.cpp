@@ -29,6 +29,7 @@ using namespace Spec::Private;
 #ifdef _WIN32
 
 #include <windows.h>
+#include <QFile>
 
 class _MappedFileImp
 {
@@ -56,13 +57,15 @@ _MappedFileImp::_MappedFileImp(const char * path, bool readwrite)
 		access2 |= FILE_MAP_WRITE;
 	}
 
-	d_file = ::CreateFileA( path, access, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL );
+	const QString qPath = QFile::decodeName( path );
+	d_file = ::CreateFileW( reinterpret_cast<const wchar_t*>( qPath.utf16() ),
+		access, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL );
 
 	if( d_file == INVALID_HANDLE_VALUE )
 	{
 		throw Root::Exception( "Cannot open file ", path );
 	}
-	d_mapping = ::CreateFileMappingA( d_file, NULL, protect, 0, 0, NULL );
+	d_mapping = ::CreateFileMappingW( d_file, NULL, protect, 0, 0, NULL );
 	if( d_mapping == NULL )
 	{
 		::CloseHandle( d_file );
@@ -82,6 +85,8 @@ _MappedFileImp::_MappedFileImp(const char * path, bool readwrite)
 	d_start = (Root::Byte*) ::MapViewOfFile( d_mapping, access2, 0, 0, bytesToMap ); 
 	if( d_start == 0 )
 	{
+		::CloseHandle( d_mapping );
+		::CloseHandle( d_file );
 		throw Root::Exception( "Not enough memory available for mapping file ", path );
 	}
 	d_cursor = 0;

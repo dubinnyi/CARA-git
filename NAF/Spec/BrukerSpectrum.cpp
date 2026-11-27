@@ -23,6 +23,7 @@
 #include <QFile>
 #include <Spec/Buffer.h>
 #include <Root/Host.h>
+#include <Root/TextFile.h>
 #include <string.h>
 using namespace Spec; 
 using namespace Spec::Private; 
@@ -35,11 +36,11 @@ BrukerSpectrum::BrukerSpectrum(const char* filePath):
 {
 	d_word = 4;
 	d_specFile = filePath; 
-	QFileInfo info( filePath );
+	QFileInfo info( QFile::decodeName( filePath ) );
 	
 	QByteArray  ext = info.extension( false ).toLatin1();
 	Dimension dim = 0;
-	QByteArray  path = info.filePath().toLatin1();
+	QString qPath = info.filePath();
 	bool ok = true;
 	if( ext.isEmpty() )
 	{
@@ -56,7 +57,7 @@ BrukerSpectrum::BrukerSpectrum(const char* filePath):
 			for( int i = 1; i < ext.size(); i++ )
 				ok = ok && ( ext[ i ] == 'r' || ext[ i ] == 'i' || 
 					ext[ i ] == 'R' || ext[ i ] == 'I' );
-		path.truncate( path.size() - ext.size() );
+		qPath.truncate( qPath.size() - ext.size() );
 		if( !ok )
 			throw Root::Exception( "File name not like 'digit ( 'r' | 'i' ) ( 'r' | 'i' )*': ",
 				ext.data() );
@@ -77,7 +78,7 @@ BrukerSpectrum::BrukerSpectrum(const char* filePath):
 		if( !ok )
 			throw Root::Exception( "File extension not like 'digit ( 'r' | 'i' ) ( 'r' | 'i' )*': ",
 				ext.data() );
-		path.truncate( path.size() - ext.size() );
+		qPath.truncate( qPath.size() - ext.size() );
 	}
 
 	PpmPoint::checkDimCount( dim );
@@ -87,50 +88,47 @@ BrukerSpectrum::BrukerSpectrum(const char* filePath):
 	d_tileCount.assign( dim, 0 );
 	d_rf.assign( dim, 0 );
 
-	readParams( path.data() );
+	readParams( QFile::encodeName( qPath ).constData() );
 	adjustNumOfSamples();
 	init();
 }
 
-static bool readInt( QIODevice& in, const QByteArray& id, int& res )
+static bool readInt( const QList<QByteArray>& lines, const QByteArray& id, int& res )
 { 
-    in.reset();
-    while( !in.atEnd() )
+    for( int i = 0; i < lines.size(); ++i )
 	{
-        const QByteArray line = in.readLine().trimmed();
+        const QByteArray line = lines[ i ].trimmed();
         if( line.startsWith( id ) )
         {
-            res = line.mid( id.size() ).toInt();
+            res = line.mid( id.size() ).trimmed().toInt();
             return true;
         }
 	}
 	return false;
 }
 
-static bool readFloat( QIODevice& in, const QByteArray& id, float& res )
+static bool readFloat( const QList<QByteArray>& lines, const QByteArray& id, float& res )
 { 
-    in.reset();
-    while( !in.atEnd() )
+    for( int i = 0; i < lines.size(); ++i )
     {
-        const QByteArray line = in.readLine().trimmed();
+        const QByteArray line = lines[ i ].trimmed();
         if( line.startsWith( id ) )
         {
-            res = line.mid( id.size() ).toFloat();
+            res = line.mid( id.size() ).trimmed().toFloat();
             return true;
         }
     }
     return false;
 }
 
-static bool readSymbol( QIODevice& in, const QByteArray& id, QByteArray& res )
+static bool readSymbol( const QList<QByteArray>& lines, const QByteArray& id, QByteArray& res )
 { 
-    in.reset();
-    while( !in.atEnd() )
+    for( int i = 0; i < lines.size(); ++i )
     {
-        const QByteArray line = in.readLine().trimmed();
+        const QByteArray line = lines[ i ].trimmed();
         if( line.startsWith( id ) )
         {
-            res = line.mid( id.size() );
+            res = line.mid( id.size() ).trimmed();
             return true;
         }
     }
@@ -147,40 +145,42 @@ void BrukerSpectrum::readParams(const char * name)
     int fold;
     int maxY, minY, ncProc;
     int byteSex;	// 0..least significant first, 1..most significant first
+    const QString qName = QFile::decodeName( name );
 
 	for( int d = 0; d < d_scales.size(); d++ )
 	{
         QString filePath;
         if( d == 0 )
-            filePath = QString( "%1procs" ).arg( name );
+            filePath = QString( "%1procs" ).arg( qName );
 		else
-            filePath = QString( "%1proc%2s" ).arg( name ).arg( d + 1 );
+            filePath = QString( "%1proc%2s" ).arg( qName ).arg( d + 1 );
 
-        QFile file( filePath );
-        if( !file.open(QIODevice::ReadOnly) )
+        QByteArray data;
+        if( !Root::readTextFile( filePath, data ) )
             throw Root::Exception( "Cannot open parameter file: ", filePath.toLatin1() );
+        const QList<QByteArray> lines = data.split( '\n' );
 
         // TODO: Proc-File um Custom-Label erweitern, um Dim-Label bzw. AtomType.
         bool ok = true;
-        ok &= readInt( file, "##$SI=", numOfSamp );
-        ok &= readInt( file, "##$XDIM=", tileSize );
-        ok &= readFloat( file, "##$OFFSET=", idx0 );
-        ok &= readFloat( file, "##$SW_p=", widthHz );
-        ok &= readFloat( file, "##$SF=", specFreq );
-        ok &= readInt( file, "##$MC2=", fold );
+        ok &= readInt( lines, "##$SI=", numOfSamp );
+        ok &= readInt( lines, "##$XDIM=", tileSize );
+        ok &= readFloat( lines, "##$OFFSET=", idx0 );
+        ok &= readFloat( lines, "##$SW_p=", widthHz );
+        ok &= readFloat( lines, "##$SF=", specFreq );
+        ok &= readInt( lines, "##$MC2=", fold );
 		if( d == 0 )
 		{
-            ok &= readInt( file, "##$YMAX_p=", maxY );
-            ok &= readInt( file, "##$YMIN_p=", minY );
-            ok &= readInt( file, "##$BYTORDP=", byteSex );
-            ok &= readInt( file, "##$NC_proc=", ncProc );
+            ok &= readInt( lines, "##$YMAX_p=", maxY );
+            ok &= readInt( lines, "##$YMIN_p=", minY );
+            ok &= readInt( lines, "##$BYTORDP=", byteSex );
+            ok &= readInt( lines, "##$NC_proc=", ncProc );
 		}
 		if( !ok )
             throw Root::Exception( "Error reading parameter file: ", filePath.toLatin1() );
 
         QByteArray atom;
         QByteArray value;
-        if( readSymbol( file, "##$NUC=", value ) )
+        if( readSymbol( lines, "##$NUC=", value ) )
 		{
             if( value == "<1H>" )
 				atom = "H";
@@ -192,7 +192,7 @@ void BrukerSpectrum::readParams(const char * name)
                 qWarning() << "BrukerSpectrum::readParams: unknown nucleus" << value;
 		}
 		d_label[ d ] = "";
-        if( readSymbol( file, "##$DIMID=", value ) )
+        if( readSymbol( lines, "##$DIMID=", value ) )
             d_label[ d ] = value;
 
         if( numOfSamp == 0 )

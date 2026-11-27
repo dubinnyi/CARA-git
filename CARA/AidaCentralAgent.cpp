@@ -1264,7 +1264,7 @@ void AidaCentralAgent::handleImportProject(Action & a)
         str.sprintf( "Opening %s", fileName.toLatin1().data() );
 		d_parent->setStatusMessage( str );
 
-		StarFile sf( fileName );
+		StarFile sf( QFile::encodeName( fileName ).constData() );
 		sf.parse();
 		if( !sf.d_err.isEmpty() )
 			throw Root::Exception( sf.d_err.data() );

@@ -24,6 +24,7 @@
 #include <string.h>
 #include <qfileinfo.h>
 #include <QFile>
+#include <Root/TextFile.h>
 using namespace Spec;
 
 GCC_IGNORE( -Wunused-result );
@@ -50,20 +51,12 @@ void EasyProtonList::readFromFile()
 	Atom atom;
 	d_atoms.clear();
 
-	QFile file( QFile::decodeName( d_filePath.data() ) );
-	if( !file.open( QIODevice::ReadOnly ) )
+	QByteArray data;
+	if( !Root::readTextFile( d_filePath.data(), data ) )
 		throw Root::Exception( "Cannot open file for input" );
 
-	QByteArray data = file.readAll();
-	file.close();
-	if( data.size() >= 3 && (unsigned char)data[0] == 0xEF &&
-		(unsigned char)data[1] == 0xBB && (unsigned char)data[2] == 0xBF )
-		data.remove( 0, 3 );
-	data.replace( "\r\n", "\n" );
-	data.replace( '\r', '\n' );
-
 	const QList<QByteArray> lines = data.split( '\n' );
-	if( !lines.isEmpty() && lines[0].size() > 40 ) // Es handelt sich um das alte Format
+	if( !lines.isEmpty() && !lines[0].trimmed().startsWith( '#' ) && lines[0].size() > 40 ) // Es handelt sich um das alte Format
 		throw Root::Exception( "Invalid file format" );
 
 	for( int i = 0; i < lines.size(); ++i )

@@ -22,6 +22,8 @@
 #include "Lua.h"
 #include <Script2/ValueBinding.h>
 #include <QCoreApplication>
+#include <QFile>
+#include <Root/TextFile.h>
 #include <math.h>
 
 using namespace Lua;
@@ -200,8 +202,8 @@ const char* Engine2::getVersion() const
 static int file_writer (lua_State *L, const void* b, size_t size, void* f) 
 {
 	Q_UNUSED(L);
-	int res = ::fwrite( b, size, 1, (FILE*)f );
-	if( res != 1 )
+	QFile* file = static_cast<QFile*>( f );
+	if( size > 0 && file->write( static_cast<const char*>( b ), qint64( size ) ) != qint64( size ) )
 		return -1; // = error
 	return 0; // = no error
 }
@@ -209,8 +211,8 @@ static int file_writer (lua_State *L, const void* b, size_t size, void* f)
 bool Engine2::saveBinary(const QByteArray& source, const QByteArray& path)
 {
     d_lastError.clear();
-    FILE* f = ::fopen( path,"wb" );
-    if( f == 0 )
+    QFile f( QFile::decodeName( path ) );
+    if( !f.open( QIODevice::WriteOnly | QIODevice::Truncate ) )
     {
         d_lastError = "Unable to open file for writing";
         return false;
@@ -219,8 +221,8 @@ bool Engine2::saveBinary(const QByteArray& source, const QByteArray& path)
         return false;
 
     // Stack: Function
-    const int res = lua_dump( d_ctx, file_writer, f);
-    ::fclose( f );
+    const int res = lua_dump( d_ctx, file_writer, &f);
+    f.close();
     lua_pop( d_ctx, 1 ); // Function
 #if LUA_VERSION_NUM >= 501
     if( res != 0 )
@@ -265,7 +267,21 @@ bool Engine2::executeFile(const QByteArray &path)
     }
     d_lastError.clear();
     d_waitForCommand = false;
-    switch( luaL_loadfile( d_ctx, path ) )
+    QFile file( QFile::decodeName( path ) );
+    if( !file.open( QIODevice::ReadOnly ) )
+    {
+        d_lastError = "cannot open " + path + ": " + file.errorString().toLatin1();
+        error( d_lastError );
+        return false;
+    }
+    QByteArray data = file.readAll();
+    file.close();
+    const bool isBinary = ( data.size() >= 4 && data[0] == char(0x1b) &&
+        data[1] == 'L' && data[2] == 'u' && data[3] == 'a' );
+    if( !isBinary )
+        Root::normalizeTextData( data );
+    const QByteArray chunkName = "@" + path;
+    switch( luaL_loadbuffer( d_ctx, data.constData(), data.size(), chunkName.constData() ) )
     {
     case 0: // no Error
         break;

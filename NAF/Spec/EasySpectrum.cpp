@@ -26,6 +26,7 @@
 #include <Spec/EasyNumber.h>
 #include <Spec/Buffer.h>
 #include <Root/Vector.h>
+#include <Root/TextFile.h>
 #include <stdio.h>
 using namespace Spec; 
 using namespace Root;
@@ -95,7 +96,7 @@ EasySpectrum::EasySpectrum(const char* paramFilePath)
 {
 	// Wandle Filenamen der Param-Datei in denjenigen der Spektrendatei.
 	// Die Param-Datei **muss** mit ".param" enden (case-insensitive).
-	QString path( paramFilePath );
+	QString path = QFile::decodeName( paramFilePath );
 	int pos = path.findRev( "PARAM", -1, false );
 	if( pos == -1 )
 		throw Root::Exception( "Path is no Param File." );
@@ -109,7 +110,7 @@ EasySpectrum::EasySpectrum(const char* paramFilePath)
 		path += "16";
 	else
 		path += "8";
-	d_specFile = path.toAscii();
+	d_specFile = QFile::encodeName( path );
 
 	EasyNumber::init();
 	init();
@@ -121,15 +122,15 @@ EasySpectrum::~EasySpectrum()
 
 void EasySpectrum::readParams()
 {
-	FILE *fp;
-	fp = ::fopen( d_paramFile.data(), "r" );
-	if( fp == NULL )
+	QByteArray data;
+	if( !Root::readTextFile( d_paramFile.data(), data ) )
 		throw Root::Exception( "Cannot open parameter file" );
 
-	char parName[ 50 ] = "";
+	FILE *fp = 0;
+	char valTok[ 128 ] = "";
 	float parFloat;
 	int parInt;
-	int zeile = 1;
+	int zeile = 0;
 	Dimension dimCount = 0;
 	// Wir verwenden temporäre Maps, damit Reihenfolge der Parameter nicht mehr
 	// ins Gewicht fällt.
@@ -143,26 +144,38 @@ void EasySpectrum::readParams()
 	std::map<int, QByteArray > labels;	// Identifier for dimension: Dimension x Symbol
 
 	// Gehe alle Zeilen der Param-Datei durch und versuche diese als Parameter zu interpretieren.
-	while( feof( fp ) == 0 ) 
+	const QList<QByteArray> lines = data.split( '\n' );
+	for( int lineIdx = 0; lineIdx < lines.size(); ++lineIdx )
 	{
-		int ret = ::fscanf( fp, "%[^.]%*[.] ", parName );
-		if( ret != 1 )
+		zeile = lineIdx + 1;
+		const QByteArray trimmed = lines[ lineIdx ].trimmed();
+		if( trimmed.isEmpty() )
 			continue;
 
-		if( ::strlen( parName ) > 80 )	// Falls versehentlich ein Binärfile geöffnet wird.
-			parName[ 0 ] = 0;
+		const int dot = trimmed.indexOf( '.' );
+		if( dot <= 0 )
+			throwEasy( -6, zeile, trimmed.constData(), fp );
 
-		if( ::strncmp( parName, "Number of dimensions", 20 ) == 0 ) 
+		const QByteArray key = trimmed.left( dot ).trimmed();
+		int valPos = dot;
+		while( valPos < trimmed.size() &&
+			( trimmed[ valPos ] == '.' || trimmed[ valPos ] == ' ' || trimmed[ valPos ] == '\t' ) )
+			valPos++;
+		const QByteArray val = trimmed.mid( valPos ).trimmed();
+		const char* parName = key.constData();
+		int ret = 0;
+
+		if( key.startsWith( "Number of dimensions" ) )
 		{
-			ret = ::fscanf( fp, "%i", &parInt );
+			ret = ::sscanf( val.constData(), "%i", &parInt );
 			if( ret != 1 )
 				throwEasy( -3, zeile, parName, fp );
 			if( parInt == 0 || parInt > 9 )
 				throwEasy( -1, zeile, parName, fp );
 			dimCount = parInt;
-		}else if( ::strncmp( parName, "16 or 8 bit file type", 21 ) == 0 ) 
+		}else if( key.startsWith( "16 or 8 bit file type" ) )
 		{
-			ret = ::fscanf( fp, "%i", &parInt );
+			ret = ::sscanf( val.constData(), "%i", &parInt );
 			if( ret != 1 )
 				throwEasy( -3, zeile, parName, fp );
 			if( parInt == 16 )
@@ -171,84 +184,76 @@ void EasySpectrum::readParams()
 				d_word = 1;
 			else
 				throwEasy( -3, zeile, parName, fp );
-		}else if( ::strncmp( parName, "Size of spectrum in w", 21 ) == 0 ) 
+		}else if( key.startsWith( "Size of spectrum in w" ) && key.size() > 21 )
 		{
-			ret = ::fscanf( fp, "%i", &parInt );
+			ret = ::sscanf( val.constData(), "%i", &parInt );
 			if( ret != 1 )
 				throwEasy( -3, zeile, parName, fp );
 			sizes[ parName[ 21 ] - '0' ] = parInt; // scale.getSampleCount()
-		}else if( ::strncmp( parName, "Submatrix size in w", 19 ) == 0 ) 
+		}else if( key.startsWith( "Submatrix size in w" ) && key.size() > 19 )
 		{
-			ret = ::fscanf( fp, "%i", &parInt );
+			ret = ::sscanf( val.constData(), "%i", &parInt );
 			if( ret != 1 )
 				throwEasy( -3, zeile, parName, fp );
 			xdims[ parName[ 19 ] - '0' ] = parInt;	// d_tileSize
-		}else if( ::strncmp( parName, "Maximum chemical shift in w", 27) == 0 ) 
+		}else if( key.startsWith( "Maximum chemical shift in w" ) && key.size() > 27 )
 		{
-			ret = ::fscanf( fp, "%f", &parFloat );
+			ret = ::sscanf( val.constData(), "%f", &parFloat );
 			if( ret != 1 )
 				throwEasy( -3, zeile, parName, fp );
 			ppmax[ parName[ 27 ] - '0' ] = parFloat; // scale.getIdx0()
-		}else if( ::strncmp( parName, "Spectral sweep width in w", 25 ) == 0 ) 
+		}else if( key.startsWith( "Spectral sweep width in w" ) && key.size() > 25 )
 		{
-			ret = ::fscanf( fp, "%f", &parFloat );
+			ret = ::sscanf( val.constData(), "%f", &parFloat );
 			if( ret != 1 )
 				throwEasy( -3, zeile, parName, fp );
 			sweeps[ parName[ 25 ] - '0' ] = parFloat; // scale.getWidth()
-		}else if( ::strncmp( parName, "Version", 7 ) == 0 ) 
+		}else if( key.startsWith( "Version" ) )
 		{
-			ret = ::fscanf( fp, "%i", &parInt );
+			ret = ::sscanf( val.constData(), "%i", &parInt );
 			if( ret != 1 )
 				throwEasy( -3, zeile, parName, fp );
 			if( parInt != 1 )
 				throwEasy( -5, zeile, parName, fp );
-		}else if( ::strncmp( parName, "Permutation for w", 17) == 0 ) 
+		}else if( key.startsWith( "Permutation for w" ) && key.size() > 17 )
 		{
-			ret = ::fscanf( fp, "%i", &parInt );
+			ret = ::sscanf( val.constData(), "%i", &parInt );
 			if( ret != 1 )
 				throwEasy( -3, zeile, parName, fp );
 			permutation[ parName[ 17 ] - '0' ] = parInt; // weglassen
-		}else if( ::strncmp( parName, "Spectrometer frequency in w", 27) == 0 ) 
+		}else if( key.startsWith( "Spectrometer frequency in w" ) && key.size() > 27 )
 		{
-			ret = ::fscanf( fp, "%f", &parFloat );
+			ret = ::sscanf( val.constData(), "%f", &parFloat );
 			if( ret != 1 )
 				throwEasy( -3, zeile, parName, fp );
 			specFreq[ parName[ 27 ] - '0' ] = parFloat; // d_rf
-		}else if( ::strncmp( parName, "Folding in w", 12) == 0 ) 
+		}else if( key.startsWith( "Folding in w" ) && key.size() > 12 )
 		{
 			int dom = parName[ 12 ] - '0';
-			ret = ::fscanf( fp, "%s", parName );
+			ret = ::sscanf( val.constData(), "%127s", valTok );
 			if( ret != 1 )
 				throwEasy( -3, zeile, parName, fp );
-			folding[ dom ] = foldingToSymbol( parName );
+			folding[ dom ] = foldingToSymbol( valTok );
 			if( folding[ dom ] == -1 )
 				throw Root::Exception( "Invalid Folding" ); // TEST
-		}else if( ::strncmp( parName, "Identifier for dimension w", 26) == 0 ) 
+		}else if( key.startsWith( "Identifier for dimension w" ) && key.size() > 26 )
 		{
 			int dom = parName[ 26 ] - '0';
-			ret = ::fscanf( fp, "%s", parName );
+			ret = ::sscanf( val.constData(), "%127s", valTok );
 			if( ret != 1 )
 				throwEasy( -3, zeile, parName, fp );
-			labels[ dom ] = parName;	// d_label
-		}else if( ::strncmp( parName, "Type of spectrum", 16) == 0 ) 
+			labels[ dom ] = valTok;	// d_label
+		}else if( key.startsWith( "Type of spectrum" ) )
 		{
-			ret = ::fscanf( fp, "%s", parName );
+			ret = ::sscanf( val.constData(), "%127s", valTok );
 			// Optional
 			if( ret == 1 )
-				d_spectrumType = parName;
+				d_spectrumType = valTok;
 			else
 				d_spectrumType = "";
 		}else
 			throwEasy( -6, zeile, parName, fp );
-
-		// Fresse Rest des Strings nach Parameter bis und mit Zeilenende
-		::fscanf( fp, "%*[^\n\r]" );
-		::fscanf( fp, "\n" );
-		zeile++;
 	}
-
-	::fclose( fp );
-	fp = 0;
 
 	if( dimCount == 0 )	// Falls kein Dimension-Parameter geliefert wurde.
 		throwEasy( -1, 0, "", fp );

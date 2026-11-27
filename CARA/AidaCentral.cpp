@@ -337,7 +337,7 @@ extern void createMonoScope( Root::Agent* a, Spec::Spectrum* s,
 
 void AidaCentral::openSpectrum(const char *path)
 {
-	QFileInfo info( path );
+	QFileInfo info( QFile::decodeName( path ) );
 	AppAgent::setCurrentDir( info.dirPath( true ) );
 
 	try
@@ -794,7 +794,7 @@ void AidaCentral::handleOpenPhaser(Action & a)
 	try
 	{
 		QApplication::setOverrideCursor( Qt::waitCursor );
-		Spectrum* spec = Factory::createSpectrum( fileName );
+		Spectrum* spec = Factory::createSpectrum( QFile::encodeName( fileName ).constData() );
 		if( spec == 0 )
 			Root::ReportToUser::alert( this, "Error opening spectrum",
 				"Unknown spectrum format" );
@@ -822,7 +822,7 @@ void AidaCentral::handleOpenSpecRot(Action & a)
 
 	try
 	{
-		SpecRef<Spectrum> spec = Factory::createSpectrum( fileName );
+		SpecRef<Spectrum> spec = Factory::createSpectrum( QFile::encodeName( fileName ).constData() );
 		if( spec == 0 )
 			Root::ReportToUser::alert( this, "Error opening spectrum",
 				"Unknown spectrum format" );
@@ -873,7 +873,7 @@ void AidaCentral::handleConvert(Action & a)
     //Root::UInt32 old = FileSpectrum::getMapThreshold();
 	try
 	{
-		spec = Factory::createSpectrum( fileName );
+		spec = Factory::createSpectrum( QFile::encodeName( fileName ).constData() );
 		if( spec == 0 )
 		{
 			Root::ReportToUser::alert( this, "Error opening spectrum",
@@ -905,7 +905,7 @@ void AidaCentral::handleConvert2(Action & a)
     //Root::UInt32 old = FileSpectrum::getMapThreshold();
 	try
 	{
-		spec = Factory::createSpectrum( fileName );
+		spec = Factory::createSpectrum( QFile::encodeName( fileName ).constData() );
 		if( spec == 0 )
 		{
 			Root::ReportToUser::alert( this, "Error opening spectrum",
@@ -974,7 +974,7 @@ void AidaCentral::handleFlatten(Action & a)
     //Root::UInt32 old = FileSpectrum::getMapThreshold();
 	try
 	{
-		spec = Factory::createSpectrum( fileName );
+		spec = Factory::createSpectrum( QFile::encodeName( fileName ).constData() );
 		if( spec == 0 )
 		{
 			Root::ReportToUser::alert( this, "Error opening spectrum",
@@ -1105,7 +1105,7 @@ void AidaCentral::handleOpenSitar(Action & a)
 	try
 	{
 		QApplication::setOverrideCursor( Qt::waitCursor );
-		SpecRef<Spectrum> spec = Factory::createSpectrum( fileName );
+		SpecRef<Spectrum> spec = Factory::createSpectrum( QFile::encodeName( fileName ).constData() );
 		if( spec == 0 )
 			Root::ReportToUser::alert( this, "Error opening spectrum",
 				"Unknown spectrum format" );

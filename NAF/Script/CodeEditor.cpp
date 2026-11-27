@@ -26,6 +26,7 @@
 #include <QFile>
 #include <QScrollBar>
 #include <QBuffer>
+#include <Root/TextFile.h>
 #include <Gui2/AutoMenu.h>
 #include <QApplication>
 #include <QClipboard>
@@ -792,7 +793,11 @@ bool CodeEditor::loadFromFile(const QString &filename, bool meetLineNumbers)
         }else
             setText( d.toString(meetLineNumbers,!meetLineNumbers,!meetLineNumbers) );
     }else
-        setText( QString::fromLatin1( file.readAll() ) );
+    {
+        QByteArray data = file.readAll();
+        Root::normalizeTextData( data );
+        setText( QString::fromLatin1( data ) );
+    }
     document()->setModified( false );
 	return true;
 }
@@ -814,7 +819,11 @@ bool CodeEditor::loadFromString(const QByteArray &source, bool meetLineNumbers)
 		}else
 			setText( d.toString(meetLineNumbers,!meetLineNumbers,!meetLineNumbers) );
 	}else
-		setText( QString::fromLatin1( buf.readAll() ) );
+	{
+		QByteArray data = buf.readAll();
+		Root::normalizeTextData( data );
+		setText( QString::fromLatin1( data ) );
+	}
 	document()->setModified( false );
 	return true;
 }

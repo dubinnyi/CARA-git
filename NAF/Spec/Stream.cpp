@@ -31,7 +31,7 @@ Stream::~Stream()
 {
 }
 
-FileStream::FileStream(const char *path):d_stream(path)
+FileStream::FileStream(const char *path):d_stream( QFile::decodeName( path ) )
 {
     d_stream.open( QIODevice::ReadOnly );
 }

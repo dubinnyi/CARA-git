@@ -24,6 +24,7 @@
 #include <fstream>
 #include <stdio.h>
 #include <QFile>
+#include <Root/TextFile.h>
 using namespace Spec;
 using namespace Spec::Private;
 
@@ -147,17 +148,9 @@ void EasyPeakList::readPeakList()
 	d_peaks.clear();
 	d_nextId = 1;
 
-	QFile file( QFile::decodeName( d_filePath.data() ) );
-	if( !file.open( QIODevice::ReadOnly ) )
+	QByteArray data;
+	if( !Root::readTextFile( d_filePath.data(), data ) )
 		throw Root::Exception( "Can't open file for input" );
-
-	QByteArray data = file.readAll();
-	file.close();
-	if( data.size() >= 3 && (unsigned char)data[0] == 0xEF &&
-		(unsigned char)data[1] == 0xBB && (unsigned char)data[2] == 0xBF )
-		data.remove( 0, 3 );
-	data.replace( "\r\n", "\n" );
-	data.replace( '\r', '\n' );
 
 	const QList<QByteArray> lines = data.split( '\n' );
 	int lineIdx = 0;

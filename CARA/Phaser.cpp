@@ -320,7 +320,7 @@ void Phaser::openImag(Dimension d)
 	try
 	{
 		QApplication::setOverrideCursor( Qt::waitCursor );
-		Spectrum* spec = Factory::createSpectrum( fileName );
+		Spectrum* spec = Factory::createSpectrum( QFile::encodeName( fileName ).constData() );
 		if( spec == 0 )
 			Root::ReportToUser::alert( this, "Error opening spectrum",
 				"Unknown spectrum format" );

@@ -1161,7 +1161,7 @@ void SpectrumListView::handleAddSpectrum(Root::Action & a)
 		try
 		{
 			Root::AppAgent::setCurrentDir( info.dirPath( true ) );
-			Root::Ref<Spectrum> spec = Factory::createSpectrum( (*it) );
+			Root::Ref<Spectrum> spec = Factory::createSpectrum( QFile::encodeName( *it ).constData() );
 			if( spec == 0 )
 			{
 				str.sprintf( "Unknown spectrum format of %s\n", 

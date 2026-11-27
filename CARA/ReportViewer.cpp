@@ -259,7 +259,7 @@ static const qint32 s_version = 6;
 
 void ReportViewer::Setup::save(const char * path)
 {
-	QFile f( path );
+	QFile f( QFile::decodeName( path ) );
 	if( !f.open( QIODevice::WriteOnly ) )
 		throw Root::Exception( "Could not open/write file ", path );
 	QDataStream os( &f );                        
@@ -401,7 +401,7 @@ void ReportViewer::Setup::save2(const char * path)
 
 void ReportViewer::Setup::load(const char * path)
 {
-	QFile f( path );
+	QFile f( QFile::decodeName( path ) );
 	if( !f.open( QIODevice::ReadOnly ) ) 
 		throw Root::Exception( "Could not open/read file ", path );
 	QDataStream is( &f );                        // serialize using f
@@ -1811,7 +1811,7 @@ void ReportViewer::handleLoadSettings(Action & a)
 	try
 	{
         if( fileName.toLower().endsWith( ".set" ) )
-            d_sup->load( fileName );
+            d_sup->load( QFile::encodeName( fileName ).constData() );
         else
             d_sup->load2( fileName );
 		int i;

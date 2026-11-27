@@ -26,23 +26,14 @@
 #include <fstream>
 #include <stdio.h>
 #include <Root/Vector.h>
+#include <Root/TextFile.h>
 using namespace Spec;
 
 void SequenceFile::loadFromFile(Repository* rep, const char *path, Root::Index start)
 {
-	QFile file( QFile::decodeName( path ) );
-	if( !file.open( QIODevice::ReadOnly ) )
+	QByteArray data;
+	if( !Root::readTextFile( path, data ) )
 		throw Root::Exception( "Cannot open file for input" );
-
-	QByteArray data = file.readAll();
-	file.close();
-	// Strip UTF-8 BOM if present
-	if( data.size() >= 3 && (unsigned char)data[0] == 0xEF &&
-		(unsigned char)data[1] == 0xBB && (unsigned char)data[2] == 0xBF )
-		data.remove( 0, 3 );
-	// Normalize Windows (CRLF) and classic Mac (CR) line endings to LF
-	data.replace( "\r\n", "\n" );
-	data.replace( '\r', '\n' );
 
 	assert( rep );
 	ResidueType* rt = 0;

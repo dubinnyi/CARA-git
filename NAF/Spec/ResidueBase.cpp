@@ -23,6 +23,7 @@
 #include <qdir.h>
 #include <qfileinfo.h> 
 #include <Root/Vector.h>
+#include <Root/TextFile.h>
 #include <Xml/XmlHandler.h>
 using namespace Spec;
 using namespace Xml;
@@ -255,20 +256,13 @@ struct _StatsLine
 static _StatsLine* readFile( const char* path, QByteArray & err )
 {
 	assert( path );
-	QFile file( QFile::decodeName( path ) );
-	if( !file.open( QIODevice::ReadOnly ) )
+	QByteArray data;
+	if( !Root::readTextFile( path, data ) )
 	{
 		err = "Cannot open file ";
 		err += path;
 		return 0;
 	}
-	QByteArray data = file.readAll();
-	file.close();
-	if( data.size() >= 3 && (unsigned char)data[0] == 0xEF &&
-		(unsigned char)data[1] == 0xBB && (unsigned char)data[2] == 0xBF )
-		data.remove( 0, 3 );
-	data.replace( "\r\n", "\n" );
-	data.replace( '\r', '\n' );
 
 	const QList<QByteArray> lines = data.split( '\n' );
 	_StatsLine* first = 0;
@@ -283,11 +277,11 @@ static _StatsLine* readFile( const char* path, QByteArray & err )
 		const int res = buf.size() + 1; // match readLine() length including trailing '\n'
 		if( res >= 76 && res <= 78 )
 		{
-			str = QByteArray( buf.constData(), 7 ).data();
+			str = buf.mid( 0, 7 ).constData();
 			tmp.d_rt = str.stripWhiteSpace().toLatin1();
-			str = QByteArray( buf.constData() + 8, 8 ).data();
+			str = buf.mid( 8, 8 ).constData();
 			tmp.d_label = str.stripWhiteSpace().toLatin1();
-			str = QByteArray( buf.constData() + 55, 11 ).data();
+			str = buf.mid( 55, 11 ).constData();
 			tmp.d_mean = str.stripWhiteSpace().toFloat( &ok );
 			if( !ok )
 			{
@@ -295,7 +289,7 @@ static _StatsLine* readFile( const char* path, QByteArray & err )
 				err += QString().setNum( tmp.d_line ).toLatin1();
 				goto error;
 			}
-			str = QByteArray( buf.constData() + 66, 11 ).data();
+			str = buf.mid( 66, 11 ).constData();
 			tmp.d_dev = str.stripWhiteSpace().toFloat( &ok );
 			if( !ok || tmp.d_dev < 0.0 )
 			{
