@@ -72,11 +72,11 @@ namespace Lua
 	{
 		typedef char Small;
 		class Big { char dummy[2]; };
-        static Small Test(U u) { return Small(); }
-        static Big Test(...) { return Big(); }
-		static T MakeT();
+        static Small Test(const U&);
+        static Big Test(...);
+		static const T& MakeT();
 	public:
-        enum { compatible = sizeof( Test( T() ) ) == sizeof(Small), version = 1 };
+        enum { compatible = sizeof( Test( MakeT() ) ) == sizeof(Small), version = 1 };
 	};
 
     namespace CheckIf  // namespace to let operators not become global

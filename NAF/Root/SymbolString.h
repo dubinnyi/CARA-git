@@ -64,8 +64,8 @@ namespace Root
 		// RISK: da STL diesen Operator für map und set benötigt, muss hier Adresse 
 		// verglichen werden, ansonsten Vorteil weg. Stringvergleich mit getString() und <.
 		operator const char*() const { return d_str; }
-		operator const QByteArray () const { return d_str; }
-        operator const QString () const { return QString::fromLatin1( d_str ); }
+		operator QByteArray () const { return d_str; }
+        operator QString () const { return QString::fromLatin1( d_str ); }
 		const char* data() const { return d_str; }
 		bool empty() const { return d_str == 0 || *d_str == 0; }
 		bool isNull() const { return d_str == 0 || *d_str == 0; }
