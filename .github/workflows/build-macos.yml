@@ -90,7 +90,54 @@ jobs:
         run: |
           cd build-macos
           /opt/local/libexec/qt4/bin/macdeployqt tmp/CARA.app -verbose=1
-          codesign --force --deep --sign - tmp/CARA.app
+
+          # Normalize Qt 4 framework bundles so modern macOS codesign accepts them
+          for fw in tmp/CARA.app/Contents/Frameworks/*.framework; do
+            [ -d "$fw" ] || continue
+            name=$(basename "$fw" .framework)
+            ver_dir="$fw/Versions/4"
+            if [ -d "$ver_dir" ]; then
+              mkdir -p "$ver_dir/Resources"
+              if [ -d "$fw/Resources" ] && [ ! -L "$fw/Resources" ]; then
+                cp -R "$fw/Resources/." "$ver_dir/Resources/"
+                rm -rf "$fw/Resources"
+              fi
+              if [ ! -f "$ver_dir/Resources/Info.plist" ]; then
+                src_plist="/opt/local/libexec/qt4/Library/Frameworks/${name}.framework/Versions/4/Resources/Info.plist"
+                if [ -f "$src_plist" ]; then
+                  cp "$src_plist" "$ver_dir/Resources/Info.plist"
+                else
+                  cat > "$ver_dir/Resources/Info.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleExecutable</key><string>${name}</string>
+            <key>CFBundleIdentifier</key><string>org.qt-project.${name}</string>
+            <key>CFBundleName</key><string>${name}</string>
+            <key>CFBundlePackageType</key><string>FMWK</string>
+            <key>CFBundleShortVersionString</key><string>4.8.7</string>
+            <key>CFBundleVersion</key><string>4.8.7</string>
+          </dict>
+          </plist>
+          EOF
+                fi
+              fi
+              /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$ver_dir/Resources/Info.plist" >/dev/null 2>&1 || \
+                /usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string org.qt-project.${name}" "$ver_dir/Resources/Info.plist"
+              ln -sfn 4 "$fw/Versions/Current"
+              ln -sfn "Versions/Current/${name}" "$fw/${name}"
+              ln -sfn "Versions/Current/Resources" "$fw/Resources"
+              codesign --force --sign - "$fw/Versions/4"
+            fi
+          done
+
+          # Sign bundled dylibs and plugins, then the outer app bundle (inside-out)
+          find tmp/CARA.app/Contents/Frameworks tmp/CARA.app/Contents/PlugIns \
+            -type f \( -name '*.dylib' -o -name '*.so' \) 2>/dev/null \
+            -exec codesign --force --sign - {} \;
+          codesign --force --sign - tmp/CARA.app
+          codesign --verify --verbose=1 tmp/CARA.app
 
       - name: Package macOS ZIP and DMG
         run: |
