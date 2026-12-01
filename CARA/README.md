@@ -2,61 +2,76 @@
   <strong>English</strong> | <a href="README.ru.md">Русский</a>
 </p>
 
-> **Note:** The source code of this CARA fork was edited with **Gemini 4 Neon (High)**.
+# CARA — Modernized 64-bit Fork (Qt 6 / CMake / C++17)
+
+> **Note:** The source code of this CARA fork was modernized with **Gemini 4 Neon (High)**.
+> For pre-built binaries of this fork, use the **GitHub Releases** links below (the links inside the original authors' README at the bottom point to legacy 32-bit Qt 4 builds on `cara.nmr.ch`).
+
+## Downloads (GitHub Releases)
+
+- **Latest Release:** https://github.com/dubinnyi/CARA-git/releases/latest
+- **All Releases:** https://github.com/dubinnyi/CARA-git/releases
+- **Source Code (`master` branch):** [ZIP](https://github.com/dubinnyi/CARA-git/archive/refs/heads/master.zip) | [TAR.GZ](https://github.com/dubinnyi/CARA-git/archive/refs/heads/master.tar.gz)
+
+| Platform | Direct Download (Latest GitHub Release) | CI Builds (Per-commit Artifacts) |
+| :--- | :--- | :--- |
+| **Linux (`x86_64`)** | [CARA-linux-x86_64.tar.gz](https://github.com/dubinnyi/CARA-git/releases/latest/download/CARA-linux-x86_64.tar.gz) | [Actions: Build Linux](https://github.com/dubinnyi/CARA-git/actions/workflows/build-linux.yml) |
+| **macOS Apple Silicon (`arm64`)** | [CARA-macos-arm64.dmg](https://github.com/dubinnyi/CARA-git/releases/latest/download/CARA-macos-arm64.dmg) · [CARA-macos-arm64.zip](https://github.com/dubinnyi/CARA-git/releases/latest/download/CARA-macos-arm64.zip) | [Actions: Build macOS](https://github.com/dubinnyi/CARA-git/actions/workflows/build-macos.yml) |
+| **macOS Intel (`x86_64`)** | [CARA-macos-x86_64.dmg](https://github.com/dubinnyi/CARA-git/releases/latest/download/CARA-macos-x86_64.dmg) · [CARA-macos-x86_64.zip](https://github.com/dubinnyi/CARA-git/releases/latest/download/CARA-macos-x86_64.zip) | [Actions: Build macOS](https://github.com/dubinnyi/CARA-git/actions/workflows/build-macos.yml) |
+| **Windows 10/11 (`x86_64`)** | [CARA-windows-x86_64.zip](https://github.com/dubinnyi/CARA-git/releases/latest/download/CARA-windows-x86_64.zip) | [Actions: Build Windows](https://github.com/dubinnyi/CARA-git/actions/workflows/build-windows.yml) |
+
+> **macOS note:** Because the app bundles are ad-hoc signed, if macOS Gatekeeper blocks the first launch, run `xattr -cr /Applications/CARA.app` (or right-click → *Open*).
+
+## Building from Source (Qt 6 + CMake + C++17)
+
+Requirements: **CMake ≥ 3.21**, **C++17 compiler** (GCC, Clang, or MinGW-w64 UCRT64), **Qt 6** (`Core`, `Gui`, `Widgets`, `PrintSupport`, `Svg`, `Xml`), and optionally **Ninja**.
+
+```bash
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+```
+
+- **Ubuntu / Debian:** `sudo apt install build-essential cmake ninja-build qt6-base-dev libqt6svg6-dev`
+- **Fedora:** `sudo dnf install gcc-c++ cmake ninja-build qt6-qtbase-devel qt6-qtsvg-devel`
+- **macOS (Homebrew):** `brew install qt cmake ninja` and pass `-DCMAKE_PREFIX_PATH="$(brew --prefix qt)"`
+- **Windows (MSYS2 UCRT64):** `pacman -S mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,qt6-base,qt6-svg}`
 
 ## Summary of Changes and Fixes
 
-### 1. 64-bit Architecture Port (`x86_64` — Linux, macOS, Windows)
+### 1. Modernization to Qt 6, CMake, and C++17
+- **Full Qt 6 migration (zero `Qt3Support` / `Qt5Compat`):** ported all 439 source files (`NAF/Root`, `Xml`, `Star`, `Spec`, `Gui`, `Gui2`, `Lexi`, `Qt`, `SpecView`, `SpecView3`, `Script`, `Script2`, `LuaSpec2`, `Qtl2`, `LuaQt3`, and `CARA`) to native Qt 6 APIs (`QTransform`, `QRegularExpression`, `QPageSize`/`QPageLayout`, `QStringConverter`, `QMetaType`, `QUrlQuery`, `QSvgGenerator`, native `QFrame`/`QScrollArea`/`QStackedWidget`/`QPlainTextEdit`/`QGroupBox`/`QButtonGroup`/`QListWidget`/`QComboBox`/`QMenu`).
+- **Native Apple Silicon (`arm64`) support** alongside Linux `x86_64`, macOS Intel `x86_64`, and Windows `x86_64`.
+- **Bundled Lua 5.1.5 preserved** together with backward-compatible `gui.*` / `qt.*` / `spec.*` bindings so existing user `.cara` scripts continue to work.
+- **New CMake build system (`CMakeLists.txt` + `CARA/MyInfo.plist.in`):** clean modular targets (`cara_thirdparty`, `naf_core`, `naf_gui`, `naf_script`, `CARA`) with `AUTOMOC`/`AUTORCC`/`AUTOUIC`.
+- **Fixed `QMultiHash::end()` iterator dereference UB** in `NAF/Root/Mem.cpp` (`removeGuard`, `changeGuard`, `notifyGuard`), preventing startup crashes on Qt 6.
+
+### 2. 64-bit Architecture Port (`x86_64` / `arm64`)
 - **Eliminated 64-bit pointer truncation** to 32-bit integers in `NAF/Root/SymbolString.{h,cpp}` (`quintptr` + safe `qHash`), `NAF/Root/Any.{h,cpp}` (`qptrdiff`), `NAF/Script/Engine2.cpp`, `NAF/SpecView/SpinPointView.cpp`, `NAF/SpecView3/SpinPointView3.cpp`, and `NAF/LuaQt3/LuaFrame2.cpp`.
-- **Fixed critical limit constant overflow** in `NAF/Root/Units.cpp`: previously `Math::maxLong`/`minLong`/`maxULong` initialized 32-bit types (`Int32`/`UInt32`) from 64-bit `LONG_MAX`/`LONG_MIN`/`ULONG_MAX`, wrapping to `-1` and `0` on LP64 systems.
+- **Fixed critical limit constant overflow** in `NAF/Root/Units.cpp` (`Math::maxLong`/`minLong`/`maxULong` on LP64 systems).
 - **Fixed binary spectrum I/O on 64-bit systems:**
-  - `NAF/Spec/BrukerSpectrum.cpp`: switched 4-byte intensity decoding from `long` (8 bytes on Linux/macOS `x86_64`) to `Root::Int32` via `memcpy`.
-  - `NAF/Spec/VarianSpectrum.cpp`: changed binary header fields (`datafilehead`, `datablockhead`, `hypercmplxbhead`) from `long`/`short` to fixed-width `Root::Int32`/`Root::Int16`.
-  - `NAF/Spec/MappedFile.cpp`: switched file offsets and sizes to 64-bit `Root::Int64` (`fseeko`/`ftello` on POSIX and `GetFileSizeEx`/`CreateFileW` on Windows x64), removing the 2/4 GB limit for large 3D/4D spectra and enabling Unicode file paths on Windows.
-- **Fixed `sprintf` format mismatches (`size_t` / `%d`)** in `CARA` and `NAF/SpecView*`.
-- **Modern compiler compatibility (GCC 14/15, MinGW-w64 C++14, Apple Clang / `libc++`):**
-  - Removed obsolete 32-bit `CONFIG += x86` for `macx` in `CARA/Cara2.pro` and added `<winresrc.h>` support for MinGW-w64 in `CARA/Cara2.rc`.
-  - Fixed `CheckTypeCompatibility` (`NAF/Script2/ValueBinding.h`) and `Root::Conversion` (`NAF/Root/Units.h`) to test `const U&` / `const T&` instead of passing by value (preventing deleted copy-constructor errors on `QPrinter` in C++11/14).
-  - Removed redundant top-level `const` return qualifiers on `SymbolString::operator QByteArray()` / `operator QString()` (`NAF/Root/SymbolString.h`) for Apple Clang `libc++` `std::map` compatibility.
+  - `NAF/Spec/BrukerSpectrum.cpp`: 4-byte intensity decoding via `Root::Int32` + `memcpy`.
+  - `NAF/Spec/VarianSpectrum.cpp`: fixed-width `Root::Int32`/`Root::Int16` binary headers.
+  - `NAF/Spec/MappedFile.cpp`: 64-bit `Root::Int64` offsets/sizes (`fseeko`/`ftello` on POSIX, `GetFileSizeEx`/`CreateFileW` on Windows x64), removing the 2/4 GB spectrum limit and enabling Unicode file paths on Windows.
+- **Fixed `sprintf` format mismatches (`size_t` / `%d`)** across `CARA` and `NAF/SpecView*`.
 
-### 2. Vector Export Optimization (SVG / PDF / PostScript) for Inkscape
-- **Problem:** previously every Marching Squares segment was exported as an individual `<line>` element, turning a 2D NMR spectrum into tens or hundreds of thousands of objects and freezing Inkscape.
-- **Solution:**
-  - Added compound path drawing `Canvas::drawPath(const QPainterPath&, ...)` with explicit `Qt::NoBrush` in `NAF/Lexi/Canvas.{h,cpp}`.
-  - Implemented topological contour chaining in `NAF/SpecView/ContourView.cpp` and `NAF/SpecView3/ContourView3.cpp` to stitch adjacent Marching Squares segments across shared grid edges into continuous polylines and closed loops (removing duplicates and collinear points). All positive contours are batched into **one `<path>`** and all negative contours into **a second `<path>`** (in Inkscape, *Path → Break Apart* splits them into whole contour rings when needed).
-  - Disabled the 4-second interactive rendering timeout during vector export.
-  - Batched 1D slices in `NAF/SpecView/SliceView.cpp` and `NAF/SpecView3/SliceView3.cpp` into single `QPainterPath` objects.
+### 3. Vector Export Optimization (SVG / PDF) for Inkscape
+- **Native Qt 6 SVG export (`QSvgGenerator`):** added `Lexi::Picture::saveSvg()` in `NAF/Lexi/Printer.{h,cpp}`.
+- **Topological contour chaining** in `NAF/SpecView/ContourView.cpp` and `NAF/SpecView3/ContourView3.cpp`: stitches Marching Squares segments into continuous polylines and closed loops (removing duplicates and collinear points). All positive contours are batched into **one `<path>`** and all negative contours into **a second `<path>`** (in Inkscape, *Path → Break Apart* splits them into whole contour rings when needed).
+- Disabled the 4-second interactive rendering timeout during vector export and batched 1D slices in `SliceView` / `SliceView3` into single `QPainterPath` objects.
 
-### 3. Cross-Platform File Reading (Windows, macOS, Linux) and macOS File Dialogs
-- **macOS open dialogs:** added `NAF/Gui/FileDialog.h` (`Gui::getOpenFileName` / `Gui::getOpenFileNames`) enabling `QFileDialog::DontUseNativeDialog` on macOS (fixing the Qt 4 `NSOpenPanel` bug that greyed out `.seq`, `.prot`, `.peaks`, `.bmrb`, and `.cara` files) and adding an `All Files (*)` filter.
-- **Unified cross-OS text normalization (`NAF/Root/TextFile.h`):** all text parsers (`SequenceFile`, `EasyProtonList`, `EasyPeakList`, `ResidueBase`, `EasySpectrum`, `SitarSpectrum`, `BrukerSpectrum`, `StarFile`/`LuaStar`, and Lua script import/execution in `Engine2`, `CodeEditor`, `ScriptView`) now reliably open files created or edited on any OS:
-  - normalizes **Windows (`\r\n`)**, **classic Mac (`\r`)**, **Unix (`\n`)**, and mixed line endings;
-  - automatically strips **UTF-8 BOM** and decodes **UTF-16 LE / BE BOM** (Windows Notepad "Unicode" / Excel "Unicode Text");
-  - removes unsafe fixed-size `fscanf`/`fgets` buffers and 80-byte line length limits.
-- **Unicode paths and cross-OS `.cara` projects:** switched path conversions across CARA/NAF to `QFile::encodeName()` / `QFile::decodeName()` (and `CreateFileW` on Windows), and normalized `\` → `/` separators for relative spectrum paths (`relPath`) in `Serializer`.
+### 4. Cross-Platform File Reading (Windows, macOS, Linux) and macOS File Dialogs
+- **Unified cross-OS text normalization (`NAF/Root/TextFile.h`):** all text parsers (`SequenceFile`, `EasyProtonList`, `EasyPeakList`, `ResidueBase`, `EasySpectrum`, `SitarSpectrum`, `BrukerSpectrum`, `StarFile`/`LuaStar`, and Lua script import/execution in `Engine2`, `CodeEditor`, `ScriptView`) normalize Windows (`\r\n`), classic Mac (`\r`), and Unix (`\n`) line endings, strip UTF-8 BOM, and decode UTF-16 LE/BE BOM files without fixed 80-byte line limits.
+- **Unicode paths and cross-OS `.cara` projects:** switched path conversions to `QFile::encodeName()` / `QFile::decodeName()` (and `CreateFileW` on Windows) and normalized `\` → `/` separators for relative spectrum paths (`relPath`) in `Serializer`.
+- **macOS open dialogs:** added `NAF/Gui/FileDialog.h` (`Gui::getOpenFileName` / `Gui::getOpenFileNames`) with `All Files (*)` filter support.
 
-### 4. Automated Builds via GitHub Actions (Linux, macOS, Windows)
-- Added `.github/workflows/build-linux.yml`, `build-macos.yml`, `build-windows.yml`, and `.gitignore`.
+### 5. Automated CI Builds & Releases via GitHub Actions
+- `.github/workflows/build-linux.yml` (Ubuntu 24.04 / Qt 6 / CMake + headless smoke test)
+- `.github/workflows/build-macos.yml` (macOS 15 `arm64` & `x86_64` / Homebrew Qt 6 / CMake + `macdeployqt` + `codesign` + DMG/ZIP)
+- `.github/workflows/build-windows.yml` (Windows `x86_64` / MSYS2 UCRT64 Qt 6 / CMake + `windeployqt6` + portable ZIP + smoke test)
 
 ---
 
-## Downloads (Binaries & Source Code)
-
-### Pre-built Binaries (published on `v*` release tags)
-
-| Platform | Direct Download (Latest Release) | CI Builds (Per-commit Artifacts) |
-| :--- | :--- | :--- |
-| **Linux (x86_64)** | [CARA-linux-x86_64.tar.gz](https://github.com/dubinnyi/CARA-git/releases/latest/download/CARA-linux-x86_64.tar.gz) | [Actions: Build Linux](https://github.com/dubinnyi/CARA-git/actions/workflows/build-linux.yml) |
-| **macOS (x86_64, DMG)** | [CARA-macos-x86_64.dmg](https://github.com/dubinnyi/CARA-git/releases/latest/download/CARA-macos-x86_64.dmg) | [Actions: Build macOS](https://github.com/dubinnyi/CARA-git/actions/workflows/build-macos.yml) |
-| **macOS (x86_64, ZIP)** | [CARA-macos-x86_64.zip](https://github.com/dubinnyi/CARA-git/releases/latest/download/CARA-macos-x86_64.zip) | [Actions: Build macOS](https://github.com/dubinnyi/CARA-git/actions/workflows/build-macos.yml) |
-| **Windows 10/11 (x86_64, ZIP)** | [CARA-windows-x86_64.zip](https://github.com/dubinnyi/CARA-git/releases/latest/download/CARA-windows-x86_64.zip) | [Actions: Build Windows](https://github.com/dubinnyi/CARA-git/actions/workflows/build-windows.yml) |
-
-- All releases: https://github.com/dubinnyi/CARA-git/releases
-- Source code (`master` branch): [ZIP](https://github.com/dubinnyi/CARA-git/archive/refs/heads/master.zip) | [TAR.GZ](https://github.com/dubinnyi/CARA-git/archive/refs/heads/master.tar.gz)
-
----
-
-*Below is the original README from the CARA authors.*
+*Below is the original README from the CARA authors (for historical reference; download links there point to legacy `cara.nmr.ch` builds).*
 
 ---
 
@@ -100,4 +115,4 @@ Alternatively you can open Cara2.pro using QtCreator and build it there.
 ## Support
 If you need support or would like to post issues or feature requests please use our forum: http://forum.cara.nmr.ch/
 
-Documentation is available under http://cara.nmr.ch/doku.php/cara_documentation. 
+Documentation is available under http://cara.nmr.ch/doku.php/cara_documentation.

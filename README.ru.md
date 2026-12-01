@@ -2,61 +2,76 @@
   <a href="README.md">English</a> | <strong>Русский</strong>
 </p>
 
-> **Примечание:** Исходный код данного форка CARA был отредактирован с помощью **Gemini 4 Neon (High)**.
+# CARA — модернизированный 64-битный форк (Qt 6 / CMake / C++17)
+
+> **Примечание:** Исходный код данного форка CARA модернизирован с помощью **Gemini 4 Neon (High)**.
+> Для загрузки готовых сборок этого форка используйте ссылки на **GitHub Releases** ниже (ссылки в оригинальном README авторов внизу страницы ведут на старые 32-битные сборки Qt 4 с сайта `cara.nmr.ch`).
+
+## Скачивание готовых сборок (GitHub Releases)
+
+- **Последний релиз:** https://github.com/dubinnyi/CARA-git/releases/latest
+- **Все релизы:** https://github.com/dubinnyi/CARA-git/releases
+- **Исходный код ветки `master`:** [ZIP](https://github.com/dubinnyi/CARA-git/archive/refs/heads/master.zip) | [TAR.GZ](https://github.com/dubinnyi/CARA-git/archive/refs/heads/master.tar.gz)
+
+| Платформа | Прямая ссылка (последний релиз GitHub) | Сборки CI (Artifacts на каждый коммит) |
+| :--- | :--- | :--- |
+| **Linux (`x86_64`)** | [CARA-linux-x86_64.tar.gz](https://github.com/dubinnyi/CARA-git/releases/latest/download/CARA-linux-x86_64.tar.gz) | [Actions: Build Linux](https://github.com/dubinnyi/CARA-git/actions/workflows/build-linux.yml) |
+| **macOS Apple Silicon (`arm64`)** | [CARA-macos-arm64.dmg](https://github.com/dubinnyi/CARA-git/releases/latest/download/CARA-macos-arm64.dmg) · [CARA-macos-arm64.zip](https://github.com/dubinnyi/CARA-git/releases/latest/download/CARA-macos-arm64.zip) | [Actions: Build macOS](https://github.com/dubinnyi/CARA-git/actions/workflows/build-macos.yml) |
+| **macOS Intel (`x86_64`)** | [CARA-macos-x86_64.dmg](https://github.com/dubinnyi/CARA-git/releases/latest/download/CARA-macos-x86_64.dmg) · [CARA-macos-x86_64.zip](https://github.com/dubinnyi/CARA-git/releases/latest/download/CARA-macos-x86_64.zip) | [Actions: Build macOS](https://github.com/dubinnyi/CARA-git/actions/workflows/build-macos.yml) |
+| **Windows 10/11 (`x86_64`)** | [CARA-windows-x86_64.zip](https://github.com/dubinnyi/CARA-git/releases/latest/download/CARA-windows-x86_64.zip) | [Actions: Build Windows](https://github.com/dubinnyi/CARA-git/actions/workflows/build-windows.yml) |
+
+> **Примечание для macOS:** Сборки подписаны локальной подписью (`ad-hoc`). Если при первом запуске macOS Gatekeeper блокирует приложение, выполните `xattr -cr /Applications/CARA.app` (или откройте через правый клик → *Открыть*).
+
+## Сборка из исходного кода (Qt 6 + CMake + C++17)
+
+Требования: **CMake ≥ 3.21**, компилятор с поддержкой **C++17** (GCC, Clang или MinGW-w64 UCRT64), **Qt 6** (`Core`, `Gui`, `Widgets`, `PrintSupport`, `Svg`, `Xml`) и (опционально) **Ninja**.
+
+```bash
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+```
+
+- **Ubuntu / Debian:** `sudo apt install build-essential cmake ninja-build qt6-base-dev libqt6svg6-dev`
+- **Fedora:** `sudo dnf install gcc-c++ cmake ninja-build qt6-qtbase-devel qt6-qtsvg-devel`
+- **macOS (Homebrew):** `brew install qt cmake ninja` и передать `-DCMAKE_PREFIX_PATH="$(brew --prefix qt)"`
+- **Windows (MSYS2 UCRT64):** `pacman -S mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,qt6-base,qt6-svg}`
 
 ## Что было изменено и какие проблемы решены
 
-### 1. Портирование на 64-битную архитектуру (`x86_64` — Linux, macOS, Windows)
+### 1. Модернизация до Qt 6, CMake и C++17
+- **Полный перенос на Qt 6 (без `Qt3Support` и `Qt5Compat`):** портированы все 439 файлов исходного кода (`NAF/Root`, `Xml`, `Star`, `Spec`, `Gui`, `Gui2`, `Lexi`, `Qt`, `SpecView`, `SpecView3`, `Script`, `Script2`, `LuaSpec2`, `Qtl2`, `LuaQt3` и `CARA`) на нативные API Qt 6 (`QTransform`, `QRegularExpression`, `QPageSize`/`QPageLayout`, `QStringConverter`, `QMetaType`, `QUrlQuery`, `QSvgGenerator`, нативные `QFrame`/`QScrollArea`/`QStackedWidget`/`QPlainTextEdit`/`QGroupBox`/`QButtonGroup`/`QListWidget`/`QComboBox`/`QMenu`).
+- **Нативная поддержка Apple Silicon (`arm64`)** наряду с Linux `x86_64`, macOS Intel `x86_64` и Windows `x86_64`.
+- **Сохранён встроенный Lua 5.1.5** и обратная совместимость Lua API (`gui.*`, `qt.*`, `spec.*`), чтобы все пользовательские `.cara`-скрипты продолжали работать.
+- **Новая система сборки на CMake (`CMakeLists.txt` + `CARA/MyInfo.plist.in`):** модульные цели (`cara_thirdparty`, `naf_core`, `naf_gui`, `naf_script`, `CARA`) с `AUTOMOC`/`AUTORCC`/`AUTOUIC`.
+- **Исправлен баг разыменования итератора `QMultiHash::end()`** в `NAF/Root/Mem.cpp` (`removeGuard`, `changeGuard`, `notifyGuard`), вызывавший падение при запуске на Qt 6.
+
+### 2. Портирование на 64-битную архитектуру (`x86_64` / `arm64`)
 - **Устранено усечение 64-битных указателей** до 32-битных целых в `NAF/Root/SymbolString.{h,cpp}` (`quintptr` + безопасный `qHash`), `NAF/Root/Any.{h,cpp}` (`qptrdiff`), `NAF/Script/Engine2.cpp`, `NAF/SpecView/SpinPointView.cpp`, `NAF/SpecView3/SpinPointView3.cpp` и `NAF/LuaQt3/LuaFrame2.cpp`.
-- **Исправлено критическое переполнение констант пределов** в `NAF/Root/Units.cpp`: ранее `Math::maxLong`/`minLong`/`maxULong` инициализировались из 64-битных `LONG_MAX`/`LONG_MIN`/`ULONG_MAX` в 32-битные типы (`Int32`/`UInt32`), превращаясь на LP64 в `-1` и `0`.
+- **Исправлено критическое переполнение констант пределов** в `NAF/Root/Units.cpp` (`Math::maxLong`/`minLong`/`maxULong` на LP64).
 - **Исправлено бинарное чтение спектров на 64-битных системах:**
-  - `NAF/Spec/BrukerSpectrum.cpp`: чтение 4-байтовых интенсивностей переведено с `long` (8 байт на Linux/macOS `x86_64`) на `Root::Int32` через `memcpy`.
-  - `NAF/Spec/VarianSpectrum.cpp`: поля бинарных заголовков (`datafilehead`, `datablockhead`, `hypercmplxbhead`) переведены с `long`/`short` на фиксированные `Root::Int32`/`Root::Int16`.
-  - `NAF/Spec/MappedFile.cpp`: смещения и размеры файлов переведены на 64-битный `Root::Int64` (`fseeko`/`ftello` на POSIX и `GetFileSizeEx`/`CreateFileW` на Windows x64), что снимает ограничение в 2/4 ГБ для больших 3D/4D-спектров и добавляет поддержку Unicode-путей под Windows.
+  - `NAF/Spec/BrukerSpectrum.cpp`: чтение 4-байтовых интенсивностей переведено на `Root::Int32` через `memcpy`.
+  - `NAF/Spec/VarianSpectrum.cpp`: поля бинарных заголовков переведены на фиксированные `Root::Int32`/`Root::Int16`.
+  - `NAF/Spec/MappedFile.cpp`: смещения и размеры файлов переведены на 64-битный `Root::Int64` (`fseeko`/`ftello` на POSIX и `GetFileSizeEx`/`CreateFileW` на Windows x64), снято ограничение в 2/4 ГБ и добавлена поддержка Unicode-путей на Windows.
 - **Устранены несоответствия форматов `sprintf` (`size_t` / `%d`)** в `CARA` и `NAF/SpecView*`.
-- **Совместимость с современными компиляторами (GCC 14/15, MinGW-w64 C++14, Apple Clang / `libc++`):**
-  - Убран устаревший 32-битный флаг `CONFIG += x86` для `macx` в `CARA/Cara2.pro`, добавлена совместимость ресурсного файла `CARA/Cara2.rc` с MinGW-w64 (`<winresrc.h>` вместо MFC `afxres.h`).
-  - В `NAF/Script2/ValueBinding.h` (`CheckTypeCompatibility`) и `NAF/Root/Units.h` (`Root::Conversion`) проверка типов переведена на `const U&` / `const T&` вместо передачи по значению (устранена ошибка удалённого конструктора копирования `QPrinter` в C++11/14).
-  - В `NAF/Root/SymbolString.h` убран лишний квалификатор `const` у возвращаемых типов `operator QByteArray()` и `operator QString()` для совместимости с `std::map` в Apple Clang `libc++`.
 
-### 2. Оптимизация векторного экспорта спектров (SVG / PDF / PostScript) для Inkscape
-- **Проблема:** раньше каждый маленький отрезок Marching Squares сохранялся отдельным элементом `<line>`, из-за чего 2D ЯМР-спектр состоял из десятков и сотен тысяч отдельных объектов и намертво вешал Inkscape.
-- **Решение:**
-  - В `NAF/Lexi/Canvas.{h,cpp}` добавлена отрисовка составных путей `Canvas::drawPath(const QPainterPath&, ...)` с явным `Qt::NoBrush`.
-  - В `NAF/SpecView/ContourView.cpp` и `NAF/SpecView3/ContourView3.cpp` реализована топологическая сшивка смежных отрезков Marching Squares по общим рёбрам сетки в непрерывные полилинии и замкнутые контурные кольца с удалением дубликатов и коллинеарных точек. Все положительные контуры спектра объединяются в **один `<path>`**, все отрицательные — во **второй `<path>`** (при необходимости в Inkscape команда *Path → Break Apart* разбивает его на цельные контурные кольца).
-  - При векторном экспорте отключён 4-секундный интерактивный таймаут.
-  - 1D-срезы в `NAF/SpecView/SliceView.cpp` и `NAF/SpecView3/SliceView3.cpp` также выводятся единым `QPainterPath`.
+### 3. Оптимизация векторного экспорта спектров (SVG / PDF) для Inkscape
+- **Нативный векторный SVG-экспорт в Qt 6 (`QSvgGenerator`):** добавлен `Lexi::Picture::saveSvg()` в `NAF/Lexi/Printer.{h,cpp}`.
+- **Топологическая сшивка контуров** в `NAF/SpecView/ContourView.cpp` и `NAF/SpecView3/ContourView3.cpp`: смежные отрезки Marching Squares объединяются в непрерывные полилинии и замкнутые контурные кольца с удалением дубликатов и коллинеарных точек. Все положительные контуры объединяются в **один `<path>`**, все отрицательные — во **второй `<path>`** (в Inkscape команда *Path → Break Apart* при необходимости разбивает их на цельные контурные кольца).
+- При векторном экспорте отключён 4-секундный интерактивный таймаут, а 1D-срезы в `SliceView` / `SliceView3` выводятся единым `QPainterPath`.
 
-### 3. Кроссплатформенное чтение файлов (Windows, macOS, Linux) и диалоги macOS
-- **Диалоги выбора файлов на macOS:** добавлен `NAF/Gui/FileDialog.h` (`Gui::getOpenFileName` / `Gui::getOpenFileNames`), который на macOS включает `QFileDialog::DontUseNativeDialog` (устраняя баг Qt 4 `NSOpenPanel`, из-за которого файлы `.seq`, `.prot`, `.peaks`, `.bmrb`, `.cara` отображались серыми) и добавляет фильтр `All Files (*)` во всех диалогах открытия.
-- **Единая нормализация текстовых файлов (`NAF/Root/TextFile.h`):** все текстовые парсеры (`SequenceFile`, `EasyProtonList`, `EasyPeakList`, `ResidueBase`, `EasySpectrum`, `SitarSpectrum`, `BrukerSpectrum`, `StarFile`/`LuaStar`, а также импорт/выполнение Lua-скриптов в `Engine2`, `CodeEditor`, `ScriptView`) теперь корректно открывают файлы, созданные или отредактированные в других ОС:
-  - нормализуются переводы строк **Windows (`\r\n`)**, **classic Mac (`\r`)**, **Unix (`\n`)** и смешанные;
-  - автоматически снимается **UTF-8 BOM** и декодируются **UTF-16 LE / BE BOM** (формат «Unicode» Блокнота Windows / Excel);
-  - убраны небезопасные буферы `fscanf`/`fgets` и ограничение длины строки 80 байт.
-- **Unicode-пути и кросс-ОС проекты `.cara`:** передача путей во всех модулях CARA/NAF переведена на `QFile::encodeName()` / `QFile::decodeName()` (и `CreateFileW` на Windows), а в `Serializer` нормализуются разделители `\` → `/` для относительных путей спектров `relPath` между Windows и Linux/macOS.
+### 4. Кроссплатформенное чтение файлов (Windows, macOS, Linux) и диалоги macOS
+- **Единая нормализация текстовых файлов (`NAF/Root/TextFile.h`):** все текстовые парсеры (`SequenceFile`, `EasyProtonList`, `EasyPeakList`, `ResidueBase`, `EasySpectrum`, `SitarSpectrum`, `BrukerSpectrum`, `StarFile`/`LuaStar`, а также импорт и выполнение Lua-скриптов в `Engine2`, `CodeEditor`, `ScriptView`) автоматически нормализуют переводы строк Windows (`\r\n`), classic Mac (`\r`) и Unix (`\n`), снимают UTF-8 BOM и декодируют UTF-16 LE/BE BOM без фиксированного ограничения в 80 байт на строку.
+- **Unicode-пути и кросс-ОС проекты `.cara`:** передача путей переведена на `QFile::encodeName()` / `QFile::decodeName()` (и `CreateFileW` на Windows), а в `Serializer` нормализуются разделители `\` → `/` для относительных путей спектров `relPath`.
+- **Диалоги выбора файлов на macOS:** добавлен `NAF/Gui/FileDialog.h` (`Gui::getOpenFileName` / `Gui::getOpenFileNames`) с фильтром `All Files (*)`.
 
-### 4. Автоматическая сборка через GitHub Actions (Linux, macOS, Windows)
-- Добавлены workflow-файлы `.github/workflows/build-linux.yml`, `build-macos.yml`, `build-windows.yml` и `.gitignore`.
+### 5. Автоматические сборки и релизы через GitHub Actions
+- `.github/workflows/build-linux.yml` (Ubuntu 24.04 / Qt 6 / CMake + дымовой тест)
+- `.github/workflows/build-macos.yml` (macOS 15 `arm64` и `x86_64` / Homebrew Qt 6 / CMake + `macdeployqt` + `codesign` + DMG/ZIP)
+- `.github/workflows/build-windows.yml` (Windows `x86_64` / MSYS2 UCRT64 Qt 6 / CMake + `windeployqt6` + переносимый ZIP + дымовой тест)
 
 ---
 
-## Скачивание сборок и исходников
-
-### Готовые бинарные сборки (после публикации релиза с тегом `v*`)
-
-| Платформа | Прямая ссылка (последний релиз) | Сборки CI (Artifacts на каждый коммит) |
-| :--- | :--- | :--- |
-| **Linux (x86_64)** | [CARA-linux-x86_64.tar.gz](https://github.com/dubinnyi/CARA-git/releases/latest/download/CARA-linux-x86_64.tar.gz) | [Actions: Build Linux](https://github.com/dubinnyi/CARA-git/actions/workflows/build-linux.yml) |
-| **macOS (x86_64, DMG)** | [CARA-macos-x86_64.dmg](https://github.com/dubinnyi/CARA-git/releases/latest/download/CARA-macos-x86_64.dmg) | [Actions: Build macOS](https://github.com/dubinnyi/CARA-git/actions/workflows/build-macos.yml) |
-| **macOS (x86_64, ZIP)** | [CARA-macos-x86_64.zip](https://github.com/dubinnyi/CARA-git/releases/latest/download/CARA-macos-x86_64.zip) | [Actions: Build macOS](https://github.com/dubinnyi/CARA-git/actions/workflows/build-macos.yml) |
-| **Windows 10/11 (x86_64, ZIP)** | [CARA-windows-x86_64.zip](https://github.com/dubinnyi/CARA-git/releases/latest/download/CARA-windows-x86_64.zip) | [Actions: Build Windows](https://github.com/dubinnyi/CARA-git/actions/workflows/build-windows.yml) |
-
-- Все релизы: https://github.com/dubinnyi/CARA-git/releases
-- Исходный код ветки `master`: [ZIP](https://github.com/dubinnyi/CARA-git/archive/refs/heads/master.zip) | [TAR.GZ](https://github.com/dubinnyi/CARA-git/archive/refs/heads/master.tar.gz)
-
----
-
-*Ниже приведён перевод оригинального README от создателей CARA (оригинальный текст на английском доступен в [README.md](README.md)).*
+*Ниже приведён перевод оригинального README от создателей CARA (для исторической справки; ссылки на скачивание в нём ведут на старые сборки на сайте `cara.nmr.ch`).*
 
 ---
 
@@ -70,7 +85,7 @@ CARA распространяется в виде сжатого автоном�
 ## Как собрать CARA
 
 ### Требования
-Для сборки CARA требуется Qt 4.x. Официальные автономные сборки выполнялись статически на базе Qt 4.4.3, но CARA также хорошо компилируется с серией Qt 4.8. Сборка под Qt 5 не поддерживается из-за отсутствия библиотеки Qt3Support, которую CARA продолжает использовать. *(Примечание: в оригинальном README отмечалось, что 64-битные сборки авторами не проверялись — в данном форке 64-битная поддержка реализована, см. раздел выше.)*
+Для сборки CARA требуется Qt 4.x. Официальные автономные сборки выполнялись статически на базе Qt 4.4.3, но CARA также хорошо компилируется с серией Qt 4.8. Сборка под Qt 5 не поддерживается из-за отсутствия библиотеки Qt3Support, которую CARA продолжает использовать. *(Примечание: в данном форке CARA полностью портирована на Qt 6 + CMake + C++17 и 64-битные архитектуры `x86_64`/`arm64`, см. раздел выше.)*
 
 Архив исходного кода Qt 4.4.3 доступен по адресу: http://download.qt.io/archive/qt/4.4/qt-all-opensource-src-4.4.3.tar.gz
 
