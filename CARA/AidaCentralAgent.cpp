@@ -31,8 +31,8 @@
 #include <Spec/Fragmenter.h>
 #include <Spec/StarFile.h>
 #include <Root/MessageLog.h>
-#include <Script/Engine.h>
-#include <Script/Terminal2.h>
+#include <PyScript/PyEngine.h>
+#include <PyScript/PyTerminal.h>
 
 #include <AidaCentral.h>
 #include <ResidueTypeView.h>
@@ -54,9 +54,9 @@
 #include <Dlg.h>
 #include <Root/Vector.h>
 
-#include "LuaCaraExplorer.h"
+#include "PyCaraExplorer.h"
 using namespace Spec;
-using namespace Lua;
+using namespace Py;
 
 //////////////////////////////////////////////////////////////////////
 
@@ -190,8 +190,8 @@ AidaCentralAgent::AidaCentralAgent(AidaCentral* p):
 
 	buildPopups();
 
-	LuaCaraExplorer::install();
-	LuaCaraExplorer::installExplorer( this );
+	PyCaraExplorer::install();
+	PyCaraExplorer::installExplorer( this );
 }
 
 void AidaCentralAgent::setPane( QWidget* w )
@@ -428,7 +428,7 @@ QWidget* AidaCentralAgent::createView( int type, const char* name )
 		w = new LabelingSchemeView( this, d_parent->getRep() );
 		break;
 	case _Terminal:
-		return new Lua::Terminal2( this, Engine::inst() );
+		return new Py::Terminal( this, Engine::inst() );
 	default:
 		return new DynValueEditor( this, 
 			d_parent->getRep()->findObjectDef( Repository::keyRepository ), d_parent->getRep() );
@@ -597,7 +597,7 @@ void AidaCentralAgent::onCurrentItemChanged()
 		item->d_view = view;
 	d_cur = item;
 	if( item->type() == _Project )
-		LuaCaraExplorer::setCurrentProject( d_parent->getRep()->findProject( item->text(0).toLatin1() ) );
+		PyCaraExplorer::setCurrentProject( d_parent->getRep()->findProject( item->text(0).toLatin1() ) );
 	setPane( view );
 	d_parent->setContextMenu( createMenu( item->type() ) );
 }

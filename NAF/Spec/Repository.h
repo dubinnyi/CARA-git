@@ -40,14 +40,15 @@ namespace Spec
 	class Script : public Root::Object
 	{
 	public:
-		enum Lang { Lua };
+		enum Lang { Lua, Python };
 		static const char* s_lang[];
 
-        Script( QByteArray, Lang = Lua );
+        Script( QByteArray, Lang = Python );
 		const char* getCode() const { return d_code.data(); }
 		void setCode( const char* );
         const QByteArray& getName() const { return d_name; }
 		Lang getLang() const { return d_lang; }
+		void setLang( Lang l ) { d_lang = l; }
 		bool isCompiled() const { return d_compiled; }
 		void setCompiled();
 		Repository* getOwner() const { return d_rep; }
@@ -152,7 +153,7 @@ namespace Spec
 
 		const ScriptMap& getScripts() const { return d_scripts; }
         Script* getScript( const char* name ) const;
-		Script* addScript( Root::SymbolString, Script::Lang = Script::Lua );
+		Script* addScript( Root::SymbolString, Script::Lang = Script::Python );
 		bool rename( Script*, const char* );
 		void remove( Script* );
 

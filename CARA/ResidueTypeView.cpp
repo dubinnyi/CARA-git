@@ -35,7 +35,7 @@
 #include <Spec/ResidueBase.h>
 #include <Dlg.h>
 #include <Gui/InputDlg.h>
-#include "LuaCaraExplorer.h"
+#include "PyCaraExplorer.h"
 using namespace Spec;
 
 //////////////////////////////////////////////////////////////////////
@@ -273,14 +273,14 @@ void ResidueTypeView::onCurrentChanged()
 {
 	if( _AtomItem* i = dynamic_cast<_AtomItem*>( currentItem() ) )
 	{
-		LuaCaraExplorer::setCurrentResidueType( i->d_atom->getOwner() );
+		PyCaraExplorer::setCurrentResidueType( i->d_atom->getOwner() );
 	}else if( _ResidueTypeItem* i = dynamic_cast<_ResidueTypeItem*>( currentItem() ) )
 	{
-		LuaCaraExplorer::setCurrentResidueType( i->getRt() );
+		PyCaraExplorer::setCurrentResidueType( i->getRt() );
 	}else if( _IsotopeItem* i = dynamic_cast<_IsotopeItem*>( currentItem() ) )
 	{
 		_AtomItem* a = (_AtomItem*) i->parent();
-		LuaCaraExplorer::setCurrentResidueType( a->d_atom->getOwner() );
+		PyCaraExplorer::setCurrentResidueType( a->d_atom->getOwner() );
 	}
 }
 

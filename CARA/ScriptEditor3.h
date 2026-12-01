@@ -1,40 +1,35 @@
 /*
- * Copyright 2000-2015 Rochus Keller <mailto:rkeller@nmr.ch>
+ * Copyright 2000-2026 Rochus Keller & CARA contributors
  *
  * This file is part of CARA (Computer Aided Resonance Assignment,
  * see <http://cara.nmr.ch/>).
- *
- * CARA is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License (GPL) as
- * published by the Free Software Foundation, either version 2 of
- * the License, or (at your option) any later version.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#if !defined(ScriptEditor3__INCLUDED_)
-#define ScriptEditor3__INCLUDED_
+#ifndef CARA_SCRIPTEDITOR3_H
+#define CARA_SCRIPTEDITOR3_H
 
-#include <Script/CodeEditor.h>
+#include <PyScript/PyCodeEditor.h>
+#include <PyScript/PyEngine.h>
 #include <Spec/Repository.h>
-#include <Script/Engine.h>
 
-class ScriptEditor3 : public Lua::CodeEditor, Root::Messenger
+class ScriptEditor3 : public Py::CodeEditor, public Root::Messenger
 {
-	Q_OBJECT
+    Q_OBJECT
 public:
-	ScriptEditor3(QWidget * parent,Lua::Engine*);
-	void installDefaultPopup();
+    ScriptEditor3(QWidget* parent, Py::Engine* eng);
+    void installDefaultPopup();
     void updateBreakpoints();
+
 signals:
-	void sigCompiled( QByteArray getName );
+    void sigCompiled(QByteArray name);
+
 protected:
-    void find( bool fromTop );
-	virtual ~ScriptEditor3();
-    void numberAreaDoubleClicked( int line );
+    ~ScriptEditor3() override;
+    void numberAreaDoubleClicked(int line) override;
+
 protected slots:
-	void updateCursor();
+    void updateCursor();
+
 public slots:
     void handleShowLinenumbers();
     void handleRemoveAllBreaks();
@@ -42,14 +37,14 @@ public slots:
     void handleAbort();
     void handleSingleStep();
     void handleContinue();
-	//void handleSelectBrace();
     void handleSetFont();
     void handleExecute();
     void handleCheck();
     void handleSetDebug();
     void handleBreakAtFirst();
+
 private:
-	Root::Ref<Lua::Engine> d_lua;
+    Py::Engine* d_py = nullptr;
 };
 
-#endif // !defined(ScriptEditor3__INCLUDED_)
+#endif // CARA_SCRIPTEDITOR3_H

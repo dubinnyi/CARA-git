@@ -27,7 +27,7 @@
 #include <SpecView/DynValueEditor.h>
 #include "PeakListGadget.h"
 #include <SpecView/ObjectListView.h>
-#include "LuaCaraExplorer.h"
+#include "PyCaraExplorer.h"
 using namespace Spec;
 
 static char s_buf[64];
@@ -234,9 +234,9 @@ void PeakListListView::onCurrentChanged()
 	if( currentItem() )
 	{
 		if( currentItem()->parent() == 0 )
-			LuaCaraExplorer::setCurrentPeakList( dynamic_cast<_PeakListListItem*>( currentItem() )->getList() );
+			PyCaraExplorer::setCurrentPeakList( dynamic_cast<_PeakListListItem*>( currentItem() )->getList() );
 		else
-			LuaCaraExplorer::setCurrentPeakList( dynamic_cast<_PeakListListItem*>( currentItem()->parent() )->getList() );
+			PyCaraExplorer::setCurrentPeakList( dynamic_cast<_PeakListListItem*>( currentItem()->parent() )->getList() );
 	}
 }
 

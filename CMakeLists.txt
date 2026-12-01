@@ -19,6 +19,13 @@ find_package(Qt6 REQUIRED COMPONENTS
     Xml
 )
 
+set(PYBIND11_FINDPYTHON ON)
+find_package(Python 3.10 REQUIRED COMPONENTS Interpreter Development.Embed)
+find_package(pybind11 QUIET)
+if(NOT pybind11_FOUND)
+    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/third_party/pybind11)
+endif()
+
 add_library(cara_common INTERFACE)
 target_include_directories(cara_common INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/CARA
@@ -56,29 +63,6 @@ set(CARA_THIRDPARTY_FILES
     Expat/xmlrole.h
     Expat/xmltok.h
     Expat/xmltok_impl.h
-    Lua/lapi.h
-    Lua/lauxlib.h
-    Lua/lcode.h
-    Lua/ldebug.h
-    Lua/ldo.h
-    Lua/lfunc.h
-    Lua/lgc.h
-    Lua/llex.h
-    Lua/llimits.h
-    Lua/lmem.h
-    Lua/lobject.h
-    Lua/lopcodes.h
-    Lua/lparser.h
-    Lua/lstate.h
-    Lua/lstring.h
-    Lua/ltable.h
-    Lua/ltm.h
-    Lua/lua.h
-    Lua/luaconf.h
-    Lua/lualib.h
-    Lua/lundump.h
-    Lua/lvm.h
-    Lua/lzio.h
     Newmat/Base.h
     Newmat/controlw.h
     Newmat/include.h
@@ -94,35 +78,6 @@ set(CARA_THIRDPARTY_FILES
     Expat/xmlparse.cpp
     Expat/xmlrole.cpp
     Expat/xmltok.cpp
-    Lua/lapi.c
-    Lua/lauxlib.c
-    Lua/lbaselib.c
-    Lua/lcode.c
-    Lua/ldblib.c
-    Lua/ldebug.c
-    Lua/ldo.c
-    Lua/ldump.c
-    Lua/lfunc.c
-    Lua/lgc.c
-    Lua/linit.c
-    Lua/liolib.c
-    Lua/llex.c
-    Lua/lmathlib.c
-    Lua/lmem.c
-    Lua/loadlib.c
-    Lua/lobject.c
-    Lua/lopcodes.c
-    Lua/loslib.c
-    Lua/lparser.c
-    Lua/lstate.c
-    Lua/lstring.c
-    Lua/lstrlib.c
-    Lua/ltable.c
-    Lua/ltablib.c
-    Lua/ltm.c
-    Lua/lundump.c
-    Lua/lvm.c
-    Lua/lzio.c
     Newmat/bandmat.cpp
     Newmat/cholesky.cpp
     Newmat/evalue.cpp
@@ -254,7 +209,6 @@ set(NAF_CORE_FILES
     NAF/Spec/RangeFilterSpace.h
     NAF/Star/StarLexer.h
     NAF/Star/StarParser.h
-    NAF/Star/LuaStar.h
     NAF/Root/TextFile.h
     NAF/Root/Action.cpp
     NAF/Root/ActionCommand.cpp
@@ -350,7 +304,6 @@ set(NAF_CORE_FILES
     NAF/Spec/RangeFilterSpace.cpp
     NAF/Star/StarLexer.cpp
     NAF/Star/StarParser.cpp
-    NAF/Star/LuaStar.cpp
 )
 
 add_library(naf_core OBJECT ${NAF_CORE_FILES})
@@ -606,238 +559,37 @@ set(NAF_GUI_FILES
 add_library(naf_gui OBJECT ${NAF_GUI_FILES})
 target_link_libraries(naf_gui PRIVATE cara_common)
 
-set(NAF_SCRIPT_FILES
-    NAF/Script/Engine.h
-    NAF/Script/Util.h
-    NAF/LuaQt3/LuaBox2.h
-    NAF/LuaQt3/LuaButton2.h
-    NAF/LuaQt3/LuaCanvas2.h
-    NAF/LuaQt3/LuaDlg2.h
-    NAF/LuaQt3/LuaFrame2.h
-    NAF/LuaQt3/LuaGui2.h
-    NAF/LuaQt3/LuaListView2.h
-    NAF/LuaQt3/LuaMainWindow2.h
-    NAF/LuaQt3/LuaMyWidget2.h
-    NAF/LuaQt3/LuaPainter2.h
-    NAF/LuaQt3/LuaPlot2.h
-    NAF/LuaQt3/LuaWidget2.h
-    NAF/LuaQt3/LuaXml2.h
-    NAF/LuaSpec2/LuaExperiment.h
-    NAF/LuaSpec2/LuaObject.h
-    NAF/LuaSpec2/LuaPeakList.h
-    NAF/LuaSpec2/LuaProject.h
-    NAF/LuaSpec2/LuaProtonList.h
-    NAF/LuaSpec2/LuaRecord.h
-    NAF/LuaSpec2/LuaRepository.h
-    NAF/LuaSpec2/LuaResidue.h
-    NAF/LuaSpec2/LuaSpec2.h
-    NAF/LuaSpec2/LuaSpectrum.h
-    NAF/LuaSpec2/LuaSpinSystem.h
-    NAF/Script2/RefBinding.h
-    NAF/Script/SyntaxHighlighter.h
-    NAF/Script/CodeEditor.h
-    NAF/Script/Script.h
-    NAF/Script/Lua.h
-    NAF/Script2/ValueBinding.h
-    NAF/Script2/QtObject.h
-    NAF/Script2/QtValue.h
-    NAF/Qtl2/QtlPainterPath.h
-    NAF/Qtl2/QtlButtonGroup.h
-    NAF/Qtl2/QtlToolButton.h
-    NAF/Qtl2/QtlWidget.h
-    NAF/Qtl2/QtlToolBar.h
-    NAF/Qtl2/QtlMatrix.h
-    NAF/Qtl2/QtlPoint.h
-    NAF/Qtl2/QtlPrinter.h
-    NAF/Qtl2/QtlMenuBar.h
-    NAF/Qtl2/QtlMessageBox.h
-    NAF/Qtl2/QtlPushButton.h
-    NAF/Qtl2/QtlMenu.h
-    NAF/Qtl2/QtlLCDNumber.h
-    NAF/Qtl2/QtlAbstractButton.h
-    NAF/Qtl2/QtlActionGroup.h
-    NAF/Qtl2/QtlFontMetrics.h
-    NAF/Qtl2/QtlChar.h
-    NAF/Qtl2/QtlFontInfo.h
-    NAF/Qtl2/QtlAction.h
-    NAF/Qtl2/QtlKeySequence.h
-    NAF/Qtl2/QtlSize.h
-    NAF/Qtl2/QtlPalette.h
-    NAF/Qtl2/QtlLine.h
-    NAF/Qtl2/QtlRegion.h
-    NAF/Qtl2/QtlRect.h
-    NAF/Qtl2/QtlPolygon.h
-    NAF/Qtl2/QtlBitmap.h
-    NAF/Qtl2/QtlPainter.h
-    NAF/Qtl2/QtlTextOption.h
-    NAF/Qtl2/QtlPen.h
-    NAF/Qtl2/QtlBrush.h
-    NAF/Qtl2/QtlImage.h
-    NAF/Qtl2/QtlIcon.h
-    NAF/Qtl2/QtlPixmap.h
-    NAF/Qtl2/QtlSizePolicy.h
-    NAF/Qtl2/QtlBitArray.h
-    NAF/Qtl2/Objects.h
-    NAF/Qtl2/QtlCheckBox.h
-    NAF/Qtl2/QtlAbstractSlider.h
-    NAF/Qtl2/QtlToolBox.h
-    NAF/Qtl2/Variant.h
-    NAF/Qtl2/QtlString.h
-    NAF/Qtl2/QtlShortcut.h
-    NAF/Qtl2/QtlFileDialog.h
-    NAF/Qtl2/QtlGroupBox.h
-    NAF/Qtl2/QtlDialog.h
-    NAF/Qtl2/QtlDial.h
-    NAF/Qtl2/QtlScrollArea.h
-    NAF/Qtl2/QtlStatusBar.h
-    NAF/Qtl2/QtlStackedWidget.h
-    NAF/Qtl2/QtlProgressBar.h
-    NAF/Qtl2/QtlUrl.h
-    NAF/Qtl2/QtlTextEdit.h
-    NAF/Qtl2/QtlTabBar.h
-    NAF/Qtl2/QtlTabWidget.h
-    NAF/Qtl2/QtlFont.h
-    NAF/Qtl2/QtlStringList.h
-    NAF/Qtl2/QtlLineEdit.h
-    NAF/Qtl2/QtlColor.h
-    NAF/Qtl2/QtlDateTime.h
-    NAF/Qtl2/QtlTime.h
-    NAF/Qtl2/QtlDate.h
-    NAF/Qtl2/QtlTreeView.h
-    NAF/Qtl2/QtlHeaderView.h
-    NAF/Script2/PtrBinding.h
-    NAF/Qtl2/QtlTreeWidgetItem.h
-    NAF/Qtl2/QtlTreeWidget.h
-    NAF/Qtl2/QtlTableView.h
-    NAF/Qtl2/QtlAbstractItemView.h
-    NAF/Qtl2/QtlTableWidgetItem.h
-    NAF/Qtl2/QtlCustomWidget.h
-    NAF/Script/DisAss.h
-    NAF/Script/StackView.h
-    NAF/Script/LocalsView.h
-    NAF/Script/ExpressionParser.h
-    NAF/Qtl2/QtlFrame.h
-    NAF/Script/Terminal2.h
-    NAF/Script/Engine2.h
-    NAF/Qtl2/QtlTableWidget.h
-    NAF/Script/Engine.cpp
-    NAF/Script/Util.cpp
-    NAF/LuaSpec2/LuaBuffer.cpp
-    NAF/LuaSpec2/LuaExperiment.cpp
-    NAF/LuaSpec2/LuaObject.cpp
-    NAF/LuaSpec2/LuaPeakList.cpp
-    NAF/LuaSpec2/LuaProject.cpp
-    NAF/LuaSpec2/LuaProtonList.cpp
-    NAF/LuaSpec2/LuaRecord.cpp
-    NAF/LuaSpec2/LuaRepository.cpp
-    NAF/LuaSpec2/LuaResidue.cpp
-    NAF/LuaSpec2/LuaSpec2.cpp
-    NAF/LuaSpec2/LuaSpectrum.cpp
-    NAF/LuaSpec2/LuaSpinSystem.cpp
-    NAF/Script/SyntaxHighlighter.cpp
-    NAF/Script/CodeEditor.cpp
-    NAF/Script/Script.cpp
-    NAF/Script/LuaAddOn.c
-    NAF/Script2/ValueBinding.cpp
-    NAF/Script2/QtObject.cpp
-    NAF/Qtl2/QtlMatrix.cpp
-    NAF/Qtl2/QtlFontMetrics.cpp
-    NAF/Qtl2/QtlRect.cpp
-    NAF/Qtl2/QtlBitArray.cpp
-    NAF/Qtl2/QtlBitmap.cpp
-    NAF/Qtl2/QltIcon.cpp
-    NAF/Qtl2/QtlBrush.cpp
-    NAF/Qtl2/QtlPen.cpp
-    NAF/Qtl2/QtlPolygon.cpp
-    NAF/Qtl2/QtlSizePolicy.cpp
-    NAF/Qtl2/QtlPrinter.cpp
-    NAF/Qtl2/QtlPainter.cpp
-    NAF/Qtl2/QtlImage.cpp
-    NAF/Qtl2/QtlPixmap.cpp
-    NAF/Qtl2/QtlToolButton.cpp
-    NAF/Qtl2/QtlToolBar.cpp
-    NAF/Qtl2/QtlToolBox.cpp
-    NAF/Qtl2/QtlShortcut.cpp
-    NAF/Qtl2/QtlProgressBar.cpp
-    NAF/Qtl2/QtlMessageBox.cpp
-    NAF/Qtl2/QtlStackedWidget.cpp
-    NAF/Qtl2/QtlPushButton.cpp
-    NAF/Qtl2/QtlMenuBar.cpp
-    NAF/Qtl2/QtlLCDNumber.cpp
-    NAF/Qtl2/QtlCheckBox.cpp
-    NAF/Qtl2/QtlAbstractSlider.cpp
-    NAF/Qtl2/QtlAbstractButton.cpp
-    NAF/Qtl2/QtlString.cpp
-    NAF/Qtl2/QtlFontInfo.cpp
-    NAF/Qtl2/QtlPoint.cpp
-    NAF/Qtl2/QtlLine.cpp
-    NAF/Qtl2/Objects.cpp
-    NAF/Qtl2/QtlDial.cpp
-    NAF/Qtl2/QtlScrollArea.cpp
-    NAF/Qtl2/QtlDialog.cpp
-    NAF/Qtl2/QtlSize.cpp
-    NAF/Qtl2/QtlPalette.cpp
-    NAF/Qtl2/QtlKeySequence.cpp
-    NAF/Qtl2/QtlChar.cpp
-    NAF/Qtl2/QtlTextEdit.cpp
-    NAF/Qtl2/QtlTabBar.cpp
-    NAF/Qtl2/QtlTextOption.cpp
-    NAF/Qtl2/QtlTableView.cpp
-    NAF/Qtl2/QtlButtonGroup.cpp
-    NAF/Qtl2/QtlActionGroup.cpp
-    NAF/Qtl2/QtlMenu.cpp
-    NAF/Qtl2/QtlPainterPath.cpp
-    NAF/Qtl2/QtlLineEdit.cpp
-    NAF/Qtl2/QtlStringList.cpp
-    NAF/Qtl2/QtlGroupBox.cpp
-    NAF/Qtl2/QtlStatusBar.cpp
-    NAF/Qtl2/QtlAction.cpp
-    NAF/Qtl2/QtlFileDialog.cpp
-    NAF/Qtl2/QtlRegion.cpp
-    NAF/Qtl2/QtlTabWidget.cpp
-    NAF/Qtl2/QtlUrl.cpp
-    NAF/Qtl2/QtlWidget.cpp
-    NAF/Qtl2/QtlFont.cpp
-    NAF/Qtl2/QtlColor.cpp
-    NAF/Qtl2/QtlDateTime.cpp
-    NAF/Qtl2/QtlDate.cpp
-    NAF/Qtl2/QtlTime.cpp
-    NAF/Qtl2/Variant.cpp
-    NAF/Qtl2/QtlAbstractItemView.cpp
-    NAF/Qtl2/QtlTableWidgetItem.cpp
-    NAF/Qtl2/QtlCustomWidget.cpp
-    NAF/LuaQt3/LuaPainter2.cpp
-    NAF/LuaQt3/LuaPlot2.cpp
-    NAF/LuaQt3/LuaBox2.cpp
-    NAF/LuaQt3/LuaButton2.cpp
-    NAF/LuaQt3/LuaMainWindow2.cpp
-    NAF/LuaQt3/LuaCanvas2.cpp
-    NAF/LuaQt3/LuaGui2.cpp
-    NAF/LuaQt3/LuaFrame2.cpp
-    NAF/LuaQt3/LuaListView2.cpp
-    NAF/LuaQt3/LuaMyWidget2.cpp
-    NAF/LuaQt3/LuaWidget2.cpp
-    NAF/LuaQt3/LuaXml2.cpp
-    NAF/LuaQt3/LuaDlg2.cpp
-    NAF/Script2/QtValue.cpp
-    NAF/Qtl2/QtlTreeView.cpp
-    NAF/Qtl2/QtlHeaderView.cpp
-    NAF/Script2/PtrBinding.cpp
-    NAF/Qtl2/QtlTreeWidgetItem.cpp
-    NAF/Qtl2/QtlTreeWidget.cpp
-    NAF/Script/DisAss.cpp
-    NAF/Script2/QtObjectImp.cpp
-    NAF/Script/StackView.cpp
-    NAF/Script/LocalsView.cpp
-    NAF/Script/ExpressionParser.cpp
-    NAF/Qtl2/QtlFrame.cpp
-    NAF/Script/Terminal2.cpp
-    NAF/Script/Engine2.cpp
-    NAF/Qtl2/QtlTableWidget.cpp
+set(NAF_PYSCRIPT_FILES
+    NAF/PyScript/PyCompat.h
+    NAF/PyScript/PyModules.h
+    NAF/PyScript/PyEngine.h
+    NAF/PyScript/PySyntaxHighlighter.h
+    NAF/PyScript/PyCodeEditor.h
+    NAF/PyScript/PyTerminal.h
+    NAF/PyScript/PyStackView.h
+    NAF/PyScript/PyLocalsView.h
+    NAF/PySpec/PySpec.h
+    NAF/PyQt/PyWidgetHandle.h
+    NAF/PyQt/PyPlot.h
+    NAF/PyScript/PyEngine.cpp
+    NAF/PyScript/PySyntaxHighlighter.cpp
+    NAF/PyScript/PyCodeEditor.cpp
+    NAF/PyScript/PyTerminal.cpp
+    NAF/PyScript/PyStackView.cpp
+    NAF/PyScript/PyLocalsView.cpp
+    NAF/PySpec/PySpec.cpp
+    NAF/PySpec/PyObjectAndRepo.cpp
+    NAF/PySpec/PyBufferAndSpectrum.cpp
+    NAF/PySpec/PyResidueAndSpin.cpp
+    NAF/PySpec/PyPeakListAndProject.cpp
+    NAF/Star/PyStar.cpp
+    NAF/PyQt/PyPlot.cpp
+    NAF/PyQt/PyDlg.cpp
+    NAF/PyQt/PyGui.cpp
 )
 
-add_library(naf_script OBJECT ${NAF_SCRIPT_FILES})
-target_link_libraries(naf_script PRIVATE cara_common)
+add_library(naf_pyscript OBJECT ${NAF_PYSCRIPT_FILES})
+target_link_libraries(naf_pyscript PRIVATE cara_common pybind11::embed Python::Python)
 
 set(CARA_APP_FILES
     CARA/PeakListGadget.h
@@ -848,7 +600,7 @@ set(CARA_APP_FILES
     CARA/AidaCentral.h
     CARA/AidaCentralAgent.h
     CARA/LabelingSchemeView.h
-    CARA/LuaCaraExplorer.h
+    CARA/PyCaraExplorer.h
     CARA/MessageView.h
     CARA/ObjectDefView.h
     CARA/PeakListListView.h
@@ -898,7 +650,7 @@ set(CARA_APP_FILES
     CARA/AidaCentral.cpp
     CARA/AidaCentralAgent.cpp
     CARA/LabelingSchemeView.cpp
-    CARA/LuaCaraExplorer.cpp
+    CARA/PyCaraExplorer.cpp
     CARA/MessageView.cpp
     CARA/ObjectDefView.cpp
     CARA/PeakListListView.cpp
@@ -956,12 +708,13 @@ add_executable(CARA
     ${CARA_APP_FILES}
     ${CARA_PLATFORM_FILES}
     CARA/Cara2.qrc
+    NAF/PyScript/PyScript.qrc
     $<TARGET_OBJECTS:cara_thirdparty>
     $<TARGET_OBJECTS:naf_core>
     $<TARGET_OBJECTS:naf_gui>
-    $<TARGET_OBJECTS:naf_script>
+    $<TARGET_OBJECTS:naf_pyscript>
 )
-target_link_libraries(CARA PRIVATE cara_common)
+target_link_libraries(CARA PRIVATE cara_common pybind11::embed Python::Python)
 
 if(APPLE)
     set_target_properties(CARA PROPERTIES

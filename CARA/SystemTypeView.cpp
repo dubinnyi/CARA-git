@@ -26,7 +26,7 @@
 #include <SpecView/ObjectListView.h>
 #include <Dlg.h>
 #include <SpecView/CandidateDlg.h>
-#include "LuaCaraExplorer.h"
+#include "PyCaraExplorer.h"
 using namespace Spec;
 
 //////////////////////////////////////////////////////////////////////
@@ -119,7 +119,7 @@ SystemTypeView::~SystemTypeView()
 void SystemTypeView::onCurrentChanged()
 {
 	if( _SystemTypeItem* i = dynamic_cast<_SystemTypeItem*>( currentItem() ) )
-		LuaCaraExplorer::setCurrentSystemType( i->getSt() );
+		PyCaraExplorer::setCurrentSystemType( i->getSt() );
 }
 
 void SystemTypeView::refill()

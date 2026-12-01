@@ -42,18 +42,18 @@
 #include <SpecView/PeakColorDlg.h>
 #include <SpecView3/SpinPointView3.h>
 #include <SpecView3/PeakPlaneView3.h>
-#include <Script/Engine.h>
+#include <PyScript/PyEngine.h>
 //#include <Text/RichTextEditor.h>
 #ifdef _HasNeasy_
 #include <Neasy/Neasy.h>
 #endif
-#include <Script/Terminal2.h>
-#include <Script/StackView.h>
-#include <Script/LocalsView.h>
+#include <PyScript/PyTerminal.h>
+#include <PyScript/PyStackView.h>
+#include <PyScript/PyLocalsView.h>
 #include "ScriptEditor3.h"
 using namespace Spec;
 using namespace Root;
-using namespace Lua;
+using namespace Py;
 
 #include <AidaCentralAgent.h>
 #include <SpecView/RotateDlg.h>
@@ -160,15 +160,15 @@ AidaCentral::AidaCentral(Root::Agent* parent, AidaApplication* app):
 
 	Root::MessageLog::inst()->addObserver( this );
 
-	d_term = new QDockWidget( "Lua Terminal", getQt() );
-	d_term->setWidget( new Lua::Terminal2( d_term, Engine::inst() ) );
+	d_term = new QDockWidget( "Python Terminal", getQt() );
+	d_term->setWidget( new Py::Terminal( d_term, Engine::inst() ) );
 	d_term->setAllowedAreas( Qt::AllDockWidgetAreas );
 	d_term->setFeatures( QDockWidget::DockWidgetClosable | QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable );
 	d_term->setFloating( false );
 	d_term->setVisible( false );
     getQt()->addDockWidget( Qt::BottomDockWidgetArea, d_term );
 
-    d_stack = new QDockWidget( "Lua Stack", getQt() );
+    d_stack = new QDockWidget( "Python Stack", getQt() );
 	d_stack->setWidget( new StackView( Engine::inst(), d_stack ) );
     d_stack->setAllowedAreas( Qt::AllDockWidgetAreas );
     d_stack->setFeatures( QDockWidget::DockWidgetClosable | QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable );
@@ -176,7 +176,7 @@ AidaCentral::AidaCentral(Root::Agent* parent, AidaApplication* app):
     d_stack->setVisible( false );
     getQt()->addDockWidget( Qt::BottomDockWidgetArea, d_stack );
 
-    d_locals = new QDockWidget( "Lua Locals", getQt() );
+    d_locals = new QDockWidget( "Python Locals", getQt() );
 	d_locals->setWidget( new LocalsView( Engine::inst(), d_locals ) );
     d_locals->setAllowedAreas( Qt::AllDockWidgetAreas );
     d_locals->setFeatures( QDockWidget::DockWidgetClosable | QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable );
@@ -288,7 +288,7 @@ void AidaCentral::buildMenus()
 	Gui::Menu::item( menuTools, this, "Project Spectrum...", DoThis::Flatten, false );
 	Gui::Menu::item( menuTools, this, "Convert to CARA Spectrum...", DoThis::Convert, false );
 	Gui::Menu::item( menuTools, this, "Convert to EASY Spectrum...", DoThis::Convert2, false );
-	Gui::Menu::item( menuTools, this, "Lua Terminal2...", DoThis::LuaBox, false, Qt::CTRL+Qt::Key_L );
+	Gui::Menu::item( menuTools, this, "Python Terminal...", DoThis::LuaBox, false, Qt::CTRL+Qt::Key_L );
 	{ menuTools->setTitle( "&Tools" ); menuBar()->addMenu( menuTools ); }
 
 	Gui::Menu* menuSetup = new Gui::Menu( menuBar() );
@@ -555,7 +555,7 @@ bool AidaCentral::askToCloseWindow() const
 {
 	if( Engine::inst()->isExecuting() )
     {
-        QMessageBox::information( getQt(), "About to quit", "Cannot quit CARA while Lua debugger is running!" );
+        QMessageBox::information( getQt(), "About to quit", "Cannot quit CARA while Python debugger is running!" );
         return false;
     }
 	Root::AboutToQuit m;
@@ -695,10 +695,9 @@ void AidaCentral::handleHelpAbout( Action& a )
 		"Roland Riek, Beat Meier, Ansgar Siemer, Kurt Wüthrich, Thorsten Lührs, Jocélyne Fiaux, "
 		"Sebastian Hiller, Alvar Gossert, Daniel Perez, Francesco Fiorito, Rudolf Baumann<br>"
 		"NEWMAT (c) 1991-2002 by R. B. Davies<br>"
-		"Qt GUI Toolkit 4.3 (c) 1995-2009 Trolltech AS<br>"
+		"Qt 6 GUI Toolkit<br>"
 		"Expat XML Parser (c) 1998-2006 by Clark Cooper and others<br>"
-		"Lua 5.1 by R. Ierusalimschy, L. H. de Figueiredo & W. Celes "
-		"(c) 1994-2006 Tecgraf, PUC-Rio<p>"
+		"Python 3 (CPython + pybind11) embedded scripting engine<p>"
 
 		"<h4>Terms of use:</h4>"
 		"<p>CARA is free software licensed under the <em>GNU General Public License</em> "

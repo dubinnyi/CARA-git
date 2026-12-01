@@ -1,672 +1,468 @@
 /*
- * Copyright 2000-2015 Rochus Keller <mailto:rkeller@nmr.ch>
+ * Copyright 2000-2026 Rochus Keller & CARA contributors
  *
  * This file is part of CARA (Computer Aided Resonance Assignment,
  * see <http://cara.nmr.ch/>).
- *
- * CARA is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License (GPL) as
- * published by the Free Software Foundation, either version 2 of
- * the License, or (at your option) any later version.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
 #include "AidaApplication.h"
-#include <qfileinfo.h> 
-#include <qinputdialog.h>
-#include <qmessagebox.h>
-#include <LuaSpec2/LuaSpec2.h>
-#include <Qtl2/Objects.h>
-#include <Qtl2/Variant.h>
-#include <LuaQt3/LuaDlg2.h>
-#include <LuaQt3/LuaGui2.h>
-#include <LuaQt3/LuaXml2.h>
-#include <Root/MessageLog.h>
-#include <Script2/QtObject.h>
-#include <Star/LuaStar.h>
-#include <QDir>
 
-#ifdef _WIN32
-#include <windows.h>
-#include <wincon.h>
-#endif
+#include <PyScript/PyEngine.h>
+#include <PySpec/PySpec.h>
+#include <Root/MessageLog.h>
+
+#include <QApplication>
+#include <QDir>
+#include <QFileInfo>
+#include <QInputDialog>
+#include <QMessageBox>
+
+#include <cstdio>
+#include <string>
 
 using namespace Spec;
-using namespace Lua;
 
-#define PROMPT		"CARA> "
-#define PROMPT2		"CARA>> "
-
-const char* AidaApplication::s_release = "1.9.1.6";
-const char* AidaApplication::s_relDate = "2016-09-15";
-const char* AidaApplication::s_copyRightYear = "2016";
+const char* AidaApplication::s_release = "1.9.1.6-py3";
+const char* AidaApplication::s_relDate = "2026-04-01";
+const char* AidaApplication::s_copyRightYear = "2026";
 const char* AidaApplication::s_appName = "CARA";
-const char* AidaApplication::s_help = 
+const char* AidaApplication::s_help =
 "cara [options] [files]\n"
 "Options:\n"
-"-req, -r <script>.....execute the script which is part of the repository\n"
-"-lua, -a <statement>..execute given Lua statement\n"
-"-log, -g <file path>..write output to logfile (useful on Windows)\n"
-"-batch, -b....start CARA without GUI, execute scripts and quit\n"
-"-cons, -c.....like -batch, but remain in console mode (not supported on Windows)\n"
-"-silent, -s.....GUI mode without CARA explorer, quit with os.exit()\n"
-"-help, -h.....display this message\n"
+"-req, -r <script>......execute the script which is part of the repository\n"
+"-py, -p <statement>....execute given Python statement\n"
+"-lua, -a <statement>...execute legacy Lua statement (auto-converted to Python)\n"
+"-venv <path>...........add a Python virtual environment's site-packages to sys.path\n"
+"-plugindir, -pd <dir>..add a plugin directory to sys.path\n"
+"-log, -g <file path>...write output to logfile (useful on Windows)\n"
+"-batch, -b.............start CARA without GUI, execute scripts and quit\n"
+"-cons, -c..............like -batch, but remain in interactive Python console mode\n"
+"-silent, -s............GUI mode without CARA explorer, quit with sys.exit()\n"
+"-help, -h..............display this message\n"
 "Files:\n"
-"*.cara....the repository file to be opened\n"
-"*.lua.....one or more script files to be executed\n"
-"Order of execution: -req, *.lua, -lua\n"
+"*.cara.................the repository file to be opened\n"
+"*.py, *.lua............one or more script files to be executed (.lua auto-converted)\n"
+"Order of execution: -req, *.py/*.lua, -py/-lua\n"
 "Files only in GUI mode:\n"
-        #ifdef _HasNeasy_
-"*.xed, *.xep....open this XEASY project file in NEASY window\n"
-        #endif
-"*.param, *.nmr..open one or more spectra in MonoScopes\n";
+"*.param, *.nmr.........open one or more spectra in MonoScopes\n";
 
-////////////////////////////////////////////////
+static FILE* s_log = nullptr;
 
-static FILE* s_log = 0;
-
-static void print_info( const char* msg )
+static void print_info(const char* msg)
 {
-    ::fprintf( stdout, "%s\n", msg );
-	if( s_log )
-		::fprintf( s_log, "%s\n", msg );
+    std::fprintf(stdout, "%s", msg);
+    std::fflush(stdout);
+    if (s_log) {
+        std::fprintf(s_log, "%s", msg);
+        std::fflush(s_log);
+    }
 }
 
-static void print_error( const char *msg) 
+static void print_error(const char* msg)
 {
-    ::fprintf( stderr, "%s\n", msg );
-	if( s_log )
-		::fprintf( s_log, "%s\n", msg );
+    std::fprintf(stderr, "%s\n", msg);
+    std::fflush(stderr);
+    if (s_log) {
+        std::fprintf(s_log, "%s\n", msg);
+        std::fflush(s_log);
+    }
 }
 
 #ifndef _DEBUG
-static void myMessageOutput( QtMsgType, const QMessageLogContext&, const QString& )
+static void myMessageOutput(QtMsgType, const QMessageLogContext&, const QString&)
 {
-	return;
-	// Wir wollen im Release-Terminal-Mode keine Debug-Messages mehr.
 }
 #endif
-
-char* read_line( char *buffer, int n )
-{
-	return fgets( buffer, n, stdin );
-}
 
 extern bool g_useXeasyN;
 const char* s_ext_delta = "#ext-delta#";
 
-#ifdef _WIN32
-
-static BOOL WINAPI MyConsoleHandler( DWORD dwCtrlType )
-{
-	// ::fprintf( stdout, "Event %d\n", dwCtrlType );
-	return true;
-}
-
-#endif
-
-static int type(lua_State * L)
-{
-	luaL_checkany(L, 1);
-	if( lua_type(L,1) == LUA_TUSERDATA )
-	{
-		ValueBindingBase::pushTypeName( L, 1 );
-		if( !lua_isnil( L, -1 ) )
-			return 1;
-		lua_pop( L, 1 );
-	}
-	lua_pushstring(L, luaL_typename(L, 1) );
-	return 1;
-}
-
-////////////////////////////////////////////////////
-
-
-AidaApplication::AidaApplication():
-	d_batch( false ), d_console( false ), d_silent( false )
+AidaApplication::AidaApplication()
+    : d_batch(false), d_console(false), d_silent(false)
 {
 #ifndef _DEBUG
-	qInstallMessageHandler( myMessageOutput );
+    qInstallMessageHandler(myMessageOutput);
 #endif
 
-	try
-	{
-		Engine* l = new Engine();
-		const QString appPath = QApplication::applicationDirPath();
-#ifdef _WIN32
-        const QString dllExt = "dll";
-#else
-        const QString dllExt = "so";
-#endif
-		l->setPluginPath( QString( "%1/plugins/?.lua" ).arg( appPath ).toLatin1() );
-        l->setPluginPath( QString( "%1/plugins/?.%2" ).
-                          arg( appPath ).arg( dllExt ).toLatin1(), true );
-		l->addStdLibs();
-		l->addLibrary( Lua::Engine::PACKAGE );
-		l->addLibrary( Lua::Engine::OS );
-		l->addLibrary( Lua::Engine::IO );
-        l->addLibrary( Lua::Engine::LOAD );
-        const char* loader = "local function loadScript( name )\n"
-                             "   script = cara:getScript(name)\n"
-                             "   if script == nil then \n"
-                             "      return \"\\n\\tno script cara:getScript('\"..name..\"')\"\n"
-                             "   else\n"
-							 "      return loadstring( script, \":\"..name )\n"
-                             "   end\n"
-                             "end\n"
-                             "table.insert( package.loaders, 2, loadScript )";
-        if( !l->executeCmd( loader, "#loadScript" ) )
-            throw Root::Exception( "syntax error in loader" );
-	}catch( Root::Exception& e )
-	{
-		Root::MessageLog::inst()->error( "Scripting", e.what() );
-	}
+    // Initialize embedded Python 3 engine
+    Py::Engine* eng = Py::Engine::inst();
+    const QString appPath = QApplication::applicationDirPath();
+    eng->setPluginPath(QString("%1/plugins").arg(appPath).toLocal8Bit().constData());
 
-	QString arg;
-	QString rep;
-	QByteArray  log_name;
-	bool show_help = false;
-	QStringList args = arguments();
-	for( int i = 1; i < args.size(); i++ ) // arg 0 enthlt Anwendungspfad
-	{
-		arg = args[ i ];
-		if( arg[ 0 ] != '-' )
-		{
-			QFileInfo info( arg );
-			if( info.suffix().toUpper() == "CARA" )
-			{
-				arg = info.absoluteFilePath();
-				QString str;
-                str = QString::asprintf(  "Opening %s", arg.toLatin1().data()  );
-				print_error( str.toLatin1().data() );
-				setCurrentDir( info.absolutePath() );
-				rep = arg;
-			}else if( info.suffix().toUpper() == "LUA" )
-			{
-				setCurrentDir( info.absolutePath() );
-				d_scripts.push_back( arg.toLatin1() );
-			}
-		}else
-		{
-			arg = arg.mid( 1 ).toUpper();
-			if( arg == "BATCH" || arg == "B" )
-				d_batch = true;
-			else if( arg == "CONS" || arg == "C" || arg == "CONSOLE" )
-				d_console = true;
-			else if( arg == "SILENT" || arg == "S" )
-				d_silent = true;
-			else if( arg == "HELP" || arg == "H" )
-			{
-				show_help = true;
-				break;
-			}
-			else if( arg == "-L" || arg == "-LOAD" || arg == "-INI" || arg == "-INITIAL" ||
-				arg == "-D" || arg == "-DEFAULT" || arg == "-T" || arg == "-TEXT" )
-				; // Das sind die von XEASY absorbierten Optionen
-			else if( arg == "LUA" || arg == "A" )
-			{
-				QByteArray chunkBa = ( i + 1 < args.size() ) ? args[++i].toLocal8Bit() : QByteArray();
-				const char *chunk = chunkBa.isEmpty() ? 0 : chunkBa.constData();
-				if( chunk == 0 )
-					Root::MessageLog::inst()->error( "Command Line", "Invalid Lua Statement" );
-				else
-					d_commands.push_back( chunk );
-			}else if( arg == "LOG" || arg == "G" )
-			{
-				QByteArray chunkBa = ( i + 1 < args.size() ) ? args[++i].toLocal8Bit() : QByteArray();
-				const char *chunk = chunkBa.isEmpty() ? 0 : chunkBa.constData();
-				if( chunk == 0 )
-					Root::MessageLog::inst()->error( "Command Line", "Invalid logfile name" );
-				else
-					log_name = chunk;
-			}else if( arg == "REQ" || arg == "R" )
-			{
-				QByteArray chunkBa = ( i + 1 < args.size() ) ? args[++i].toLocal8Bit() : QByteArray();
-				const char *chunk = chunkBa.isEmpty() ? 0 : chunkBa.constData();
-				if( chunk == 0 )
-					Root::MessageLog::inst()->error( "Command Line", "Invalid script name" );
-				else
-					d_requires.push_back( chunk );
-			}else if( arg == "PLUGINDIR" || arg == "PD" )
-			{
-				QDir path( args[++i] );
-				if( path.isRelative() )
-					path = QApplication::applicationDirPath() + "/" + path.path();
-				Engine::inst()->setPluginPath( path.absolutePath().toLatin1() );
-			}else
-			{
-				QString msg = "Invalid option -";
-				msg += arg.toLower();
-				Root::MessageLog::inst()->error( "Command Line", msg.toLatin1() );
-				show_help = true;
-				break;
-			}
-		}
-	}
+    // Register repository save callback so cara.save() uses AidaApplication::save()
+    Py::setRepositorySaveCallback([](Spec::Repository* rep, const QByteArray& path) {
+        AidaApplication::save(rep, path.constData());
+    });
 
-	if( show_help )
-	{
-#ifndef _WIN32
-		print_error( s_help );
-#else
-		QMessageBox::information( 0, QString( "%1 %2" ).arg( s_appName ).arg( s_release ), s_help );
-#endif
-		d_batch = true;
-		d_silent = false;
-		d_requires.clear();
-		d_commands.clear();
-		d_scripts.clear();
-	}
-
-	if( !hasGui() && d_silent )
-	{
-		print_error( "Silent mode not supported in batch or terminal mode!" );
-		d_silent = false; 
-	}
-
-#ifdef _WIN32_old
-	{
-		QString str;
-		str = QString::asprintf(  "%s Console %s", s_appName, s_release  );
-		if( hasGui() && !d_silent )
-		{
-			SetConsoleCtrlHandler( MyConsoleHandler, true );
-			// SetConsoleCtrlHandler( NULL, true ); // friss CTRL-C
-			print_error( "GUI mode, console locked, use CARA Explorer to quit" );
-		}else if( hasGui() )
-		{
-			print_error( "Silent GUI mode, console locked, use CTRL-C to quit" );
-			str += " (use CTRL-C to quit)";
-		}else
-			str += " (use CTRL-C to quit)";
-		SetConsoleTitle( str.toLatin1().data() );
-	}
-#endif
-
-	if( !rep.isEmpty() )
-	{
-		try
-		{
-            QString msg = "Loading ";
-            msg += rep;
-
-            Root::MessageLog::inst()->info( "Repository", msg.toLatin1() );
-			d_rep = new Repository();
-			d_rep->load( QFile::encodeName( rep ).constData() );
-			reloadSpecs();
-		}catch( Root::Exception& e )
-		{
-			Root::MessageLog::inst()->error( "Repository", e.what() );
-            d_rep = 0; // 1.9.0 Beta 9: vorher wurde via Command Line unvollstndiges Rep geladen
-		}
-	}
-	if( d_rep.isNull() )
-	{
-		d_rep = new Repository();
-		d_rep->reloadEmpty();
-		reloadSpecs();
-	}
-	d_rep->addObserver( this );
-
-	if( isSilent() || !hasGui() ) 
-		Root::MessageLog::inst()->addObserver( this );
-
-	if( hasGui() )
-	{
-        Lua::QtObjectBase::install( Engine::inst()->getCtx() );
-        Qtl::Variant::install( Engine::inst()->getCtx() );
-		Qtl::Objects::install( Engine::inst()->getCtx() );
-		Lua::LuaDlg2::install( Engine::inst()->getCtx() );
-        Lua::LuaGui2::install( Engine::inst() );
+    QString arg;
+    QString rep;
+    QByteArray log_name;
+    bool show_help = false;
+    QStringList args = arguments();
+    for (int i = 1; i < args.size(); ++i) {
+        arg = args[i];
+        if (!arg.startsWith('-')) {
+            QFileInfo info(arg);
+            const QString suf = info.suffix().toUpper();
+            if (suf == "CARA") {
+                arg = info.absoluteFilePath();
+                print_error(QString("Opening %1").arg(arg).toUtf8().constData());
+                setCurrentDir(info.absolutePath());
+                rep = arg;
+            } else if (suf == "PY" || suf == "LUA") {
+                setCurrentDir(info.absolutePath());
+                d_scripts.push_back(QFile::encodeName(arg));
+            }
+        } else {
+            QString opt = arg.mid(1).toUpper();
+            if (opt == "BATCH" || opt == "B") {
+                d_batch = true;
+            } else if (opt == "CONS" || opt == "C" || opt == "CONSOLE") {
+                d_console = true;
+            } else if (opt == "SILENT" || opt == "S") {
+                d_silent = true;
+            } else if (opt == "HELP" || opt == "H" || opt == "-HELP") {
+                show_help = true;
+                break;
+            } else if (opt == "-L" || opt == "-LOAD" || opt == "-INI" || opt == "-INITIAL" ||
+                       opt == "-D" || opt == "-DEFAULT" || opt == "-T" || opt == "-TEXT") {
+                // XEASY absorbed options
+            } else if (opt == "PY" || opt == "P") {
+                if (i + 1 >= args.size())
+                    Root::MessageLog::inst()->error("Command Line", "Missing Python statement after -py/-p");
+                else
+                    d_commands.push_back(args[++i].toUtf8());
+            } else if (opt == "LUA" || opt == "A") {
+                if (i + 1 >= args.size()) {
+                    Root::MessageLog::inst()->error("Command Line", "Missing Lua statement after -lua/-a");
+                } else {
+                    QByteArray luaStmt = args[++i].toUtf8();
+                    QByteArray pyStmt;
+                    QStringList warns;
+                    if (eng->convertLuaToPython(luaStmt, pyStmt, warns))
+                        d_commands.push_back(pyStmt);
+                    else
+                        Root::MessageLog::inst()->error("Command Line", ("Failed to convert Lua statement: " + warns.join("; ")).toUtf8().constData());
+                }
+            } else if (opt == "VENV") {
+                if (i + 1 >= args.size()) {
+                    Root::MessageLog::inst()->error("Command Line", "Missing path after -venv");
+                } else {
+                    QString vp = args[++i];
+                    if (!eng->addVenv(vp))
+                        Root::MessageLog::inst()->warning("Command Line", ("No site-packages found in venv: " + vp).toUtf8().constData());
+                }
+            } else if (opt == "LOG" || opt == "G") {
+                if (i + 1 >= args.size())
+                    Root::MessageLog::inst()->error("Command Line", "Invalid logfile name");
+                else
+                    log_name = QFile::encodeName(args[++i]);
+            } else if (opt == "REQ" || opt == "R") {
+                if (i + 1 >= args.size())
+                    Root::MessageLog::inst()->error("Command Line", "Invalid script name");
+                else
+                    d_requires.push_back(args[++i].toLatin1());
+            } else if (opt == "PLUGINDIR" || opt == "PD") {
+                if (i + 1 < args.size()) {
+                    QDir path(args[++i]);
+                    if (path.isRelative())
+                        path = QApplication::applicationDirPath() + "/" + path.path();
+                    eng->setPluginPath(path.absolutePath().toLocal8Bit().constData());
+                }
+            } else {
+                QString msg = "Invalid option -" + opt.toLower();
+                Root::MessageLog::inst()->error("Command Line", msg.toUtf8().constData());
+                show_help = true;
+                break;
+            }
+        }
     }
-	Lua::LuaDlg2::install2( Engine::inst()->getCtx() ); 
-	LuaSpec2::install( Engine::inst()->getCtx() );
-	LuaSpec2::installRepository( Engine::inst()->getCtx(), d_rep );
-	LuaDomDocument2::install( Engine::inst()->getCtx() );
-	Star::LuaStar::install( Engine::inst()->getCtx() );
-	lua_pushcfunction( Engine::inst()->getCtx(), type );
-	lua_setfield( Engine::inst()->getCtx(), LUA_GLOBALSINDEX, "type" );
 
-	if( true ) // isSilent() || !hasGui() ) 
-		Engine::inst()->addObserver( this );
-	if( !log_name.isEmpty() )
-	{
-		if( s_log )
-		{
-			::fclose( s_log );
-			s_log = 0;
-		}
-		s_log = ::fopen( log_name.data(), "w" );
-		if( s_log == 0 )
-			Root::MessageLog::inst()->error( "Command Line", "Cannot open logfile for writing" );
-	}
+    if (show_help) {
+#ifndef _WIN32
+        print_error(s_help);
+#else
+        QMessageBox::information(nullptr, QString("%1 %2").arg(s_appName, s_release), s_help);
+#endif
+        d_batch = true;
+        d_silent = false;
+        d_requires.clear();
+        d_commands.clear();
+        d_scripts.clear();
+    }
+
+    if (!hasGui() && d_silent) {
+        print_error("Silent mode not supported in batch or terminal mode!");
+        d_silent = false;
+    }
+
+    if (!rep.isEmpty()) {
+        try {
+            Root::MessageLog::inst()->info("Repository", ("Loading " + rep).toUtf8().constData());
+            d_rep = new Repository();
+            d_rep->load(QFile::encodeName(rep).constData());
+            reloadSpecs();
+        } catch (Root::Exception& e) {
+            Root::MessageLog::inst()->error("Repository", e.what());
+            d_rep = nullptr;
+        }
+    }
+    if (d_rep.isNull()) {
+        d_rep = new Repository();
+        d_rep->reloadEmpty();
+        reloadSpecs();
+    }
+    d_rep->addObserver(this);
+
+    if (isSilent() || !hasGui())
+        Root::MessageLog::inst()->addObserver(this);
+
+    eng->setRepository(d_rep);
+    eng->convertRepositoryLuaScripts(d_rep);
+    eng->addObserver(this);
+
+    if (!log_name.isEmpty()) {
+        if (s_log) {
+            std::fclose(s_log);
+            s_log = nullptr;
+        }
+        s_log = std::fopen(log_name.constData(), "w");
+        if (!s_log)
+            Root::MessageLog::inst()->error("Command Line", "Cannot open logfile for writing");
+    }
 }
 
 void AidaApplication::reloadSpecs()
 {
-	Root::Any v( true );
-	if( d_rep->getFieldInfo( s_ext_delta ) != Root::Object::UnknownField )
-		d_rep->getDynValue( s_ext_delta, v );
-	const bool old = g_useXeasyN;
-	g_useXeasyN = v.getBoolean();
-	if( g_useXeasyN != old )
-		d_rep->reloadSpecs();
+    Root::Any v(true);
+    if (d_rep->getFieldInfo(s_ext_delta) != Root::Object::UnknownField)
+        d_rep->getDynValue(s_ext_delta, v);
+    const bool old = g_useXeasyN;
+    g_useXeasyN = v.getBoolean();
+    if (g_useXeasyN != old)
+        d_rep->reloadSpecs();
 }
 
 AidaApplication::~AidaApplication()
 {
-	d_rep->removeObserver( this );
-	d_rep = 0;
-	LuaSpec2::killRepository(Engine::inst()->getCtx());
-	Root::MessageLog::inst()->removeObserver( this );
-	Engine::inst()->removeObserver( this );
-	if( s_log )
-	{
-		::fclose( s_log );
-		s_log = 0;
-	}
+    if (d_rep)
+        d_rep->removeObserver(this);
+    d_rep = nullptr;
+    if (Py::Engine* eng = Py::Engine::inst()) {
+        eng->setRepository(nullptr);
+        eng->removeObserver(this);
+    }
+    Root::MessageLog::inst()->removeObserver(this);
+    if (s_log) {
+        std::fclose(s_log);
+        s_log = nullptr;
+    }
 }
 
-void AidaApplication::handle(Root::Message& m )
+void AidaApplication::handle(Root::Message& m)
 {
-	BEGIN_HANDLER();
-	MESSAGE( Repository::Changed, e, m )
-	{
+    BEGIN_HANDLER();
+    MESSAGE(Repository::Changed, e, m)
+    {
         Q_UNUSED(e)
-		traverseChildren( m, true );
-		m.consume();
-	}MESSAGE( Root::MessageLog::Update, e, m )
-	{
-		if( e->getType() == Root::MessageLog::Update::Add )
-		{
-            const Root::MessageLog::Entry& t = Root::MessageLog::inst()->getEntry( e->getNr() );
-            QString str = QString( "%1 from %2: %3" ).arg( Root::MessageLog::s_pretty[ t.d_kind ] ).
-                    arg( t.d_src.data() ).arg( t.d_msg.data() );
-			print_error( str.toLatin1().data() );
+        traverseChildren(m, true);
+        m.consume();
+    }
+    MESSAGE(Root::MessageLog::Update, e, m)
+    {
+        if (e->getType() == Root::MessageLog::Update::Add &&
+            e->getNr() >= 0 && e->getNr() < Root::MessageLog::inst()->getCount()) {
+            const Root::MessageLog::Entry& t = Root::MessageLog::inst()->getEntry(e->getNr());
+            QString str = QString("%1 from %2: %3")
+                              .arg(Root::MessageLog::s_pretty[t.d_kind])
+                              .arg(t.d_src.data())
+                              .arg(t.d_msg.data());
+            print_error(str.toUtf8().constData());
         }
-		m.consume();
-	}MESSAGE( Engine::Update, a, m )
-	{
-		if( isSilent() || !hasGui() )
-		{
-			switch( a->getType() )
-			{
-			case Engine::Print:
-                print_info( a->d_val1 );
-				break;
-			case Engine::Error:
-                print_error( a->d_val1 );
-				break;
+        m.consume();
+    }
+    MESSAGE(Py::Engine::Update, a, m)
+    {
+        if (isSilent() || !hasGui()) {
+            switch (a->getType()) {
+            case Py::Engine::Print:
+                print_info(a->d_val1.constData());
+                break;
+            case Py::Engine::Error:
+                print_error(a->d_val1.constData());
+                break;
             default:
                 break;
-			}
-			m.consume();
-		}
-	}HANDLE_ELSE()
-		AppAgent::handle( m );
-	END_HANDLER();
+            }
+            m.consume();
+        }
+    }
+    HANDLE_ELSE()
+        AppAgent::handle(m);
+    END_HANDLER();
 }
 
-void AidaApplication::openRepository(const char *path)
+void AidaApplication::openRepository(const char* path)
 {
-	Root::Ref<Repository> r = new Repository();
-	r->load( path );
-	d_rep->removeObserver( this );
-	sendClosing();
-	d_rep = r;
-	d_rep->addObserver( this );
-	LuaSpec2::installRepository( Engine::inst()->getCtx(),d_rep );
-
-	sendReady();
+    Root::Ref<Repository> r = new Repository();
+    r->load(path);
+    d_rep->removeObserver(this);
+    sendClosing();
+    d_rep = r;
+    d_rep->addObserver(this);
+    Py::Engine::inst()->setRepository(d_rep);
+    Py::Engine::inst()->convertRepositoryLuaScripts(d_rep);
+    sendReady();
 }
 
 void AidaApplication::newRepository()
 {
-	d_rep->removeObserver( this );
-	sendClosing();
-	d_rep = new Repository();
-	d_rep->reloadEmpty();
-	d_rep->addObserver( this );
-	LuaSpec2::installRepository( Engine::inst()->getCtx(),d_rep );
-	sendReady();
+    d_rep->removeObserver(this);
+    sendClosing();
+    d_rep = new Repository();
+    d_rep->reloadEmpty();
+    d_rep->addObserver(this);
+    Py::Engine::inst()->setRepository(d_rep);
+    sendReady();
 }
 
-void AidaApplication::newFromTemplate(const char *path)
+void AidaApplication::newFromTemplate(const char* path)
 {
-	Root::Ref<Repository> temp = new Repository();
-	temp->load( path, true );
-	Root::Ref<Repository> r = new Repository();
-	r->copyFrom( *temp );
-	d_rep->removeObserver( this );
-	sendClosing();
-	d_rep = r;
-	d_rep->addObserver( this );
-	LuaSpec2::installRepository( Engine::inst()->getCtx(),d_rep );
-	sendReady();
+    Root::Ref<Repository> temp = new Repository();
+    temp->load(path, true);
+    Root::Ref<Repository> r = new Repository();
+    r->copyFrom(*temp);
+    d_rep->removeObserver(this);
+    sendClosing();
+    d_rep = r;
+    d_rep->addObserver(this);
+    Py::Engine::inst()->setRepository(d_rep);
+    Py::Engine::inst()->convertRepositoryLuaScripts(d_rep);
+    sendReady();
 }
 
 void AidaApplication::sendReady()
 {
-	Repository::Changed m( d_rep, Repository::Ready );
-	traverseChildren( m, true );
+    Repository::Changed m(d_rep, Repository::Ready);
+    traverseChildren(m, true);
 }
 
 void AidaApplication::sendClosing()
 {
-	Repository::Changed m( d_rep, Repository::Closing );
-	traverseChildren( m, true );
-	LuaSpec2::killRepository(Engine::inst()->getCtx());
-	Engine* lua = Engine::inst();
-	if( lua )
-		lua->collect();
-	d_rep = 0;
+    Repository::Changed m(d_rep, Repository::Closing);
+    traverseChildren(m, true);
+    if (Py::Engine* eng = Py::Engine::inst()) {
+        eng->setRepository(nullptr);
+        eng->collect();
+    }
+    d_rep = nullptr;
 }
 
 bool AidaApplication::runScripts()
 {
-	for( int k = 0; k < d_requires.size(); k++ )
-	{
-		Repository::ScriptMap::const_iterator p = 
-			d_rep->getScripts().find( d_requires[k].data() );
-		if( p == d_rep->getScripts().end() )
-		{
-			QString msg = "Cannot find script ";
-			msg += d_requires[k].data();
-			Root::MessageLog::inst()->error( "Command Line", msg.toLatin1() );
-			return false;
-		}
-		Script* s = (*p).second;
-
-        if( !Engine::inst()->executeCmd( s->getCode(), ":" + s->getName() ) )
-			return false;
-	}
-	QString str;
-	for( int i = 0; i < d_scripts.size(); i++ )
-	{
-		str = QString::asprintf(  "Running script %s", d_scripts[i].data()  );
-        print_error( str.toLatin1() );
-        if( !Engine::inst()->executeFile( d_scripts[i] ) )
-        {
-            print_error( Engine::inst()->getLastError() );
+    Py::Engine* eng = Py::Engine::inst();
+    for (size_t k = 0; k < d_requires.size(); ++k) {
+        auto it = d_rep->getScripts().find(d_requires[k].data());
+        if (it == d_rep->getScripts().end()) {
+            QString msg = "Cannot find script " + QString::fromLatin1(d_requires[k].data());
+            Root::MessageLog::inst()->error("Command Line", msg.toUtf8().constData());
             return false;
         }
-	}
-	for( int j = 0; j < d_commands.size(); j++ )
-	{
-		if( !Engine::inst()->executeCmd( d_commands[j].data(), "#Command Line" ) )
-			return false;
-	}
+        Script* s = it->second;
+        if (!eng->executeCmd(QByteArray(s->getCode()), ":" + s->getName()))
+            return false;
+    }
+    for (size_t i = 0; i < d_scripts.size(); ++i) {
+        print_error(QString("Running script %1").arg(QString::fromLocal8Bit(d_scripts[i].data())).toUtf8().constData());
+        if (!eng->executeFile(QByteArray(d_scripts[i].data())))
+            return false;
+    }
+    for (size_t j = 0; j < d_commands.size(); ++j) {
+        if (!eng->executeCmd(QByteArray(d_commands[j].data()), "#Command Line"))
+            return false;
+    }
 
-	d_scripts.clear();
-	d_commands.clear();
-	d_requires.clear();
-	return true;
+    d_scripts.clear();
+    d_commands.clear();
+    d_requires.clear();
+    return true;
 }
 
 void AidaApplication::saveRepository(const char* path)
 {
-	d_rep->setFieldValue( s_ext_delta, g_useXeasyN );
-	save( d_rep, path );
+    d_rep->setFieldValue(s_ext_delta, g_useXeasyN);
+    save(d_rep, path);
 }
 
 void AidaApplication::save(Repository* rep, const char* path)
 {
-	assert( rep );
-	QString str;
-	str = QString::asprintf(  "%s %s", s_appName, s_release  );
-	rep->saveToFile( path, str.toLatin1().constData() );
+    assert(rep);
+    QString str = QString("%1 %2").arg(s_appName, s_release);
+    rep->saveToFile(path, str.toLatin1().constData());
 }
 
-//////////////////////////////
-
-#include <signal.h>
-
-GCC_IGNORE(-Wformat-security);
-
-static int readline( lua_State *l, const char *prompt ) 
+static void runInteractiveStdinConsole()
 {
-#ifdef _DEBUG
-	bool ok;
-	QString str = QInputDialog::getText( 0, "CARA Console", prompt, QLineEdit::Normal, "", &ok );
-	if( !ok )
-		return 0;
-	lua_pushstring( l, str.latin1() );
-	return 1;
-#else
-	// RISK: nur hier lesen und schreiben
-	static char buffer[512];
-	if( prompt ) 
-		::fprintf( stdout, prompt );
-	if( read_line( buffer, sizeof(buffer) ) == NULL )
-		return 0;  /* read fails */
-	else 
-	{
-		lua_pushstring( l, buffer );
-		return 1;
-	}
-#endif
-}
-
-static const char *get_prompt(bool firstline) 
-{
-	lua_State* L = Engine::inst()->getCtx();
-	const char *p = NULL;
-	lua_pushstring( L, firstline ? "_PROMPT" : "_PROMPT2" );
-	lua_rawget( L, LUA_GLOBALSINDEX );
-	p = lua_tostring( L, -1 );
-	if( p == NULL ) 
-		p = ( firstline ? PROMPT : PROMPT2 );
-	lua_pop(L, 1);  /* remove global */
-	return p;
-}
-
-static int incomplete (int status) 
-{
-	lua_State* L = Engine::inst()->getCtx();
-	if( status == LUA_ERRSYNTAX && strstr(lua_tostring(L, -1), "near '<eof>'") != NULL) 
-	{
-		lua_pop(L, 1);
-		return 1;
-	}
-	else
-		return 0;
-}
-
-static int load_string (void) 
-{
-	int status;
-	lua_State* L = Engine::inst()->getCtx();
-	lua_settop(L, 0);
-	if( readline(L, get_prompt( true ) ) == 0 )  /* no input? */
-		return -1;
-	if( lua_tostring(L, -1)[0] == '=' ) 
-	{  /* line starts with `=' ? */
-		lua_pushfstring( L, "return %s", lua_tostring(L, -1) + 1 );/* `=' -> `return' */
-		lua_remove( L, -2 );  /* remove original line */
-	}
-	for (;;) 
-	{  /* repeat until gets a complete line */
-		status = luaL_loadbuffer( L, lua_tostring(L, 1), lua_strlen(L, 1), "=stdin" );
-		if( !incomplete(status) ) 
-			break;  /* cannot try to add lines? */
-		if( readline( L, get_prompt( false ) ) == 0)  /* no more input? */
-			return -1;
-		lua_concat( L, lua_gettop(L) );  /* join lines */
-	}
-	// lua_saveline( L, lua_tostring(L, 1) );
-	lua_remove(L, 1);  /* remove line */
-	return status;
-}
-
-static void manual_input (void) 
-{
-	int status;
-	lua_State* L = Engine::inst()->getCtx();
-	while( ( status = load_string() ) != -1 ) 
-	{
-		if( status == 0 ) 
-            status = lua_pcall(L, 0, LUA_MULTRET, 0); // hier ok, da Terminal ohne Gui
-		if( status != 0 ) 
-		{  
-			print_error( lua_tostring( L, -1) );
-			lua_pop( L, 1 );  /* remove error message */
-		}
-	}
-	lua_settop(L, 0);  /* clear stack */
-	// print_info( "" );
+    Py::Engine* eng = Py::Engine::inst();
+    bool continuation = false;
+    char buffer[4096];
+    for (;;) {
+        std::fprintf(stdout, "%s", continuation ? "... " : ">>> ");
+        std::fflush(stdout);
+        if (!std::fgets(buffer, sizeof(buffer), stdin))
+            break;
+        QByteArray line(buffer);
+        while (line.endsWith('\n') || line.endsWith('\r'))
+            line.chop(1);
+        bool ok = true;
+        continuation = eng->executeInteractive(line, &ok);
+        if (!ok) {
+            continuation = false;
+            eng->resetInteractive();
+        }
+    }
 }
 
 int AidaApplication::runTerminal()
 {
-	QString str;
+    print_error(QString("%1 Console %2").arg(s_appName, s_release).toUtf8().constData());
+    print_error(QString("Copyright (c) 2000-%1 by Rochus Keller and CARA contributors").arg(s_copyRightYear).toUtf8().constData());
+    print_error(Py::Engine::inst()->getVersion().constData());
 
-	str = QString::asprintf(  "%s Console %s", s_appName, s_release  );
-	print_error( str.toLatin1().data() );
-	str = QString::asprintf(  "Copyright (c) 2000-%s by Rochus Keller and others", s_copyRightYear  );
-	print_error( str.toLatin1().data() );
-	str = QString::asprintf(  "%s %s", LUA_VERSION, LUA_COPYRIGHT  );
-	print_error( str.toLatin1().data() );
+    for (int i = 0; i < Root::MessageLog::inst()->getCount(); ++i) {
+        const Root::MessageLog::Entry& t = Root::MessageLog::inst()->getEntry(i);
+        QString str = QString("%1 from %2: %3")
+                          .arg(Root::MessageLog::s_pretty[t.d_kind])
+                          .arg(t.d_src.data())
+                          .arg(t.d_msg.data());
+        print_error(str.toUtf8().constData());
+    }
+    Root::MessageLog::inst()->clearLog();
 
-	// Zuerst einmal Message-Log ausgeben.
-	for( int i = 0; i < Root::MessageLog::inst()->getCount(); i++ )
-	{
-		const Root::MessageLog::Entry& t = 
-		Root::MessageLog::inst()->getEntry( i );
-		str = QString::asprintf(  "%s from %s: %s", Root::MessageLog::s_pretty[ t.d_kind ], 
-			t.d_src.data(), t.d_msg.data()  );
-		print_error( str.toLatin1().data() );
-	}
-	Root::MessageLog::inst()->clearLog();
+    if (!runScripts())
+        return -1;
 
-	if( !runScripts() )
-		return -1;
-
-	// Single-Shot oder Interaktiv
-	if( d_console )
-	{
+    if (d_console) {
 #ifndef _WIN32
-		manual_input();
+        runInteractiveStdinConsole();
 #else
-		str = QString::asprintf(  "%s Console %s", s_appName, s_release  );
-		QMessageBox::information( 0, str, 
-			tr("CARA doesn't support console mode on Windows anymore; use silent or batch mode instead.") );
+        QMessageBox::information(nullptr, QString("%1 Console %2").arg(s_appName, s_release),
+                                 tr("CARA doesn't support interactive console mode on Windows; use -batch or -silent mode instead."));
 #endif
-	}
-	return 0;
+    }
+    return 0;
 }
 
 int AidaApplication::run()
 {
-	if( !runScripts() && isSilent() )
-		return -1;
-	return AppAgent::run();
+    if (!runScripts() && isSilent())
+        return -1;
+    return AppAgent::run();
 }
 
 void AidaApplication::flushRepository()
 {
-	d_rep->removeObserver( this );
-	sendClosing();
-	d_rep = new Repository();
+    d_rep->removeObserver(this);
+    sendClosing();
+    d_rep = new Repository();
 }

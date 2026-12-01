@@ -27,7 +27,7 @@
 #include <Spec/SequenceFile.h>
 #include <SpecView/DynValueEditor.h>
 #include <SpecView/ObjectListView.h>
-#include "LuaCaraExplorer.h"
+#include "PyCaraExplorer.h"
 using namespace Spec;
 
 static char s_buf[64];
@@ -193,11 +193,11 @@ void SequenceView::onCurrentChanged()
 {
 	if( _ResidueItem* i = dynamic_cast<_ResidueItem*>( currentItem() ) )
 	{
-		LuaCaraExplorer::setCurrentResidue( i->d_res );
+		PyCaraExplorer::setCurrentResidue( i->d_res );
 	}else if( _ResidueParamItem* i = dynamic_cast<_ResidueParamItem*>( currentItem() ) )
 	{
 		_ResidueItem* a = (_ResidueItem*) i->parent();
-		LuaCaraExplorer::setCurrentResidue( a->d_res );
+		PyCaraExplorer::setCurrentResidue( a->d_res );
 	}
 }
 

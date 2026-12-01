@@ -2163,7 +2163,7 @@ namespace Spec
 			d_error = QString::asprintf( "Invalid or non-unique name: %s", atts.value( "name" ).data() );
 			return false;
 		}
-		d_script = new Script( name ); // Immer Lua
+		d_script = new Script( name, Script::Python );
 		d_rep->d_scripts[ name ] = d_script;
 		d_script->d_rep = d_rep;
 		return true;
@@ -2171,9 +2171,14 @@ namespace Spec
 
 	bool _XmlParser::readCode( const XmlHandler::Atts & atts )
 	{
-		if( atts.value( "lang" ) != "Lua" )
+		QByteArray lang = atts.value( "lang" );
+		if( lang == "Lua" )
+			d_script->d_lang = Script::Lua;
+		else if( lang == "Python" )
+			d_script->d_lang = Script::Python;
+		else
 		{
-			d_error = QString::asprintf( "Language not supported: %s", atts.value( "lang" ).data() );
+			d_error = QString::asprintf( "Language not supported: %s", lang.data() );
 			return false;
 		}
 		return true;

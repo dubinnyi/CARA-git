@@ -31,7 +31,7 @@
 #include <SpecView/ObjectListView.h>
 #include <Root/Vector.h>
 #include <stdio.h>
-#include "LuaCaraExplorer.h"
+#include "PyCaraExplorer.h"
 using namespace Spec;
  
 static char s_buf[64];
@@ -408,7 +408,7 @@ void SpinSystemView::onCurrentChanged()
 	}
 
 	if( i )
-		LuaCaraExplorer::setCurrentSpin( i->d_spin );
+		PyCaraExplorer::setCurrentSpin( i->d_spin );
 
 	ResidueType* cur = 0;
 	AtomType t;

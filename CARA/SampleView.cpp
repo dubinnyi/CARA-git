@@ -26,7 +26,7 @@
 #include <SpecView/DynValueEditor.h>
 #include <SpecView/ObjectListView.h>
 #include <Gui/InputDlg.h>
-#include "LuaCaraExplorer.h"
+#include "PyCaraExplorer.h"
 using namespace Spec;
 
 static char s_buf[64];
@@ -165,11 +165,11 @@ void SampleView::onCurrentChanged()
 {
 	if( _SampleItem* item = dynamic_cast<_SampleItem*>( currentItem() ) )
 	{
-		LuaCaraExplorer::setCurrentSample( item->d_samp );
+		PyCaraExplorer::setCurrentSample( item->d_samp );
 	}else if( _SampleRangeItem* item = dynamic_cast<_SampleRangeItem*>( currentItem() ) )
 	{
 		_SampleItem* a = (_SampleItem*) item->parent();
-		LuaCaraExplorer::setCurrentSample( a->d_samp );
+		PyCaraExplorer::setCurrentSample( a->d_samp );
 	}
 }
 

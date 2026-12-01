@@ -1,292 +1,265 @@
 /*
- * Copyright 2000-2015 Rochus Keller <mailto:rkeller@nmr.ch>
+ * Copyright 2000-2026 Rochus Keller & CARA contributors
  *
  * This file is part of CARA (Computer Aided Resonance Assignment,
  * see <http://cara.nmr.ch/>).
- *
- * CARA is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License (GPL) as
- * published by the Free Software Foundation, either version 2 of
- * the License, or (at your option) any later version.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <PyScript/PyCompat.h>
+#include <PyScript/PyEngine.h>
+
 #include "ProposeSpinDlg.h"
-#include <QVBoxLayout>
-#include <QHBoxLayout>
+#include "Dlg.h"
+
 #include <Gui/ListView.h>
-#include <QPushButton>
-#include <QComboBox>
-#include <QMessageBox>
 #include <Spec/Repository.h>
 #include <Spec/Project.h>
 #include <Spec/Spectrum.h>
 #include <Spec/SpinSystem.h>
-#include "Dlg.h"
-#include <Script/Engine.h>
-#include <Script/Util.h>
-#include <Script2/QtObject.h>
-#include <Script2/RefBinding.h>
-#include <LuaSpec2/LuaSpectrum.h>
-using namespace Spec;
-using namespace Lua;
 
-static QByteArray  s_script = "";
+#include <QComboBox>
+#include <QHBoxLayout>
+#include <QMessageBox>
+#include <QPointer>
+#include <QPushButton>
+#include <QVBoxLayout>
+
+#include <set>
+#include <stdexcept>
+
+using namespace Spec;
+namespace py = pybind11;
+
+static QByteArray s_script = "";
 static bool s_inited = false;
 
-
-struct LuaProposeSpinDlg 
+namespace
 {
-	static void install( lua_State *L );
+struct ProposeDlgHandle
+{
+    QPointer<ProposeSpinDlg> ptr;
 
-	static int getShift(lua_State *L)
-	{
-		ProposeSpinDlg* obj = QtObject<ProposeSpinDlg>::check( L, 1);
-		Util::push( L, obj->getShift() );
-		return 1;
-	}
-	static int getAtomType(lua_State *L)
-	{
-		ProposeSpinDlg* obj = QtObject<ProposeSpinDlg>::check( L, 1);
-		Util::push( L, obj->getAtom().getAtomLabel() );
-		return 1;
-	}
-	static int getIsotope(lua_State *L)
-	{
-		ProposeSpinDlg* obj = QtObject<ProposeSpinDlg>::check( L, 1);
-		Util::push( L, obj->getAtom().getIsoLabel() );
-		return 1;
-	}
-	static int getSpectrum( lua_State *L )
-	{
-		ProposeSpinDlg* obj = QtObject<ProposeSpinDlg>::check( L, 1);
-		if( obj->getSpec() )
-			LuaSpectrum::push( L, obj->getSpec() );
-		else
-			Util::push( L );
-		return 1;
-	}
-	static int getProject( lua_State *L )
-	{
-		ProposeSpinDlg* obj = QtObject<ProposeSpinDlg>::check( L, 1);
-		RefBinding<Project>::create( L, obj->getPro() );
-		return 1;
-	}
-	static int addSpin( lua_State *L )
-	{
-		ProposeSpinDlg* obj = QtObject<ProposeSpinDlg>::check( L, 1);
-		Spin* s = RefBinding<Spin>::check( L, 2 );
-		new Dlg::SpinItem( obj->getList(), s, luaL_checknumber( L, 3 ) );
-		return 0;
-	}
-	static int findMatchingSpins( lua_State *L )
-	{
-		ProposeSpinDlg* obj = QtObject<ProposeSpinDlg>::check( L, 1);
-		SpinMatcher::Result spins = obj->getPro()->getMatcher()->findMatchingSpins( 
-			obj->getPro()->getSpins(), obj->getAtom(), obj->getShift(), obj->getSpec() );
-		if( spins.empty() )
-		{
-			Util::push( L );
-			return 1;
-		}
-		lua_createtable( L, spins.size(), 0 );
-		const int res = lua_gettop( L );
-		SpinMatcher::Result::const_iterator p;
-		int i = 1;
-		for( p = spins.begin(); p != spins.end(); ++p, i++ )
-		{
-			lua_newtable( L );
-			const int t = lua_gettop( L );
-			Util::push( L, (*p).second );
-			lua_setfield( L, t, "fit" );
-			RefBinding<Spin>::create( L, (*p).first );
-			lua_setfield( L, t, "spin" );
-			lua_rawseti( L, res, i );
-		}
-		return 1;
-	}
-	static int getAnchor( lua_State *L )
-	{
-		ProposeSpinDlg* obj = QtObject<ProposeSpinDlg>::check( L, 1);
-		Dimension d = luaL_checknumber( L, 2 ) - 1;
-		if( d < 0 || d >= SpinPoint::maxSize() )
-			Util::error( L, "dimension out of range" );
-		if( obj->getAnchor(d) )
-			RefBinding<Spin>::create( L, obj->getAnchor(d) );
-		else
-			Util::push(L);
-		return 1;
-	}
-	static int enableOkHook( lua_State *L )
-	{
-		ProposeSpinDlg* obj = QtObject<ProposeSpinDlg>::check( L, 1);
-		obj->enableOkHook();
-		return 0;
-	}
-	static int getSpin( lua_State *L )
-	{
-		ProposeSpinDlg* obj = QtObject<ProposeSpinDlg>::check( L, 1);
-		if( obj->getSpin() )
-			RefBinding<Spin>::create( L, obj->getSpin() );
-		else
-			Util::push(L);
-		return 1;
-	}
+    ProposeDlgHandle() = default;
+    explicit ProposeDlgHandle(ProposeSpinDlg* d) : ptr(d) {}
+
+    ProposeSpinDlg* check() const
+    {
+        if (ptr.isNull())
+            throw std::runtime_error("ProposeSpinDlg is no longer valid");
+        return ptr.data();
+    }
 };
 
-static const luaL_reg _methods[] =
+void installProposeSpinDlgClass()
 {
-	{"getSpin",  LuaProposeSpinDlg::getSpin },
-	{"enableOkHook",  LuaProposeSpinDlg::enableOkHook },
-	{"getAnchor",  LuaProposeSpinDlg::getAnchor },
-	{"getShift",  LuaProposeSpinDlg::getShift },
-	{"getAtomType",  LuaProposeSpinDlg::getAtomType },
-	{"getIsotope",  LuaProposeSpinDlg::getIsotope },
-	{"getSpectrum",  LuaProposeSpinDlg::getSpectrum },
-	{"getProject",  LuaProposeSpinDlg::getProject },
-	{"addSpin",  LuaProposeSpinDlg::addSpin },
-	{"findMatchingSpins",  LuaProposeSpinDlg::findMatchingSpins },
-	{0,0}
-};
-
-void LuaProposeSpinDlg::install( lua_State *L )
-{
-	if( !s_inited )
-        QtObject<ProposeSpinDlg,QDialog,NotCreatable>::install( L, "ProposeSpinDlg", _methods );
-	s_inited = true;
+    if (s_inited || !Py_IsInitialized())
+        return;
+    try {
+        py::gil_scoped_acquire gil;
+        py::module_ guiMod = py::module_::import("cara.gui");
+        py::class_<ProposeDlgHandle> cls(guiMod, "ProposeSpinDlg");
+        Py::defDual(cls, "get_shift", "getShift", [](const ProposeDlgHandle& h) {
+            return double(h.check()->getShift());
+        });
+        Py::defDual(cls, "get_atom_type", "getAtomType", [](const ProposeDlgHandle& h) {
+            return std::string(h.check()->getAtom().getAtomLabel());
+        });
+        Py::defDual(cls, "get_isotope", "getIsotope", [](const ProposeDlgHandle& h) {
+            return std::string(h.check()->getAtom().getIsoLabel());
+        });
+        Py::defDual(cls, "get_spectrum", "getSpectrum", [](const ProposeDlgHandle& h) -> py::object {
+            Spectrum* s = h.check()->getSpec();
+            if (!s) return py::none();
+            s->open();
+            return py::cast(Root::Ref<Spectrum>(s));
+        });
+        Py::defDual(cls, "get_project", "getProject", [](const ProposeDlgHandle& h) {
+            return Root::Ref<Project>(h.check()->getPro());
+        });
+        Py::defDual(cls, "add_spin", "addSpin", [](const ProposeDlgHandle& h, Spin* s, double fit) {
+            if (!s) throw std::invalid_argument("Spin cannot be None");
+            new Dlg::SpinItem(h.check()->getList(), s, static_cast<Fitness>(fit));
+        }, py::arg("spin"), py::arg("fitness") = 0.0);
+        Py::defDual(cls, "find_matching_spins", "findMatchingSpins", [](const ProposeDlgHandle& h) {
+            ProposeSpinDlg* d = h.check();
+            SpinMatcher::Result spins = d->getPro()->getMatcher()->findMatchingSpins(
+                d->getPro()->getSpins(), d->getAtom(), d->getShift(), d->getSpec());
+            py::list out;
+            for (const auto& pair : spins) {
+                py::dict item;
+                item["spin"] = py::cast(Root::Ref<Spin>(pair.first));
+                item["fit"] = py::float_(double(pair.second));
+                out.append(item);
+            }
+            return out;
+        });
+        Py::defDual(cls, "get_anchor", "getAnchor", [](const ProposeDlgHandle& h, int dim1) -> py::object {
+            int d = dim1 - 1;
+            if (d < 0 || d >= SpinPoint::MAX_DIM)
+                return py::none();
+            Spin* s = h.check()->getAnchor(static_cast<Dimension>(d));
+            return s ? py::cast(Root::Ref<Spin>(s)) : py::none();
+        }, py::arg("dim"));
+        Py::defDual(cls, "enable_ok_hook", "enableOkHook", [](const ProposeDlgHandle& h) {
+            h.check()->enableOkHook();
+        });
+        Py::defDual(cls, "get_spin", "getSpin", [](const ProposeDlgHandle& h) -> py::object {
+            Spin* s = h.check()->getSpin();
+            return s ? py::cast(Root::Ref<Spin>(s)) : py::none();
+        });
+        s_inited = true;
+    } catch (...) {
+    }
 }
+} // namespace
 
-ProposeSpinDlg::ProposeSpinDlg( QWidget* p, Spec::Project* pro, Spec::AtomType t,
-							   Spec::PPM shift, Spec::Spectrum* spec, const QString& title ):
-	d_pro( pro ), d_spec( spec ), d_atom( t ), d_shift( shift ),d_okHook(false)
+ProposeSpinDlg::ProposeSpinDlg(QWidget* p, Spec::Project* pro, Spec::AtomType t,
+                               Spec::PPM shift, Spec::Spectrum* spec, const QString& title)
+    : QDialog(p), d_pro(pro), d_spec(spec), d_atom(t), d_shift(shift), d_okHook(false)
 {
-	assert( pro );
+    assert(pro);
 
-	LuaProposeSpinDlg::install( Lua::Engine::inst()->getCtx() );
+    installProposeSpinDlgClass();
 
-	if( title.isEmpty() )
-		setWindowTitle( "Select Spin" );
-	else
-		setWindowTitle( title );
-	setModal( true );
+    setWindowTitle(title.isEmpty() ? "Select Spin" : title);
+    setModal(true);
 
-	QVBoxLayout* top = new QVBoxLayout( this  ); top->setContentsMargins( 10, 10, 10, 10 );
-	QHBoxLayout* buttons = new QHBoxLayout();
+    auto* top = new QVBoxLayout(this);
+    top->setContentsMargins(10, 10, 10, 10);
+    auto* buttons = new QHBoxLayout();
 
-	d_lv = new Gui::ListView( this );
-	d_lv->setAllColumnsShowFocus( true );
-	d_lv->setShowSortIndicator( true );
-	d_lv->addColumn( "Fit" );
-	d_lv->addColumn( "Shift" );
-	d_lv->addColumn( "Spin" );
-	d_lv->addColumn( "Sys." );
+    d_lv = new Gui::ListView(this);
+    d_lv->setAllColumnsShowFocus(true);
+    d_lv->setShowSortIndicator(true);
+    d_lv->addColumn("Fit");
+    d_lv->addColumn("Shift");
+    d_lv->addColumn("Spin");
+    d_lv->addColumn("Sys.");
 
-	d_cbo = new QComboBox( this );
-	d_cbo->addItem( "" );
-	std::set<QByteArray > sort;
-	Repository::ScriptMap::const_iterator p1;
-	for( p1 = d_pro->getRepository()->getScripts().begin(); p1 != 
-		d_pro->getRepository()->getScripts().end(); ++p1 )
-		sort.insert( (*p1).first.data() );
-	std::set<QByteArray >::const_iterator p2;
-	for( p2 = sort.begin(); p2 != sort.end(); ++p2 )
-		d_cbo->addItem( (*p2).data() );
-	top->addWidget( d_cbo );
+    d_cbo = new QComboBox(this);
+    d_cbo->addItem("");
+    std::set<QByteArray> sort;
+    for (const auto& kv : d_pro->getRepository()->getScripts())
+        sort.insert(kv.first.data());
+    for (const QByteArray& nm : sort)
+        d_cbo->addItem(nm.data());
+    top->addWidget(d_cbo);
 
-	connect( d_cbo, SIGNAL( currentIndexChanged(int) ), this, SLOT( currentIndexChanged(int) ) );
+    connect(d_cbo, SIGNAL(currentIndexChanged(int)), this, SLOT(currentIndexChanged(int)));
 
-	top->addWidget( d_lv );
-	QObject::connect( d_lv, SIGNAL( doubleClicked ( Gui::ListViewItem * ) ), this, SLOT( accept() ) );
+    top->addWidget(d_lv);
+    connect(d_lv, SIGNAL(doubleClicked(Gui::ListViewItem*)), this, SLOT(accept()));
 
-	QPushButton* ok = new QPushButton( "&OK", this );
-	QObject::connect( ok, SIGNAL( clicked() ), this, SLOT( accept() ) );
-	buttons->addWidget( ok );
-	ok->setDefault( true );
+    auto* ok = new QPushButton("&OK", this);
+    connect(ok, SIGNAL(clicked()), this, SLOT(accept()));
+    buttons->addWidget(ok);
+    ok->setDefault(true);
 
-	QPushButton* cancel = new QPushButton( "&Cancel", this );
-	QObject::connect( cancel, SIGNAL( clicked() ), this, SLOT( reject() ) );
-	buttons->addWidget( cancel );
+    auto* cancel = new QPushButton("&Cancel", this);
+    connect(cancel, SIGNAL(clicked()), this, SLOT(reject()));
+    buttons->addWidget(cancel);
 
-	top->addLayout( buttons );
+    top->addLayout(buttons);
 }
 
 int ProposeSpinDlg::exec()
 {
-	d_okHook = false;
-	const int cur = d_cbo->findText( s_script.data() );
-	if( cur <= 0 )
-	{
-		d_cbo->setCurrentIndex( 0 );
-		currentIndexChanged( 0 );
-	}else
-		d_cbo->setCurrentIndex( cur );
-	if( QDialog::exec() != QDialog::Accepted )
-		return false;
+    d_okHook = false;
+    const int cur = d_cbo->findText(s_script.data());
+    if (cur <= 0) {
+        d_cbo->setCurrentIndex(0);
+        currentIndexChanged(0);
+    } else {
+        d_cbo->setCurrentIndex(cur);
+    }
+    if (QDialog::exec() != QDialog::Accepted)
+        return false;
 
-	if( d_okHook && d_lv->selectedItem() != 0 )
-	{
-		runSpinFilter( true );
-	}
+    if (d_okHook && d_lv->selectedItem() != nullptr) {
+        runSpinFilter(true);
+    }
 
-	return d_lv->selectedItem() != 0; 
+    return d_lv->selectedItem() != nullptr;
 }
 
-void ProposeSpinDlg::runSpinFilter( bool okHook )
+void ProposeSpinDlg::runSpinFilter(bool okHook)
 {
-	Repository::ScriptMap::const_iterator p1 = 
-		d_pro->getRepository()->getScripts().find( s_script.data() );
-	if( p1 != d_pro->getRepository()->getScripts().end() )
-	{
-		Lua::Engine* l = Lua::Engine::inst();
-		if( !l->pushFunction( (*p1).second->getCode() ) )
-		{
-			QMessageBox::critical( this, "Executing Spin Filter", l->getLastError() );
-			return;
-		}
-		QtObject<ProposeSpinDlg>::create( l->getCtx(), this );
-		Util::push( l->getCtx(), okHook );
-        if( !l->runFunction( 2, 0 ) && !l->isSilent() )
-		{
-			QMessageBox::critical( this, "Executing Spin Filter", l->getLastError() );
-			return;
-		}
-	}
+    const auto& scripts = d_pro->getRepository()->getScripts();
+    auto it = scripts.find(s_script.data());
+    if (it == scripts.end())
+        return;
+
+    installProposeSpinDlgClass();
+
+    Py::Engine* eng = Py::Engine::inst();
+    if (!eng)
+        return;
+
+    Spec::Script* scr = it->second;
+    QByteArray code(scr->getCode());
+    if (scr->getLang() == Spec::Script::Lua) {
+        QByteArray converted;
+        QStringList warns;
+        if (eng->convertLuaToPython(code, converted, warns)) {
+            scr->setLang(Spec::Script::Python);
+            scr->setCode(converted.constData());
+            code = converted;
+        }
+    }
+
+    try {
+        py::gil_scoped_acquire gil;
+        py::dict globals = py::module_::import("__main__").attr("__dict__");
+        py::dict locals;
+        py::object dlgObj = py::cast(ProposeDlgHandle(this));
+        locals["propose_dlg"] = dlgObj;
+        locals["spin_dlg"] = dlgObj;
+        locals["ok_hook"] = py::bool_(okHook);
+        locals["arg"] = py::make_tuple(dlgObj, py::bool_(okHook));
+
+        py::object builtins = py::module_::import("builtins");
+        py::object codeObj = builtins.attr("compile")(
+            std::string(code.constData(), size_t(code.size())),
+            ":" + std::string(scr->getName().constData()), "exec");
+        builtins.attr("exec")(codeObj, globals, locals);
+
+        // If the script defines a callable filter_spins(dlg, ok_hook), invoke it
+        if (locals.contains("filter_spins") && PyCallable_Check(locals["filter_spins"].ptr())) {
+            locals["filter_spins"](dlgObj, py::bool_(okHook));
+        }
+    } catch (const py::error_already_set& e) {
+        QMessageBox::critical(this, "Executing Spin Filter", QString::fromUtf8(e.what()));
+    } catch (const std::exception& e) {
+        QMessageBox::critical(this, "Executing Spin Filter", QString::fromUtf8(e.what()));
+    }
 }
 
 Spin* ProposeSpinDlg::getSpin() const
 {
-	Dlg::SpinItem* item = (Dlg::SpinItem*) d_lv->selectedItem();
-	if( item == 0 )
-		return 0;
-	else
-		return item->getSpin();
+    auto* item = static_cast<Dlg::SpinItem*>(d_lv->selectedItem());
+    return item ? item->getSpin() : nullptr;
 }
 
-void ProposeSpinDlg::currentIndexChanged( int i )
+void ProposeSpinDlg::currentIndexChanged(int i)
 {
-	d_lv->clear();
-	if( i < 0 )
-		return;
-	else if( i == 0 )
-	{
-		SpinMatcher::Result spins = d_pro->getMatcher()->findMatchingSpins( d_pro->getSpins(),
-			d_atom, d_shift, d_spec );
-		SpinMatcher::Result::const_iterator p;
-		for( p = spins.begin(); p != spins.end(); ++p )
-			new Dlg::SpinItem( d_lv, (*p).first, (*p).second );
-		s_script = "";
-    }else
-	{
-		s_script = d_cbo->itemText( i ).toLatin1().data();
-		runSpinFilter( false );
+    d_lv->clear();
+    if (i < 0)
+        return;
+    if (i == 0) {
+        SpinMatcher::Result spins = d_pro->getMatcher()->findMatchingSpins(
+            d_pro->getSpins(), d_atom, d_shift, d_spec);
+        for (const auto& pair : spins)
+            new Dlg::SpinItem(d_lv, pair.first, pair.second);
+        s_script = "";
+    } else {
+        s_script = d_cbo->itemText(i).toLatin1();
+        runSpinFilter(false);
     }
-	d_lv->setSorting( 0, false );
+    d_lv->setSorting(0, false);
     d_lv->resizeAllColumnsToContents();
 }
 
-void ProposeSpinDlg::setAnchor( Dimension d, Spin* s )
+void ProposeSpinDlg::setAnchor(Dimension d, Spin* s)
 {
-	d_spins[d] = s;
+    d_spins[d] = s;
 }

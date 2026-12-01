@@ -25,7 +25,7 @@
 #include <Neasy/Neasy.h>
 #endif
 #include <Root/UniqueList.h>
-#include <Script/Engine.h>
+#include <PyScript/PyEngine.h>
 #include "ReportViewer.h"
 
 #ifndef _DEBUG
@@ -91,7 +91,7 @@ int main( int argc, char **argv )
 			delete app;
 			Spec::ReportViewer::kill();
 			Root::UndoManager::kill();
-			Lua::Engine::kill();
+			Py::Engine::kill();
 			Root::MessageLog::kill();
 #ifdef _DEBUG
             //Lua::ObjectPeer::printLeftOvers();
@@ -138,7 +138,7 @@ int main( int argc, char **argv )
 			delete app;
 			Spec::ReportViewer::kill();
 			Root::UndoManager::kill();
-			Lua::Engine::kill();
+			Py::Engine::kill();
 			Root::MessageLog::kill();
 #ifdef _DEBUG
             //Lua::ObjectPeer::printLeftOvers();
@@ -152,7 +152,7 @@ int main( int argc, char **argv )
 			int res = app->runTerminal();
 			delete app;
 			Spec::ReportViewer::kill();
-			Lua::Engine::kill();
+			Py::Engine::kill();
 			Root::UndoManager::kill();
 			Root::MessageLog::kill();
 #ifdef _DEBUG

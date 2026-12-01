@@ -2,10 +2,10 @@ name: Build CARA (macOS arm64 & x86_64)
 
 on:
   push:
-    branches: [ master, main, qt6-modernize ]
+    branches: [ master, main, qt6-modernize, python-scripting ]
     tags: [ 'v*' ]
   pull_request:
-    branches: [ master, main, qt6-modernize ]
+    branches: [ master, main, qt6-modernize, python-scripting ]
   workflow_dispatch:
 
 permissions:
@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   build-macos:
-    name: macOS ${{ matrix.arch }} (Homebrew / Qt 6 / CMake)
+    name: macOS ${{ matrix.arch }} (Homebrew / Qt 6 / Python 3.12 / CMake)
     strategy:
       fail-fast: false
       matrix:
@@ -28,38 +28,75 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Qt 6, CMake, and Ninja via Homebrew
+      - name: Install Qt 6, Python 3.12, CMake, and Ninja via Homebrew
         run: |
-          brew install qt cmake ninja
+          brew install qt cmake ninja python@3.12
           QT_PREFIX="$(brew --prefix qt)"
+          PY_PREFIX="$(brew --prefix python@3.12)"
+          PY_FRAMEWORK="${PY_PREFIX}/Frameworks/Python.framework"
           echo "QT_PREFIX=${QT_PREFIX}" >> "$GITHUB_ENV"
+          echo "PY_PREFIX=${PY_PREFIX}" >> "$GITHUB_ENV"
+          echo "PY_FRAMEWORK=${PY_FRAMEWORK}" >> "$GITHUB_ENV"
           echo "${QT_PREFIX}/bin" >> "$GITHUB_PATH"
           "${QT_PREFIX}/bin/qmake" -version
+          "${PY_PREFIX}/bin/python3.12" --version
 
       - name: Configure and build CARA (macOS Release)
         run: |
           cmake -S . -B build-macos -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_PREFIX_PATH="${QT_PREFIX}"
+            -DCMAKE_PREFIX_PATH="${QT_PREFIX}" \
+            -DPython_ROOT_DIR="${PY_FRAMEWORK}/Versions/3.12" \
+            -DPython_FIND_STRATEGY=LOCATION
           cmake --build build-macos --parallel
           file build-macos/CARA.app/Contents/MacOS/CARA
           ls -lh build-macos/CARA.app/Contents/MacOS/CARA
 
-      - name: Headless smoke test (Qt 6 offscreen)
-        run: |
-          QT_QPA_PLATFORM=offscreen ./build-macos/CARA.app/Contents/MacOS/CARA -b -a '
-            local p = cara:createProject("ci_mac")
-            local sys = p:createSystem()
-            local spin = p:createSpin("H", 8.123)
-            p:assignSpin(spin, sys)
-            print("MACOS_QT6_CI_SMOKE_OK")
-          '
-
-      - name: Bundle Qt 6 frameworks and ad-hoc sign CARA.app
+      - name: Bundle Qt 6 and standalone Python 3.12 framework and ad-hoc sign CARA.app
         run: |
           "${QT_PREFIX}/bin/macdeployqt" build-macos/CARA.app -verbose=1
+
+          # Copy standalone Python 3.12 framework into CARA.app/Contents/Frameworks/
+          mkdir -p build-macos/CARA.app/Contents/Frameworks
+          ditto "${PY_FRAMEWORK}" build-macos/CARA.app/Contents/Frameworks/Python.framework
+          # Prune unneeded test suites, caches, and tkinter/idle to keep bundle compact
+          rm -rf build-macos/CARA.app/Contents/Frameworks/Python.framework/Versions/3.12/lib/python3.12/test \
+                 build-macos/CARA.app/Contents/Frameworks/Python.framework/Versions/3.12/lib/python3.12/idlelib \
+                 build-macos/CARA.app/Contents/Frameworks/Python.framework/Versions/3.12/lib/python3.12/tkinter \
+                 build-macos/CARA.app/Contents/Frameworks/Python.framework/Versions/3.12/lib/python3.12/ensurepip \
+                 build-macos/CARA.app/Contents/Frameworks/Python.framework/Versions/3.12/Resources/Python.app
+          find build-macos/CARA.app/Contents/Frameworks/Python.framework -name "__pycache__" -type d -exec rm -rf {} + 2>/dev/null || true
+
+          # Rewrite CARA's libpython reference to load bundled framework via @executable_path
+          ORIG_PY_LIB="$(otool -L build-macos/CARA.app/Contents/MacOS/CARA | awk '/Python\.framework/ {print $1; exit}')"
+          if [ -n "${ORIG_PY_LIB}" ]; then
+            install_name_tool -change "${ORIG_PY_LIB}" \
+              "@executable_path/../Frameworks/Python.framework/Versions/3.12/Python" \
+              build-macos/CARA.app/Contents/MacOS/CARA
+          fi
+          install_name_tool -id "@executable_path/../Frameworks/Python.framework/Versions/3.12/Python" \
+            build-macos/CARA.app/Contents/Frameworks/Python.framework/Versions/3.12/Python
+
+          otool -L build-macos/CARA.app/Contents/MacOS/CARA
           codesign --force --deep --sign - build-macos/CARA.app
           codesign --verify --verbose=1 build-macos/CARA.app
+
+      - name: Headless Python 3 & Lua->Python smoke test (bundled CARA.app)
+        run: |
+          QT_QPA_PLATFORM=offscreen ./build-macos/CARA.app/Contents/MacOS/CARA -b -p '
+          import cara
+          from cara import spec
+          p = cara.create_project("ci_mac")
+          sys1 = p.create_system()
+          spin = p.create_spin("H", 8.123)
+          p.assign_spin(spin, sys1)
+          print("MACOS_PY3_CI_SMOKE_OK")
+          '
+          QT_QPA_PLATFORM=offscreen ./build-macos/CARA.app/Contents/MacOS/CARA -b -a '
+          local p = cara:createProject("ci_mac_lua")
+          assert(p ~= nil)
+          print("MACOS_LUA2PY_CI_SMOKE_OK")
+          '
 
       - name: Package macOS ZIP and DMG
         run: |

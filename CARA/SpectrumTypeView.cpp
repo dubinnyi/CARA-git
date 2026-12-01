@@ -44,7 +44,7 @@ TODO( strstream ersetzen );
 // NOTE <sstream> bzw. ostringstream auf Irix nicht vorhanden!
 #include <Root/Vector.h>
 #include <Dlg.h>
-#include "LuaCaraExplorer.h"
+#include "PyCaraExplorer.h"
 #include <SpecView/PathSimDlg.h>
 using namespace Spec;
  
@@ -173,13 +173,13 @@ SpectrumTypeView::~SpectrumTypeView()
 void SpectrumTypeView::onCurrentChanged()
 {
 	if( _SpectrumTypeItem* i = dynamic_cast<_SpectrumTypeItem*>( currentItem() ) )
-		LuaCaraExplorer::setCurrentSpectrumType( i->d_type );
+		PyCaraExplorer::setCurrentSpectrumType( i->d_type );
 	else if( _TypeDimItem* i = dynamic_cast<_TypeDimItem*>( currentItem() ) )
-		LuaCaraExplorer::setCurrentSpectrumType( i->d_type );
+		PyCaraExplorer::setCurrentSpectrumType( i->d_type );
 	else if( _DimLabelItem* i = dynamic_cast<_DimLabelItem*>( currentItem() ) )
 	{
 		_TypeDimItem* t = (_TypeDimItem*) i->parent();
-		LuaCaraExplorer::setCurrentSpectrumType( t->d_type );
+		PyCaraExplorer::setCurrentSpectrumType( t->d_type );
 	}
 }
 

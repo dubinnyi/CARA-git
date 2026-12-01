@@ -34,7 +34,7 @@
 #include <SingleAlignmentView.h>
 #include <SpecView/ObjectListView.h>
 #include <Dlg.h>
-#include "LuaCaraExplorer.h"
+#include "PyCaraExplorer.h"
 using namespace Spec;
 using Root::Index;
 
@@ -1582,16 +1582,16 @@ void StripListGadget2::onCurrentChanged()
 {
     if( _SystemItem2* i = dynamic_cast<_SystemItem2*>( currentItem() ) )
     {
-        LuaCaraExplorer::setCurrentSystem( i->d_sys );
+        PyCaraExplorer::setCurrentSystem( i->d_sys );
     }else if( _SpinLinkItem3* i = dynamic_cast<_SpinLinkItem3*>( currentItem() ) )
     {
-        LuaCaraExplorer::setCurrentSpinLink( i->d_link );
+        PyCaraExplorer::setCurrentSpinLink( i->d_link );
     }else if( _StripLinkItem2* i = dynamic_cast<_StripLinkItem2*>( currentItem() ) )
     {
-        LuaCaraExplorer::setCurrentSystem( i->d_sys );
+        PyCaraExplorer::setCurrentSystem( i->d_sys );
     }else if( _PeakLabelItem2* i = dynamic_cast<_PeakLabelItem2*>( currentItem() ) )
     {
-        LuaCaraExplorer::setCurrentSpin( i->d_spin );
+        PyCaraExplorer::setCurrentSpin( i->d_spin );
     }
 }
 

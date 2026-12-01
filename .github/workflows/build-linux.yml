@@ -2,10 +2,10 @@ name: Build CARA (Linux x86_64)
 
 on:
   push:
-    branches: [ master, main, qt6-modernize ]
+    branches: [ master, main, qt6-modernize, python-scripting ]
     tags: [ 'v*' ]
   pull_request:
-    branches: [ master, main, qt6-modernize ]
+    branches: [ master, main, qt6-modernize, python-scripting ]
   workflow_dispatch:
 
 permissions:
@@ -13,14 +13,14 @@ permissions:
 
 jobs:
   build-linux:
-    name: Linux x86_64 (Ubuntu 24.04 / Qt 6 / CMake)
+    name: Linux x86_64 (Ubuntu 24.04 / Qt 6 / Python 3.12 / CMake)
     runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Qt 6 and build tools
+      - name: Install Qt 6, Python 3.12 dev, and build tools
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -29,6 +29,7 @@ jobs:
             ninja-build \
             qt6-base-dev \
             libqt6svg6-dev \
+            python3-dev \
             file
 
       - name: Configure and build CARA (x86_64 Release)
@@ -37,22 +38,36 @@ jobs:
           cmake --build build-linux-x86_64 --parallel
           file build-linux-x86_64/CARA
           ls -lh build-linux-x86_64/CARA
+          ldd build-linux-x86_64/CARA | grep -E "python|Qt6" || true
 
-      - name: Headless smoke test (Qt 6 offscreen)
+      - name: Headless Python 3 & Lua->Python smoke test (Qt 6 offscreen)
         run: |
-          QT_QPA_PLATFORM=offscreen ./build-linux-x86_64/CARA -b -a '
-            local p = cara:createProject("ci_test")
-            local sys = p:createSystem()
-            local spin = p:createSpin("H", 8.123)
-            p:assignSpin(spin, sys)
-            spin:setAttr("ci_key", "ok")
-            cara:save("/tmp/ci_test.cara")
+          QT_QPA_PLATFORM=offscreen ./build-linux-x86_64/CARA -b -p '
+          import cara
+          from cara import spec, plot
+          p = cara.create_project("ci_test")
+          sys1 = p.create_system()
+          spin = p.create_spin("H", 8.123)
+          p.assign_spin(spin, sys1)
+          spin["ci_key"] = "ok"
+          buf = spec.create_buffer_2d(32, 32, 10.0, 6.0, "1H", 130.0, 105.0, "15N")
+          mv = memoryview(buf)
+          mv[4, 5] = 1234.5
+          assert abs(buf.get_at(5, 6) - 1234.5) < 1e-2
+          cara.save("/tmp/ci_test.cara")
+          '
+          QT_QPA_PLATFORM=offscreen ./build-linux-x86_64/CARA /tmp/ci_test.cara -b -p '
+          import cara
+          p = cara.get_project("ci_test")
+          assert p is not None, "Project not loaded"
+          assert p.get_spin(1)["ci_key"] == "ok", "Attribute mismatch"
+          print("LINUX_PY3_CI_SMOKE_OK")
           '
           QT_QPA_PLATFORM=offscreen ./build-linux-x86_64/CARA /tmp/ci_test.cara -b -a '
-            local p = cara:getProject("ci_test")
-            assert(p ~= nil, "Project not loaded")
-            assert(p:getSpin(1):getAttr("ci_key") == "ok", "Attribute mismatch")
-            print("LINUX_QT6_CI_SMOKE_OK")
+          local p = cara:getProject("ci_test")
+          assert(p ~= nil)
+          assert(p:getSpin(1):getAttr("ci_key") == "ok")
+          print("LINUX_LUA2PY_CI_SMOKE_OK")
           '
           rm -f /tmp/ci_test.cara
 

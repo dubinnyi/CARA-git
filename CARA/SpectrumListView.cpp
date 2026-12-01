@@ -40,7 +40,7 @@
 #include <SpecView/RotateDlg.h>
 #include <Dlg.h>
 #include <Gui/InputDlg.h>
-#include "LuaCaraExplorer.h"
+#include "PyCaraExplorer.h"
 #include "TestScope.h"
 using namespace Spec;
 using namespace Gui;
@@ -1095,7 +1095,7 @@ void SpectrumListView::onCurrentChanged ()
 			spec = static_cast<_SpectrumListItem*>( currentItem() )->d_spec;
 		else 
 			spec = static_cast<_SpectrumListItem*>( currentItem()->parent() )->d_spec;
-		LuaCaraExplorer::setCurrentSpec( spec );
+		PyCaraExplorer::setCurrentSpec( spec );
 	}
 }
 

@@ -1,0 +1,11 @@
+<RCC>
+    <qresource prefix="/PyScript">
+        <file>python/cara_bootstrap.py</file>
+        <file>python/cara_xml.py</file>
+        <file>python/cara_lua2py/__init__.py</file>
+        <file>python/cara_lua2py/lexer.py</file>
+        <file>python/cara_lua2py/parser.py</file>
+        <file>python/cara_lua2py/codegen.py</file>
+        <file>python/cara_lua2py/compat.py</file>
+    </qresource>
+</RCC>

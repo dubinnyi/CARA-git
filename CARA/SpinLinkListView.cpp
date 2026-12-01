@@ -30,7 +30,7 @@
 #include <SpecView/ObjectListView.h>
 #include <Root/Vector.h>
 #include <stdio.h>
-#include "LuaCaraExplorer.h"
+#include "PyCaraExplorer.h"
 using namespace Spec;
  
 static char s_buf[64];
@@ -164,7 +164,7 @@ SpinLinkListView::~SpinLinkListView()
 void SpinLinkListView::onCurrentChanged()
 {
 	if( _SpinLinkItem2* item = dynamic_cast<_SpinLinkItem2*>( currentItem() ) )
-		LuaCaraExplorer::setCurrentSpinLink( item->d_link );
+		PyCaraExplorer::setCurrentSpinLink( item->d_link );
 }
 
 Gui::Menu* SpinLinkListView::createPopup()

@@ -39,7 +39,7 @@
 #include <SingleAlignmentView.h>
 #include <SpecView/ObjectListView.h>
 #include <Dlg.h>
-#include "LuaCaraExplorer.h"
+#include "PyCaraExplorer.h"
 using namespace Spec;
 using namespace Lexi;
 using Root::Index;
@@ -659,16 +659,16 @@ void _StripListView::handleSelection()
 {
     if( _SystemItem* i = dynamic_cast<_SystemItem*>( getImp()->currentItem() ) )
 	{
-		LuaCaraExplorer::setCurrentSystem( i->d_sys );
+		PyCaraExplorer::setCurrentSystem( i->d_sys );
 	}else if( _SpinLinkItem* i = dynamic_cast<_SpinLinkItem*>( getImp()->currentItem() ) )
 	{
-		LuaCaraExplorer::setCurrentSpinLink( i->d_link );
+		PyCaraExplorer::setCurrentSpinLink( i->d_link );
 	}else if( _StripLinkItem* i = dynamic_cast<_StripLinkItem*>( getImp()->currentItem() ) )
 	{
-		LuaCaraExplorer::setCurrentSystem( i->d_sys );
+		PyCaraExplorer::setCurrentSystem( i->d_sys );
 	}else if( _PeakLabelItem* i = dynamic_cast<_PeakLabelItem*>( getImp()->currentItem() ) )
 	{
-		LuaCaraExplorer::setCurrentSpin( i->d_spin );
+		PyCaraExplorer::setCurrentSpin( i->d_spin );
 	}
 }
 

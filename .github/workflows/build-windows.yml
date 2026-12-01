@@ -2,10 +2,10 @@ name: Build CARA (Windows x86_64)
 
 on:
   push:
-    branches: [ master, main, qt6-modernize ]
+    branches: [ master, main, qt6-modernize, python-scripting ]
     tags: [ 'v*' ]
   pull_request:
-    branches: [ master, main, qt6-modernize ]
+    branches: [ master, main, qt6-modernize, python-scripting ]
   workflow_dispatch:
 
 permissions:
@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   build-windows:
-    name: Windows x86_64 (MSYS2 UCRT64 / Qt 6 / CMake)
+    name: Windows x86_64 (MSYS2 UCRT64 / Qt 6 / Python 3.12 / CMake)
     runs-on: windows-latest
     defaults:
       run:
@@ -23,7 +23,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup MSYS2 UCRT64 with Qt 6 and build tools
+      - name: Setup MSYS2 UCRT64 with Qt 6, Python 3.12, and build tools
         uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
@@ -34,6 +34,7 @@ jobs:
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-qt6-base
             mingw-w64-ucrt-x86_64-qt6-svg
+            mingw-w64-ucrt-x86_64-python
             zip
 
       - name: Configure and build CARA (Windows x86_64 Release)
@@ -42,7 +43,7 @@ jobs:
           cmake --build build-win64 --parallel
           ls -lh build-win64/CARA.exe
 
-      - name: Bundle standalone Windows x86_64 ZIP with Qt 6 and runtime DLLs
+      - name: Bundle standalone Windows x86_64 ZIP with Qt 6, Python stdlib, and runtime DLLs
         run: |
           DIST_DIR="dist/CARA-windows-x86_64"
           mkdir -p "$DIST_DIR"
@@ -51,7 +52,18 @@ jobs:
 
           windeployqt6 --release --no-translations --no-opengl-sw "$DIST_DIR/CARA.exe"
 
-          # Copy any remaining MSYS2 UCRT64 runtime DLL dependencies (e.g. libstdc++, libgcc, icu, pcre2, zstd)
+          # Bundle Python standard library next to CARA.exe under python/lib/python3.X
+          PY_VER="$(python3 -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
+          mkdir -p "$DIST_DIR/python/lib"
+          cp -r "/ucrt64/lib/python${PY_VER}" "$DIST_DIR/python/lib/"
+          rm -rf "$DIST_DIR/python/lib/python${PY_VER}/test" \
+                 "$DIST_DIR/python/lib/python${PY_VER}/idlelib" \
+                 "$DIST_DIR/python/lib/python${PY_VER}/tkinter" \
+                 "$DIST_DIR/python/lib/python${PY_VER}/ensurepip" \
+                 "$DIST_DIR/python/lib/python${PY_VER}/site-packages"
+          find "$DIST_DIR/python" -name "__pycache__" -type d -exec rm -rf {} + 2>/dev/null || true
+
+          # Copy all remaining MSYS2 UCRT64 runtime DLL dependencies (including libpython3.X.dll)
           python3 - "$DIST_DIR" <<'PY'
           import os, re, shutil, subprocess, sys
 
@@ -66,7 +78,7 @@ jobs:
           queue = []
           for root, _, files in os.walk(dist_dir):
               for fn in files:
-                  if fn.lower().endswith((".exe", ".dll")):
+                  if fn.lower().endswith((".exe", ".dll", ".pyd")):
                       queue.append(os.path.join(root, fn))
 
           seen = set()
@@ -89,30 +101,39 @@ jobs:
           print(f"Bundled {len(copied)} extra UCRT64 DLLs:", ", ".join(sorted(copied)))
           PY
 
-          (cd dist && zip -r ../CARA-windows-x86_64.zip CARA-windows-x86_64)
+          (cd dist && zip -rq ../CARA-windows-x86_64.zip CARA-windows-x86_64)
           ls -lh CARA-windows-x86_64.zip
 
-      - name: Headless smoke test (Windows Qt 6)
+      - name: Headless Python 3 & Lua->Python smoke test (Windows Qt 6)
         run: |
-          MSYS2_ARG_CONV_EXCL="*" timeout 30 ./dist/CARA-windows-x86_64/CARA.exe -b -a '
-            local p = cara:createProject("ci_win")
-            local sys = p:createSystem()
-            local spin = p:createSpin("H", 8.123)
-            p:assignSpin(spin, sys)
-            spin:setAttr("ci_key", "ok")
-            cara:save("ci_win_test.cara")
+          MSYS2_ARG_CONV_EXCL="*" timeout 30 ./dist/CARA-windows-x86_64/CARA.exe -b -p '
+          import cara
+          p = cara.create_project("ci_win")
+          sys1 = p.create_system()
+          spin = p.create_spin("H", 8.123)
+          p.assign_spin(spin, sys1)
+          spin["ci_key"] = "ok"
+          cara.save("ci_win_test.cara")
+          '
+          MSYS2_ARG_CONV_EXCL="*" timeout 30 ./dist/CARA-windows-x86_64/CARA.exe ci_win_test.cara -b -p '
+          import cara
+          p = cara.get_project("ci_win")
+          assert p is not None, "Project not loaded"
+          assert p.get_spin(1)["ci_key"] == "ok", "Attribute mismatch"
+          with open("ci_win_ok.txt", "w") as f:
+              f.write("WINDOWS_PY3_CI_SMOKE_OK\n")
           '
           MSYS2_ARG_CONV_EXCL="*" timeout 30 ./dist/CARA-windows-x86_64/CARA.exe ci_win_test.cara -b -a '
-            local p = cara:getProject("ci_win")
-            assert(p ~= nil, "Project not loaded")
-            assert(p:getSpin(1):getAttr("ci_key") == "ok", "Attribute mismatch")
-            local f = io.open("ci_win_ok.txt", "w")
-            f:write("WINDOWS_QT6_CI_SMOKE_OK\n")
-            f:close()
+          local p = cara:getProject("ci_win")
+          assert(p ~= nil)
+          local f = io.open("ci_win_lua_ok.txt", "w")
+          f:write("WINDOWS_LUA2PY_CI_SMOKE_OK\n")
+          f:close()
           '
-          cat ci_win_ok.txt
-          grep -q "WINDOWS_QT6_CI_SMOKE_OK" ci_win_ok.txt
-          rm -f ci_win_test.cara ci_win_ok.txt
+          cat ci_win_ok.txt ci_win_lua_ok.txt
+          grep -q "WINDOWS_PY3_CI_SMOKE_OK" ci_win_ok.txt
+          grep -q "WINDOWS_LUA2PY_CI_SMOKE_OK" ci_win_lua_ok.txt
+          rm -f ci_win_test.cara ci_win_ok.txt ci_win_lua_ok.txt
 
       - name: Upload Windows build artifact
         uses: actions/upload-artifact@v4

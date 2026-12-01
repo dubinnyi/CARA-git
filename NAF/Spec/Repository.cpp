@@ -434,7 +434,8 @@ bool Repository::rename(Project * p, const char *name)
 
 const char* Script::s_lang[] =
 {
-	"Lua"
+	"Lua",
+	"Python"
 };
 
 Script::Script(QByteArray name, Lang l):
