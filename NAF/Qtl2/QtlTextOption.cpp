@@ -64,7 +64,7 @@ int TextOption::setTextDirection ( lua_State * L ) // ( Qt::LayoutDirection dire
 int TextOption::setTabStop( lua_State * L ) // ( qreal tabStop )void
 {
 	QTextOption* lhs = QtValue<QTextOption>::check( L, 1 );
-	lhs->setTabStop( Util::toDbl( L, 2 ) );
+	lhs->setTabStopDistance( Util::toDbl( L, 2 ) );
 	return 0;
 }
 
@@ -77,7 +77,7 @@ int TextOption::setUseDesignMetrics( lua_State * L ) //  ( bool enable )void
 int TextOption::tabStop ( lua_State * L ) //  const qreal
 {
 	QTextOption* lhs = QtValue<QTextOption>::check( L, 1 );
-	Util::push( L, lhs->tabStop() );
+	Util::push( L, lhs->tabStopDistance() );
 	return 0;
 }
 int TextOption::useDesignMetrics ( lua_State * L ) //const bool

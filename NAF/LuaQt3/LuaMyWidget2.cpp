@@ -19,6 +19,9 @@
  */
 
 #include "LuaMyWidget2.h"
+#include <QPrintDialog>
+#include <QPageSize>
+#include <QPageLayout>
 #include <LuaQt3/LuaPainter2.h>
 #include <QMouseEvent>
 using namespace Lua;
@@ -48,11 +51,11 @@ void LuaMyWidget2::mousePressEvent ( QMouseEvent * e )
 		lua_pushnumber( LuaWidgetCallbacks::getLua(), e->y() );
 		// Left, Mid, Right, Shift, Control, Alt
 		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->button() & Qt::LeftButton );
-		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->button() & Qt::MidButton );
+		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->button() & Qt::MiddleButton );
 		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->button() & Qt::RightButton );
-		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->state() & Qt::ShiftButton );
-		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->state() & Qt::ControlButton );
-		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->state() & Qt::AltButton );
+		lua_pushboolean( LuaWidgetCallbacks::getLua(), bool( e->modifiers() & Qt::ShiftModifier ) );
+		lua_pushboolean( LuaWidgetCallbacks::getLua(), bool( e->modifiers() & Qt::ControlModifier ) );
+		lua_pushboolean( LuaWidgetCallbacks::getLua(), bool( e->modifiers() & Qt::AltModifier ) );
 		LuaWidgetCallbacks::call( 9, 0 );
 	}
 }
@@ -66,11 +69,11 @@ void LuaMyWidget2::mouseReleaseEvent ( QMouseEvent * e )
 		lua_pushnumber( LuaWidgetCallbacks::getLua(), e->y() );
 		// Left, Mid, Right, Shift, Control, Alt
 		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->button() & Qt::LeftButton );
-		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->button() & Qt::MidButton );
+		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->button() & Qt::MiddleButton );
 		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->button() & Qt::RightButton );
-		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->state() & Qt::ShiftButton );
-		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->state() & Qt::ControlButton );
-		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->state() & Qt::AltButton );
+		lua_pushboolean( LuaWidgetCallbacks::getLua(), bool( e->modifiers() & Qt::ShiftModifier ) );
+		lua_pushboolean( LuaWidgetCallbacks::getLua(), bool( e->modifiers() & Qt::ControlModifier ) );
+		lua_pushboolean( LuaWidgetCallbacks::getLua(), bool( e->modifiers() & Qt::AltModifier ) );
 		LuaWidgetCallbacks::call( 9, 0 );
 	}
 }
@@ -84,11 +87,11 @@ void LuaMyWidget2::mouseDoubleClickEvent ( QMouseEvent * e )
 		lua_pushnumber( LuaWidgetCallbacks::getLua(), e->y() );
 		// Left, Mid, Right, Shift, Control, Alt
 		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->button() & Qt::LeftButton );
-		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->button() & Qt::MidButton );
+		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->button() & Qt::MiddleButton );
 		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->button() & Qt::RightButton );
-		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->state() & Qt::ShiftButton );
-		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->state() & Qt::ControlButton );
-		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->state() & Qt::AltButton );
+		lua_pushboolean( LuaWidgetCallbacks::getLua(), bool( e->modifiers() & Qt::ShiftModifier ) );
+		lua_pushboolean( LuaWidgetCallbacks::getLua(), bool( e->modifiers() & Qt::ControlModifier ) );
+		lua_pushboolean( LuaWidgetCallbacks::getLua(), bool( e->modifiers() & Qt::AltModifier ) );
 		LuaWidgetCallbacks::call( 9, 0 );
 	}
 }
@@ -102,11 +105,11 @@ void LuaMyWidget2::mouseMoveEvent ( QMouseEvent * e )
 		lua_pushnumber( LuaWidgetCallbacks::getLua(), e->y() );
 		// Left, Mid, Right, Shift, Control, Alt
 		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->button() & Qt::LeftButton );
-		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->button() & Qt::MidButton );
+		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->button() & Qt::MiddleButton );
 		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->button() & Qt::RightButton );
-		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->state() & Qt::ShiftButton );
-		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->state() & Qt::ControlButton );
-		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->state() & Qt::AltButton );
+		lua_pushboolean( LuaWidgetCallbacks::getLua(), bool( e->modifiers() & Qt::ShiftModifier ) );
+		lua_pushboolean( LuaWidgetCallbacks::getLua(), bool( e->modifiers() & Qt::ControlModifier ) );
+		lua_pushboolean( LuaWidgetCallbacks::getLua(), bool( e->modifiers() & Qt::AltModifier ) );
 		LuaWidgetCallbacks::call( 9, 0 );
 	}
 }
@@ -117,13 +120,13 @@ void LuaMyWidget2::keyPressEvent ( QKeyEvent * e )
     if( LuaWidgetCallbacks::pushCallbackAndMe( this, LuaWidget2::KeyPressed ) )
 	{
 		lua_pushnumber( LuaWidgetCallbacks::getLua(), e->key() );
-		if( e->ascii() )
-			lua_pushstring( LuaWidgetCallbacks::getLua(), e->text() );
+		if( !e->text().isEmpty() )
+			lua_pushstring( LuaWidgetCallbacks::getLua(), e->text().toLatin1().constData() );
 		else
 			lua_pushnil( LuaWidgetCallbacks::getLua() );
-		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->state() & Qt::ShiftButton );
-		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->state() & Qt::ControlButton );
-		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->state() & Qt::AltButton );
+		lua_pushboolean( LuaWidgetCallbacks::getLua(), bool( e->modifiers() & Qt::ShiftModifier ) );
+		lua_pushboolean( LuaWidgetCallbacks::getLua(), bool( e->modifiers() & Qt::ControlModifier ) );
+		lua_pushboolean( LuaWidgetCallbacks::getLua(), bool( e->modifiers() & Qt::AltModifier ) );
 		LuaWidgetCallbacks::call( 6, 1 );
 		if( lua_toboolean( LuaWidgetCallbacks::getLua(), 1 ) )
 			e->accept();
@@ -139,13 +142,13 @@ void LuaMyWidget2::keyReleaseEvent ( QKeyEvent * e )
     if( LuaWidgetCallbacks::pushCallbackAndMe( this, LuaWidget2::KeyReleased ) )
 	{
 		lua_pushnumber( LuaWidgetCallbacks::getLua(), e->key() );
-		if( e->ascii() )
-			lua_pushstring( LuaWidgetCallbacks::getLua(), e->text() );
+		if( !e->text().isEmpty() )
+			lua_pushstring( LuaWidgetCallbacks::getLua(), e->text().toLatin1().constData() );
 		else
 			lua_pushnil( LuaWidgetCallbacks::getLua() );
-		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->state() & Qt::ShiftButton );
-		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->state() & Qt::ControlButton );
-		lua_pushboolean( LuaWidgetCallbacks::getLua(), e->state() & Qt::AltButton );
+		lua_pushboolean( LuaWidgetCallbacks::getLua(), bool( e->modifiers() & Qt::ShiftModifier ) );
+		lua_pushboolean( LuaWidgetCallbacks::getLua(), bool( e->modifiers() & Qt::ControlModifier ) );
+		lua_pushboolean( LuaWidgetCallbacks::getLua(), bool( e->modifiers() & Qt::AltModifier ) );
 		LuaWidgetCallbacks::call( 6, 1 );
 		if( lua_toboolean( LuaWidgetCallbacks::getLua(), 1 ) )
 			e->accept();
@@ -292,7 +295,8 @@ int LuaPrinter2::setup(lua_State *L)
 
 	if( !lua_isfunction( L, 2 ) )
 		luaL_error(L, "Expecting function(Printer,Painter) as argument");
-	if( obj->setup() )
+	QPrintDialog dlg( obj );
+	if( dlg.exec() == QDialog::Accepted )
 	{
 		lua_pushvalue( L, 2 );
 		lua_pushvalue( L, 1 );
@@ -339,9 +343,9 @@ int LuaPrinter2::setOrientation(lua_State *L)
 {
 	QPrinter* obj = ValueBinding<LuaPrinter2>::check( L, 1 );
 	const int i = luaL_checkinteger( L, 2 );
-	if( i < QPrinter::Portrait || i > QPrinter::Landscape )
+	if( i < QPageLayout::Portrait || i > QPageLayout::Landscape )
 		luaL_argerror( L, 2, "expecting a number in the range of QPrinter::Orientation");
-	obj->setOrientation( (QPrinter::Orientation)i );
+	obj->setPageOrientation( (QPageLayout::Orientation)i );
 	return 0;
 }
 
@@ -349,9 +353,9 @@ int LuaPrinter2::setPageSize(lua_State *L)
 {
 	QPrinter* obj = ValueBinding<LuaPrinter2>::check( L, 1 );
 	const int i = luaL_checkinteger( L, 2 );
-	if( i < QPrinter::A4 || i > QPrinter::Tabloid )
+	if( i < 0 || i > QPageSize::LastPageSize )
 		luaL_argerror( L, 2, "expecting a number in the range of QPrinter::PageSize");
-	obj->setPageSize( (QPrinter::PageSize)i );
+	obj->setPageSize( QPageSize( (QPageSize::PageSizeId)i ) );
 	return 0;
 }
 
@@ -386,14 +390,14 @@ int LuaPrinter2::getToPage(lua_State *L)
 int LuaPrinter2::getNumCopies(lua_State *L)
 {
 	QPrinter* obj = ValueBinding<LuaPrinter2>::check( L, 1 );
-	lua_pushnumber( L, obj->numCopies() );
+	lua_pushnumber( L, obj->copyCount() );
 	return 1;
 }
 
 int LuaPrinter2::setMinMax(lua_State *L)
 {	
 	QPrinter* obj = ValueBinding<LuaPrinter2>::check( L, 1 );
-	obj->setMinMax( luaL_checknumber( L, 2 ), luaL_checknumber( L, 3 ) );
+	obj->setFromTo( int( luaL_checknumber( L, 2 ) ), int( luaL_checknumber( L, 3 ) ) );
 	return 0;
 }
 

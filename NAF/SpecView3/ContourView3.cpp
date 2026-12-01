@@ -19,6 +19,8 @@
  */
 
 #include "ContourView3.h"
+#include <algorithm>
+#include <functional>
 #include <QProgressDialog>
 #include <QPainter>
 #include <QPainterPath>
@@ -143,7 +145,7 @@ void ContourView3::paint( QPainter& painter )
     const Points ppsX = d_model->getPointsPerSample( DimX );
     const Points ppsY = d_model->getPointsPerSample( DimY );
 
-    QVector<QRect> damages = painter.clipRegion().rects();
+    QVector<QRect> damages( painter.clipRegion().begin(), painter.clipRegion().end() );
     if( damages.isEmpty() )
         damages.append( getArea()->getAlloc().toRect() );
 
@@ -554,8 +556,8 @@ void ContourView3::drawContour(
     pd.hide();
     */
 
-    const Amplitude min = _find( d_levels, qLess<Amplitude>() );
-    const Amplitude max = _find( d_levels, qGreater<Amplitude>() );
+    const Amplitude min = _find( d_levels, std::less<Amplitude>() );
+    const Amplitude max = _find( d_levels, std::greater<Amplitude>() );
     std::vector<ContourGraph3> graphs( d_levels.size() );
 
     // Traverse all pixel cells, generating chained polylines using marching squares.
@@ -598,7 +600,7 @@ void ContourView3::drawContour(
         if( pdp == 0 && ::time( 0 ) - start > s_timeout )
         {
             QString str;
-            str.sprintf( "WARNING: contour plot timed out after %d seconds, switching to auto contour", s_timeout );
+            str = QString::asprintf( "WARNING: contour plot timed out after %d seconds, switching to auto contour", s_timeout );
             // Lexi::ShowStatusMessage msg( str );
             // TODO painter.getViewport()->traverseUp( msg );
             // painter.drawText( p[0].x(), p[0].y(), str );

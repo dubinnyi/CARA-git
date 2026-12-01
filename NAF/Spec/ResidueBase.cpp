@@ -73,7 +73,7 @@ bool _ResidueBaseParser::startElement( Root::SymbolString qName, const Atts& att
 			d_resi = atts.value( "sym" ).data();
 			if( d_rep->findResidueType( d_resi.data() ) == 0 )
 			{
-				d_error.sprintf( "Invalid residue type %s", atts.value( "sym" ).data() );
+				d_error = QString::asprintf( "Invalid residue type %s", atts.value( "sym" ).data() );
 				return false;
 			}
 		}else
@@ -82,14 +82,14 @@ bool _ResidueBaseParser::startElement( Root::SymbolString qName, const Atts& att
 		{
 			if( d_seq == 0 )
 			{
-				d_error.sprintf( "Residue numbers not allowed in this context" );
+				d_error = QString::asprintf( "Residue numbers not allowed in this context" );
 				return false;
 			}
 			bool ok;
 			d_id = atts.value( "id" ).toULong( &ok );
 			if( !ok || d_id <= 0 || d_seq->getResi().count( d_id ) == 0 )
 			{
-				d_error.sprintf( "Invalid id %s", atts.value( "id" ).data() );
+				d_error = QString::asprintf( "Invalid id %s", atts.value( "id" ).data() );
 				return false;
 			}
 		}else
@@ -104,7 +104,7 @@ bool _ResidueBaseParser::startElement( Root::SymbolString qName, const Atts& att
 		atom = atts.value( "atom" ).data();
 		if( atom.isNull() || atts.value( "atom" ).length() > 4 )
 		{
-			d_error.sprintf( "Invalid label %s", atts.value( "atom" ).data() );
+			d_error = QString::asprintf( "Invalid label %s", atts.value( "atom" ).data() );
 			return false;
 		}
 		mean = atts.value( "mean" ).toFloat( &ok ); done &= ok;
@@ -115,7 +115,7 @@ bool _ResidueBaseParser::startElement( Root::SymbolString qName, const Atts& att
 			dev = 0.0;
 		if( !done )
 		{
-			d_error.sprintf( "Invalid value for %s", atts.value( "atom" ).data() );
+			d_error = QString::asprintf( "Invalid value for %s", atts.value( "atom" ).data() );
 			return false;
 		}
 		d_values.push_back( Value( d_resi, d_id, atom, mean, dev ) );
@@ -278,11 +278,11 @@ static _StatsLine* readFile( const char* path, QByteArray & err )
 		if( res >= 76 && res <= 78 )
 		{
 			str = buf.mid( 0, 7 ).constData();
-			tmp.d_rt = str.stripWhiteSpace().toLatin1();
+			tmp.d_rt = str.trimmed().toLatin1();
 			str = buf.mid( 8, 8 ).constData();
-			tmp.d_label = str.stripWhiteSpace().toLatin1();
+			tmp.d_label = str.trimmed().toLatin1();
 			str = buf.mid( 55, 11 ).constData();
-			tmp.d_mean = str.stripWhiteSpace().toFloat( &ok );
+			tmp.d_mean = str.trimmed().toFloat( &ok );
 			if( !ok )
 			{
 				err = "Invalid mean PPM shift on line ";
@@ -290,7 +290,7 @@ static _StatsLine* readFile( const char* path, QByteArray & err )
 				goto error;
 			}
 			str = buf.mid( 66, 11 ).constData();
-			tmp.d_dev = str.stripWhiteSpace().toFloat( &ok );
+			tmp.d_dev = str.trimmed().toFloat( &ok );
 			if( !ok || tmp.d_dev < 0.0 )
 			{
 				err = "Invalid deviation value on line ";
@@ -395,14 +395,14 @@ bool ResidueBase::write(const char * path, Sequence * seq)
 		const Residue::Parameters& p = (*i).second->getParams();
 		if( !p.empty() )
 		{
-			tmp.sprintf( "<residue id='%d' sym='%s'>", (*i).second->getId(),
+			tmp = QString::asprintf( "<residue id='%d' sym='%s'>", (*i).second->getId(),
 				(*i).second->getType()->getShort().data() );
             out << tmp.toLatin1().data() << std::endl;
 			for( j = p.begin(); j != p.end(); ++j )
 			{
 				if( (*j).second.isValid() )
 				{
-					tmp.sprintf( "<entry atom='%s' mean='%f' dev='%f'/>", 
+					tmp = QString::asprintf( "<entry atom='%s' mean='%f' dev='%f'/>", 
 						(*j).first.data(), (*j).second.d_mean, (*j).second.d_dev );
                     out << tmp.toLatin1().data() << std::endl;
 				}
@@ -433,13 +433,13 @@ bool ResidueBase::write(const char *path, TypeBase * tb)
 		const ResidueType::AtomMap& p = (*i).second->getAtoms();
 		if( !p.empty() )
 		{
-			tmp.sprintf( "<residue sym='%s'>", (*i).second->getShort().data() );
+			tmp = QString::asprintf( "<residue sym='%s'>", (*i).second->getShort().data() );
             out << tmp.toLatin1().data() << std::endl;
 			for( j = p.begin(); j != p.end(); ++j )
 			{
 				if( (*j).second->getDisPar().isValid() )
 				{
-					tmp.sprintf( "<entry atom='%s' mean='%f' dev='%f'/>", 
+					tmp = QString::asprintf( "<entry atom='%s' mean='%f' dev='%f'/>", 
 						(*j).first.data(), 
 						(*j).second->getDisPar().d_mean, (*j).second->getDisPar().d_dev );
                     out << tmp.toLatin1().data() << std::endl;

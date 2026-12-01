@@ -287,14 +287,14 @@ void SystemScopeAgent2::buildPopup()
 	d_popStrip = new Gui::Menu();
 	Gui::Menu::item( d_popStrip, this, "Show &Orthogonal", ShowOrthogonal, false );
 	Gui::Menu::item( d_popStrip, this, "Show Depth", ShowDepth, false );
-	d_popStrip->insertItem( "Select Spectrum", d_popSpec );
-	d_popStrip->insertSeparator();
+	{ d_popSpec->setTitle( "Select Spectrum" ); d_popStrip->addMenu( d_popSpec ); }
+	d_popStrip->addSeparator();
 	Gui::Menu::item( d_popStrip, this, "&Pick Spin", PickSpin, false );
 	Gui::Menu::item( d_popStrip, this, "Pick Label...", PickLabel, false );
 	Gui::Menu::item( d_popStrip, this, "Propose Spin...", ProposeSpin, false );
 	Gui::Menu::item( d_popStrip, this, "&Move Spin", MoveSpin, false );
 	Gui::Menu::item( d_popStrip, this, "&Move Spin Alias", MoveSpinAlias, false );
-	d_popStrip->insertItem( "Label Spin", d_popLabel );
+	{ d_popLabel->setTitle( "Label Spin" ); d_popStrip->addMenu( d_popLabel ); }
 	Gui::Menu::item( d_popStrip, this, "&Force Spin Label", ForceLabelSpin, false );
 	Gui::Menu::item( d_popStrip, this, "&Delete Spins", DeleteSpins, false );
 	Gui::Menu::item( d_popStrip, this, "Delete Links", DeleteLinks, false );
@@ -302,8 +302,8 @@ void SystemScopeAgent2::buildPopup()
 	Gui::Menu::item( menuAtts, this, "Spin...", EditAtts, false );
 	Gui::Menu::item( menuAtts, this, "System...", EditAttsSys, false );
 	Gui::Menu::item( menuAtts, this, "Spin Link...", EditAttsLink, false );
-	d_popStrip->insertItem( "&Edit Attributes", menuAtts );
-	d_popStrip->insertSeparator();
+	{ menuAtts->setTitle( "&Edit Attributes" ); d_popStrip->addMenu( menuAtts ); }
+	d_popStrip->addSeparator();
 	Gui::Menu::item( d_popStrip, this, "Set Peak Width...", SetWidth, false );
 	Gui::Menu::item( d_popStrip, this, "Set Peak Depth...", SetDepth, false );
 	Gui::Menu::item( d_popStrip, this, "Fit Window", FitWindow, false, Qt::Key_Home );
@@ -316,11 +316,11 @@ void SystemScopeAgent2::buildPopup()
 	Gui::Menu::item( d_popOrtho, this, "Propose Ortho. Spin...", ProposeOrtho, false );
 	Gui::Menu::item( d_popOrtho, this, "&Move Ortho. Spin", MoveOrtho, false );
 	Gui::Menu::item( d_popOrtho, this, "&Move Ortho. Spin Alias", MoveOrthoAlias, false );
-	d_popOrtho->insertItem( "Label Spin", d_popLabelOrtho );
+	{ d_popLabelOrtho->setTitle( "Label Spin" ); d_popOrtho->addMenu( d_popLabelOrtho ); }
 	Gui::Menu::item( d_popOrtho, this, "&Force Ortho. Label", ForceLabelOrtho, false );
 	Gui::Menu::item( d_popOrtho, this, "&Delete Ortho. Spins", DeleteOrthos, false );
 	Gui::Menu::item( d_popOrtho, this, "Edit Attributes...", EditAttsOrtho, false );
-	d_popOrtho->insertSeparator();
+	d_popOrtho->addSeparator();
 	Gui::Menu::item( d_popOrtho, this, "Fit Window", FitOrtho, false );
 }
 
@@ -684,8 +684,8 @@ void SystemScopeAgent2::notifyCursor( bool ortho )
 	QString str;
     QTextStream ts( &str, QIODevice::WriteOnly );
 
-	ts.setf( QTextStream::fixed );
-	ts.precision( 3 );
+	ts.setRealNumberNotation( QTextStream::FixedNotation );
+	ts.setRealNumberPrecision( 3  );
 
 	if( d_spec )
 	{
@@ -706,8 +706,8 @@ void SystemScopeAgent2::notifyCursor( bool ortho )
 		try
 		{
 			Amplitude val = d_spec->getAt( d_cursor, d_folding, d_folding );
-			ts.setf( QTextStream::showpos );
-			ts.precision( 0 );
+			ts.setNumberFlags( ts.numberFlags() | QTextStream::ForceSign );
+			ts.setRealNumberPrecision( 0  );
 			ts << "Level=" << val;
 		}catch( ... )
 		{
@@ -729,7 +729,7 @@ void SystemScopeAgent2::notifyCursor( bool ortho )
 		str += ",  ";
 		str += tmp.data();
 	}
-	Lexi::ShowStatusMessage msg( str );
+	Lexi::ShowStatusMessage msg( str.toLatin1().constData() );
 	traverseUp( msg );
 }
 
@@ -1314,20 +1314,19 @@ void SystemScopeAgent2::handleForceLabelSpin(Action & a)
 
 	SpinPoint tuple = *d_strip.d_tuples->getSel().begin();
 
-	bool ok	= FALSE;
+	bool ok	= false;
 	QString res;
 	if( a.getParam( 0 ).isNull() )
 	{
-		res.sprintf( "Please enter a valid label (%s):", SpinLabel::s_syntax );
-		res = QInputDialog::getText( "Force Spin Label", res, QLineEdit::Normal, 
-			tuple[ DimY ]->getLabel().data(), &ok, MW );
+		res = QString::asprintf(  "Please enter a valid label (%s):", SpinLabel::s_syntax  );
+		res = QInputDialog::getText( MW, "Force Spin Label", res, QLineEdit::Normal, tuple[ DimY ]->getLabel().data(), &ok );
 		if( !ok )
 			return;
 	}else
 		res = a.getParam( 0 ).getCStr();
 
 	SpinLabel l;
-	if( !SpinLabel::parse( res, l ) )
+	if( !SpinLabel::parse( res.toLatin1().constData(), l ) )
 	{
 		Root::ReportToUser::alert( this, "Force Spin Label", "Invalid spin label syntax!" );
 		return;
@@ -1353,10 +1352,8 @@ void SystemScopeAgent2::handleSetResolution(Action & a)
 {
 	ACTION_ENABLED_IF( a, true );
 
-	bool ok	= FALSE;
-	int res	= QInputDialog::getInteger( "Set Resolution", 
-		"Please	enter the minimal number of pixels per sample:", 
-		d_resol, 1, 20, 1,	&ok, MW );
+	bool ok	= false;
+	int res	= QInputDialog::getInt( MW, "Set Resolution", "Please	enter the minimal number of pixels per sample:", d_resol, 1, 20, 1, &ok );
 	if( ok )
 	{
 		d_resol = res;
@@ -1505,20 +1502,19 @@ void SystemScopeAgent2::handleForceLabelOrtho(Action & a)
 
 	SpinPoint spin = *d_orthos[ d_curOrtho ].d_tuples->getSel().begin();
 
-	bool ok	= FALSE;
+	bool ok	= false;
 	QString res;
 	if( a.getParam( 0 ).isNull() )
 	{
-		res.sprintf( "Please enter a valid label (%s):", SpinLabel::s_syntax );
-		res = QInputDialog::getText( "Force Spin Label", res, QLineEdit::Normal, 
-			spin[ DimX ]->getLabel().data(), &ok, MW );
+		res = QString::asprintf(  "Please enter a valid label (%s):", SpinLabel::s_syntax  );
+		res = QInputDialog::getText( MW, "Force Spin Label", res, QLineEdit::Normal, spin[ DimX ]->getLabel().data(), &ok );
 		if( !ok )
 			return;
 	}else
 		res = a.getParam( 0 ).getCStr();
 
 	SpinLabel l;
-	if( !SpinLabel::parse( res, l ) )
+	if( !SpinLabel::parse( res.toLatin1().constData(), l ) )
 	{
 		Root::ReportToUser::alert( this, "Force Spin Label", "Invalid spin label syntax!" );
 		return;
@@ -1611,12 +1607,10 @@ void SystemScopeAgent2::handleSetWidth(Action & a)
 	ACTION_ENABLED_IF( a, !d_anchor.isZero() &&
 		d_strip.d_viewer->hasFocus() );
 
-	bool ok	= FALSE;
+	bool ok	= false;
 	QString res;
-	res.sprintf( "%0.3f", d_pro->inferPeakWidth( DimX, d_strip.d_spec ) );
-	res	= QInputDialog::getText( "Set Peak Width", 
-		"Please	enter a positive PPM value:", QLineEdit::Normal, 
-		res, &ok, MW );
+	res = QString::asprintf(  "%0.3f", d_pro->inferPeakWidth( DimX, d_strip.d_spec )  );
+	res	= QInputDialog::getText( MW, "Set Peak Width", "Please	enter a positive PPM value:", QLineEdit::Normal, res, &ok );
 	if( !ok )
 		return;
 	PPM w = res.toFloat( &ok );
@@ -1895,12 +1889,10 @@ void SystemScopeAgent2::handleSetDepth(Action & a)
 	float g;
 	if( a.getParam( 0 ).isNull() )
 	{
-		bool ok	= FALSE;
+		bool ok	= false;
 		QString res;
-		res.sprintf( "%f", d_pro->inferPeakWidth( DimZ, d_spec ) );
-		res	= QInputDialog::getText( "Set Peak Depth", 
-			"Please	enter a positive ppm value:", QLineEdit::Normal, res, &ok, 
-			MW );
+		res = QString::asprintf(  "%f", d_pro->inferPeakWidth( DimZ, d_spec )  );
+		res	= QInputDialog::getText( MW, "Set Peak Depth", "Please	enter a positive ppm value:", QLineEdit::Normal, res, &ok );
 		if( !ok )
 			return;
 		g = res.toFloat( &ok );

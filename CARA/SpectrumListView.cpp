@@ -198,7 +198,7 @@ public:
 	{
         if( d_spec->isDummy() )
         {
-            return Qt::lightGray;
+            return QColor( Qt::lightGray );
         }else
             return QVariant();
 	}
@@ -264,19 +264,19 @@ public:
 		switch( f )
 		{
 		case 0:
-			str.sprintf( "range=[%03.2f..%03.2f] cal=%+0.3f res=%d delta=%0.3f fold=%s",
+			str = QString::asprintf(  "range=[%03.2f..%03.2f] cal=%+0.3f res=%d delta=%0.3f fold=%s",
 				s.getIdx0(), s.getIdxN(),
 				sp->getScaleAdjust( d_dim ), s.getSampleCount(), s.getDelta(), 
-				Scale::getFoldingName( s.getFolding() ) );
+				Scale::getFoldingName( s.getFolding() )  );
 			return str;
 		case 1:
-			str.sprintf( "Dim. %s (%s)", getDimSymbol( d_dim, true ), 
-				getDimSymbol( sp->getRotation( d_dim ), true ) );
+			str = QString::asprintf(  "Dim. %s (%s)", getDimSymbol( d_dim, true ), 
+				getDimSymbol( sp->getRotation( d_dim ), true )  );
 			return str;
 		case 3:
-			str.sprintf( "%s (%s)",
+			str = QString::asprintf(  "%s (%s)",
 				sp->getType()->getColor( d_dim ).getIsoLabel(), 
-				s.getColor().getIsoLabel() ), sp->getLabel( d_dim );
+				s.getColor().getIsoLabel()  ), sp->getLabel( d_dim );
 			return str;
 		}
 		return "";
@@ -286,7 +286,7 @@ public:
         SpectrumPeer* sp = static_cast<_SpectrumListItem*>( parent() )->getSpec();
         if( sp->isDummy() )
         {
-            return Qt::lightGray;
+            return QColor( Qt::lightGray );
         }else
             return QVariant();
 	}
@@ -363,7 +363,7 @@ Gui::Menu* SpectrumListView::createPopup(Spec::Repository* rep )
 #ifdef _DEBUG
     Gui::Menu::item( pop, "Open TestScope...", "OpenTestScope", false );
 #endif
-	pop->insertSeparator();
+	pop->addSeparator();
 	Gui::Menu::item( pop, "Open SynchroScope...", OpenSynchroScope2, false );
 	Gui::Menu::item( pop, "Open StripScope...", OpenStripScope2, false );
 	Gui::Menu::item( pop, "Open StripScope (rotated)...", OpenStripScope2Rot, false );
@@ -377,7 +377,7 @@ Gui::Menu* SpectrumListView::createPopup(Spec::Repository* rep )
 	Gui::Menu::item( pop, "Open PolyScope (rotated)...", OpenPolyScope2Rot, false );
     Gui::Menu::item( pop, "Open FourDScope...", OpenFourDScope, false );
 	Gui::Menu::item( pop, "Open FourDScope (rotated)...", OpenFourDScopeRot, false );
-	pop->insertSeparator();
+	pop->addSeparator();
 #ifndef QT_MAC_USE_COCOA
  	Gui::Menu* pop2 = new Gui::Menu( pop, "Add Spectrum" );
 	pop->addMenu( pop2 );
@@ -408,14 +408,14 @@ Gui::Menu* SpectrumListView::createPopup(Spec::Repository* rep )
 	Gui::Menu::item( pop, "Write Calibration...", WriteParamFile, false );
     Gui::Menu::item( pop, "Calculate Levels...", CalcLevels, false );
 	Gui::Menu::item( pop, "Set Folding...", SetFolding, false );
-	pop->insertSeparator();
+	pop->addSeparator();
 	Gui::Menu::item( pop, "Edit Attributes...", EditFields, false );
 	Gui::Menu::item( pop, "Open Object Table...", ShowTable, false );
-	pop->insertSeparator();
+	pop->addSeparator();
 	Gui::Menu::item( pop, "Import Alias Shifts...", ImportAlias, false );
 	Gui::Menu::item( pop, "Export Atom List...", ExportAtomList, false );
 	Gui::Menu::item( pop, "Export Mapper File...", ExportMapperFile, false );
-	pop->insertSeparator();
+	pop->addSeparator();
 	Gui::Menu::item( pop, "Add Column...", AddColumn, false );
 	Gui::Menu::item( pop, "Remove Columns", RemoveCols, false );
     return pop;
@@ -426,16 +426,16 @@ void SpectrumListView::saveCaraSpectrum(QWidget * parent, Spectrum * spec)
 	QFileInfo info2( spec->getName() );
 
 	RotateDlg dlg( parent, "Original", "Saved", true ); 
-	dlg.setCaption( "Save Original Spectrum Rotated" );
+	dlg.setWindowTitle( "Save Original Spectrum Rotated" );
 	Rotation rot( spec->getDimCount() );
 	QString s1;
 	Dimension d;
 	for( d = 0; d < rot.size(); d++ )
 	{
-		s1.sprintf( "%s (%s)", 
+		s1 = QString::asprintf(  "%s (%s)", 
 			spec->getScale( d ).getColor().getIsoLabel(), 
-			spec->getLabel( d ) );
-		dlg.addDimension( s1, getDimSymbol( d ), spec->getScale( d ).getColor() );
+			spec->getLabel( d )  );
+		dlg.addDimension( s1.toLatin1().constData(), getDimSymbol( d ), spec->getScale( d ).getColor() );
 		rot[ d ] = d;
 	}
 	if( !dlg.rotate( rot ) )
@@ -455,7 +455,7 @@ void SpectrumListView::saveCaraSpectrum(QWidget * parent, Spectrum * spec)
 
 	QFileInfo info( fileName );
 
-	if( info.extension( false ).upper() != "NMR" )
+	if( info.suffix().toUpper() != "NMR" )
 		fileName += ".nmr";
 	info.setFile( fileName );
 	if( info.exists() )
@@ -466,7 +466,7 @@ void SpectrumListView::saveCaraSpectrum(QWidget * parent, Spectrum * spec)
 			return;
 	}
 
-	QApplication::setOverrideCursor( Qt::waitCursor );
+	QApplication::setOverrideCursor( Qt::WaitCursor );
 	SpecRef<Spectrum> tmp = new SpecRotator( spec, rot );
 	Spectrum::Levels l = spec->getLevels( false );	// RISK: false ist schneller
 	Amplitude porig = l.d_pMax, norig = l.d_nMax;
@@ -481,8 +481,8 @@ void SpectrumListView::saveCaraSpectrum(QWidget * parent, Spectrum * spec)
 	}
 	try
 	{
-		QApplication::setOverrideCursor( Qt::waitCursor );
-		CaraSpectrum::writeToFile( fileName, tmp, l, porig, norig, 
+		QApplication::setOverrideCursor( Qt::WaitCursor );
+		CaraSpectrum::writeToFile( QFile::encodeName( fileName ).constData(), tmp, l, porig, norig, 
 			CaraSpectrum::Kind(res), clr );
 		QApplication::restoreOverrideCursor();
 	}catch( Root::Exception& e )
@@ -497,16 +497,16 @@ void SpectrumListView::saveEasySpectrum(QWidget * parent, Spectrum * spec)
 	QFileInfo info2( spec->getName() );
 
 	RotateDlg dlg( parent, "Original", "Saved", true ); 
-	dlg.setCaption( "Save Original Spectrum Rotated" );
+	dlg.setWindowTitle( "Save Original Spectrum Rotated" );
 	Rotation rot( spec->getDimCount() );
 	QString s1;
 	Dimension d;
 	for( d = 0; d < rot.size(); d++ )
 	{
-		s1.sprintf( "%s (%s)", 
+		s1 = QString::asprintf(  "%s (%s)", 
 			spec->getScale( d ).getColor().getIsoLabel(), 
-			spec->getLabel( d ) );
-		dlg.addDimension( s1, getDimSymbol( d ), spec->getScale( d ).getColor() );
+			spec->getLabel( d )  );
+		dlg.addDimension( s1.toLatin1().constData(), getDimSymbol( d ), spec->getScale( d ).getColor() );
 		rot[ d ] = d;
 	}
 	if( !dlg.rotate( rot ) )
@@ -526,7 +526,7 @@ void SpectrumListView::saveEasySpectrum(QWidget * parent, Spectrum * spec)
 
 	QFileInfo info( fileName );
 
-	if( info.extension( false ).upper() != "3D.PARAM" )
+	if( info.suffix().toUpper() != "3D.PARAM" )
 		fileName += ".3D.param";
 	info.setFile( fileName );
 	if( info.exists() )
@@ -537,12 +537,12 @@ void SpectrumListView::saveEasySpectrum(QWidget * parent, Spectrum * spec)
 			return;
 	}
 
-	QApplication::setOverrideCursor( Qt::waitCursor );
+	QApplication::setOverrideCursor( Qt::WaitCursor );
 	SpecRef<Spectrum> tmp = new SpecRotator( spec, rot );
 	QApplication::restoreOverrideCursor();
 	try
 	{
-		QApplication::setOverrideCursor( Qt::waitCursor );
+		QApplication::setOverrideCursor( Qt::WaitCursor );
 
 		Spectrum::Levels l = spec->getLevels();
 		double amax = l.d_pMax;
@@ -562,11 +562,11 @@ void SpectrumListView::saveEasySpectrum(QWidget * parent, Spectrum * spec)
 		}
 		if( !Dlg::getSubMatCount( parent, spec, ext, factor ) )
 			return;
-		QApplication::setOverrideCursor( Qt::waitCursor );
-		EasySpectrum::writeParamFile( fileName, tmp, ext );
-		fileName = fileName.left( fileName.findRev( "PARAM", -1, false ) );
+		QApplication::setOverrideCursor( Qt::WaitCursor );
+		EasySpectrum::writeParamFile( QFile::encodeName( fileName ).constData(), tmp, ext );
+		fileName = fileName.left( fileName.lastIndexOf( "PARAM", -1, Qt::CaseInsensitive ) );
 		fileName += "16";
-		EasySpectrum::writeToFile( fileName, tmp, factor, ext );
+		EasySpectrum::writeToFile( QFile::encodeName( fileName ).constData(), tmp, factor, ext );
 		QApplication::restoreOverrideCursor();
 	}catch( Root::Exception& e )
 	{
@@ -586,16 +586,16 @@ void SpectrumListView::saveFlatCaraSpectrum(QWidget * parent, Spectrum * spec)
 	QFileInfo info2( spec->getName() );
 
 	RotateDlg dlg( parent, "Original", "Projected", true ); 
-	dlg.setCaption( "Save Projected Spectrum" );
+	dlg.setWindowTitle( "Save Projected Spectrum" );
 	Rotation rot( spec->getDimCount() );
 	QString s1;
 	Dimension d;
 	for( d = 0; d < rot.size(); d++ )
 	{
-		s1.sprintf( "%s (%s)", 
+		s1 = QString::asprintf(  "%s (%s)", 
 			spec->getScale( d ).getColor().getIsoLabel(), 
-			spec->getLabel( d ) );
-		dlg.addDimension( s1, (d<2)?getDimSymbol( d ):"-", spec->getScale( d ).getColor() );
+			spec->getLabel( d )  );
+		dlg.addDimension( s1.toLatin1().constData(), (d<2)?getDimSymbol( d ):"-", spec->getScale( d ).getColor() );
 		rot[ d ] = d;
 	}
 	if( !dlg.rotate( rot ) )
@@ -615,7 +615,7 @@ void SpectrumListView::saveFlatCaraSpectrum(QWidget * parent, Spectrum * spec)
 
 	QFileInfo info( fileName );
 
-	if( info.extension( false ).upper() != "NMR" )
+	if( info.suffix().toUpper() != "NMR" )
 		fileName += ".nmr";
 	info.setFile( fileName );
 	if( info.exists() )
@@ -626,7 +626,7 @@ void SpectrumListView::saveFlatCaraSpectrum(QWidget * parent, Spectrum * spec)
 			return;
 	}
 
-	QApplication::setOverrideCursor( Qt::waitCursor );
+	QApplication::setOverrideCursor( Qt::WaitCursor );
 
 	// Hier die Projektion herstellen.
 
@@ -653,8 +653,8 @@ void SpectrumListView::saveFlatCaraSpectrum(QWidget * parent, Spectrum * spec)
 	}
 	try
 	{
-		QApplication::setOverrideCursor( Qt::waitCursor );
-		CaraSpectrum::writeToFile( fileName, mem, l, porig, norig, 
+		QApplication::setOverrideCursor( Qt::WaitCursor );
+		CaraSpectrum::writeToFile( QFile::encodeName( fileName ).constData(), mem, l, porig, norig, 
 			CaraSpectrum::Kind(res), clr );
 		QApplication::restoreOverrideCursor();
 	}catch( Root::Exception& e )
@@ -674,7 +674,7 @@ void SpectrumListView::exportAtomList(QWidget * parent, Project * pro, Spectrum 
 
 	QFileInfo info( fileName );
 
-	if( info.extension( false ).upper() != "PROT" )
+	if( info.suffix().toUpper() != "PROT" )
 		fileName += ".prot";
 	info.setFile( fileName );
 	if( info.exists() )
@@ -684,7 +684,7 @@ void SpectrumListView::exportAtomList(QWidget * parent, Project * pro, Spectrum 
 			"&OK", "&Cancel" ) != 0 )
 			return;
 	}
-	Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+	Root::AppAgent::setCurrentDir( info.absolutePath() );
 
 	bool resi = true;
 	switch( QMessageBox::information( parent, "Export Atom List",
@@ -701,7 +701,7 @@ void SpectrumListView::exportAtomList(QWidget * parent, Project * pro, Spectrum 
 		return;	// Cancel
 	}
 
-	QApplication::setOverrideCursor( Qt::waitCursor );
+	QApplication::setOverrideCursor( Qt::WaitCursor );
 
 	const SpinBase::SpinMap& sm = pro->getSpins()->getSpins();
 	Root::Ref<EasyProtonList> pl = new EasyProtonList( sm.size() );
@@ -743,7 +743,7 @@ void SpectrumListView::exportAtomList(QWidget * parent, Project * pro, Spectrum 
 	}
 	try
 	{
-		pl->writeToFile( fileName );
+		pl->writeToFile( QFile::encodeName( fileName ).constData() );
 	}catch( Root::Exception& e )
 	{
 		QApplication::restoreOverrideCursor();
@@ -759,16 +759,16 @@ bool SpectrumListView::mapToType( QWidget* p, Spec::SpectrumType* st, Spec::Spec
 	assert( sp );
 	assert( st );
 	RotateDlg dlg( p, "Original Dimension Order", "Mapped", false ); 
-	dlg.setCaption( "Map Original Spectrum to Spectrum Type" );
+	dlg.setWindowTitle( "Map Original Spectrum to Spectrum Type" );
 	Rotation rot = sp->getRotation();
 	QString s1, s2;
 	for( Dimension d = 0; d < sp->getDimCount(); d++ )
 	{
-		s1.sprintf( "%s (%s)", 
+		s1 = QString::asprintf(  "%s (%s)", 
 			sp->getSpectrum()->getScale( d ).getColor().getIsoLabel(), 
-			sp->getSpectrum()->getLabel( d ) );
-		s2.sprintf( "%s (%s)", st->getColor( d ).getIsoLabel(), st->getName( d ).data() );
-		dlg.addDimension( s1, s2, sp->getSpectrum()->getScale( d ).getColor() );
+			sp->getSpectrum()->getLabel( d )  );
+		s2 = QString::asprintf(  "%s (%s)", st->getColor( d ).getIsoLabel(), st->getName( d ).data()  );
+		dlg.addDimension( s1.toLatin1().constData(), s2.toLatin1().constData(), sp->getSpectrum()->getScale( d ).getColor() );
 	}
 	if( dlg.rotate( rot ) )
 	{
@@ -845,9 +845,9 @@ bool SpectrumListView::importAlias(QWidget* w, PointSet* ps, Spec::Project* pro,
 	QString str;
 	if( !ambig.empty() )
 	{
-		str.sprintf( "Cannot import. There are %d ambiguous shifts for "
+		str = QString::asprintf(  "Cannot import. There are %d ambiguous shifts for "
 			"the following atom numbers (see message log):\n", 
-			int( ambig.size() ) );
+			int( ambig.size() )  );
 		for( p3 = ambig.begin(); p3 != ambig.end(); ++p3 )
 		{
 			str += QString().setNum( (*p3) );
@@ -859,9 +859,9 @@ bool SpectrumListView::importAlias(QWidget* w, PointSet* ps, Spec::Project* pro,
 	}
 	if( !wrongColor.empty() )
 	{
-		str.sprintf( "Cannot import. The %d following atom numbers "
+		str = QString::asprintf(  "Cannot import. The %d following atom numbers "
 			"have another atom type than the referenced spin (see message log):\n", 
-			int( wrongColor.size() ) );
+			int( wrongColor.size() )  );
 		for( p3 = wrongColor.begin(); p3 != wrongColor.end(); ++p3 )
 		{
 			str += QString().setNum( (*p3) );
@@ -873,14 +873,14 @@ bool SpectrumListView::importAlias(QWidget* w, PointSet* ps, Spec::Project* pro,
 	}
 	if( inval > 0 || unknown > 0 )
 	{
-		str.sprintf( "The peak list contains %d invalid and %d unknown atom numbers. "
-			"Continue anyway?", inval, unknown );
-		if( QMessageBox::warning( w, "Import Alias Shifts", str, "&Import", "&Cancel", QString::null, 1, 1 ) != 0 )		
+		str = QString::asprintf(  "The peak list contains %d invalid and %d unknown atom numbers. "
+			"Continue anyway?", inval, unknown  );
+		if( QMessageBox::warning( w, "Import Alias Shifts", str, "&Import", "&Cancel", QString(), 1, 1 ) != 0 )		
 			return false;	// Cancel
 	}else if( !ali.empty() )
 	{
-		str.sprintf( "Do you really want to import %d alias shifts? Cannot be undone!", int( ali.size() ) );
-		if( QMessageBox::warning( w, "Import Alias Shifts", str, "&Import", "&Cancel", QString::null, 1, 1 ) != 0 )		
+		str = QString::asprintf(  "Do you really want to import %d alias shifts? Cannot be undone!", int( ali.size() )  );
+		if( QMessageBox::warning( w, "Import Alias Shifts", str, "&Import", "&Cancel", QString(), 1, 1 ) != 0 )		
 			return false;	// Cancel
 	}else
 	{
@@ -954,9 +954,9 @@ bool SpectrumListView::importLinks(QWidget* w, PointSet* ps, Spec::Project* pro,
 	QString str;
 	if( !wrongColor.empty() )
 	{
-		str.sprintf( "Cannot import. The %d following atom numbers "
+		str = QString::asprintf(  "Cannot import. The %d following atom numbers "
 			"have another atom type than the referenced spin (see message log):\n", 
-			int( wrongColor.size() ) );
+			int( wrongColor.size() )  );
 		for( p3 = wrongColor.begin(); p3 != wrongColor.end(); ++p3 )
 		{
 			str += QString().setNum( (*p3) );
@@ -973,9 +973,9 @@ bool SpectrumListView::importLinks(QWidget* w, PointSet* ps, Spec::Project* pro,
 	}
 	if( inval > 0 || unknown > 0 )
 	{
-		str.sprintf( "The peak list contains %d invalid and %d unknown atom numbers. "
-			"Continue anyway?", inval, unknown );
-		if( QMessageBox::warning( w, "Import Spin Links", str, "&Import", "&Cancel", QString::null, 1, 1 ) != 0 )		
+		str = QString::asprintf(  "The peak list contains %d invalid and %d unknown atom numbers. "
+			"Continue anyway?", inval, unknown  );
+		if( QMessageBox::warning( w, "Import Spin Links", str, "&Import", "&Cancel", QString(), 1, 1 ) != 0 )		
 			return false;	// Cancel
 	}
 	Dlg::LinkParams params;
@@ -1121,8 +1121,7 @@ void SpectrumListView::handleAddSpectrum(Root::Action & a)
 			types.append((*q).second );
 		}
 		bool ok;
-		const int selected = names.indexOf( QInputDialog::getItem( this, "Add Spectrum - CARA",
-			"Select a spectrum type from the list:", names, 0, false, &ok ) );
+		const int selected = names.indexOf( QInputDialog::getItem( this, "Add Spectrum - CARA", "Select a spectrum type from the list:", names, 0, false, &ok ) );
 		if( !ok || selected == -1 )
 			return;
 		else
@@ -1149,23 +1148,23 @@ void SpectrumListView::handleAddSpectrum(Root::Action & a)
 	QString str;
 	QString log;
 	QStringList::const_iterator it;
-	QApplication::setOverrideCursor( Qt::waitCursor );
+	QApplication::setOverrideCursor( Qt::WaitCursor );
     //Root::UInt32 old = FileSpectrum::getMapThreshold();	// RISK
 	//FileSpectrum::setMapThreshold( s_max );	// RISK Sicher mit Mapping ffnen
 	for( it = files.begin(); it != files.end(); ++it )
 	{
 		QFileInfo info( (*it) );
-        str.sprintf( "Opening %s", info.fileName().toLatin1().data() );
-		Lexi::ShowStatusMessage msg( str );
+        str = QString::asprintf(  "Opening %s", info.fileName().toLatin1().data()  );
+		Lexi::ShowStatusMessage msg( str.toLatin1().constData() );
 		d_central->traverse( msg );
 		try
 		{
-			Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+			Root::AppAgent::setCurrentDir( info.absolutePath() );
 			Root::Ref<Spectrum> spec = Factory::createSpectrum( QFile::encodeName( *it ).constData() );
 			if( spec == 0 )
 			{
-				str.sprintf( "Unknown spectrum format of %s\n", 
-					info.fileName().toLatin1().data() );
+				str = QString::asprintf(  "Unknown spectrum format of %s\n", 
+					info.fileName().toLatin1().data()  );
 				log += str;
 				continue;
 			}
@@ -1182,14 +1181,14 @@ void SpectrumListView::handleAddSpectrum(Root::Action & a)
 						//FileSpectrum::setMapThreshold( old );
 						return;
 					}
-					QApplication::setOverrideCursor( Qt::waitCursor );
+					QApplication::setOverrideCursor( Qt::WaitCursor );
 				}
 			}else
 			{
 				if( !sp->autoRotate( st ) )
 				{
-					str.sprintf( "Could not automatically determine dimension mapping for %s\n",
-						info.fileName().toLatin1().data() );
+					str = QString::asprintf(  "Could not automatically determine dimension mapping for %s\n",
+						info.fileName().toLatin1().data()  );
 					log += str;
 				}
 			}
@@ -1201,12 +1200,12 @@ void SpectrumListView::handleAddSpectrum(Root::Action & a)
                 sp->setName( QString( "%1:%2" ).arg( info.completeBaseName() ).
                              arg( sp->getId() ).toLatin1() );
             else
-                sp->setName( info.completeBaseName() );
+                sp->setName( info.completeBaseName().toLatin1().constData() );
 			setSelected( findItem( sp ), true ); // TODO: funktioniert nicht. findItem gibt null zurck
 		}catch( Root::Exception& e )
 		{
-			str.sprintf( "Error adding %s: %s\n",
-				info.fileName().toLatin1().data(), e.what() );
+			str = QString::asprintf(  "Error adding %s: %s\n",
+				info.fileName().toLatin1().data(), e.what()  );
 			log += str;
 		}
 	}
@@ -1234,7 +1233,7 @@ void SpectrumListView::handleOpenSpectrum(Root::Action & a)
 			"At least two dimensions required", "&Cancel" );
 		return;
 	}
-	QApplication::setOverrideCursor( Qt::waitCursor );
+	QApplication::setOverrideCursor( Qt::WaitCursor );
 	try
 	{
 		SpecRef<Spectrum> tmp = i->getSpec();
@@ -1253,8 +1252,7 @@ void SpectrumListView::handleRenameSpectrum(Root::Action & a)
 
 	bool ok = false;
 	_SpectrumListItem* i = (_SpectrumListItem*) currentItem();
-	QString res = QInputDialog::getText( "Change Name of Spectrum",
-		"Enter Name:", QLineEdit::Normal, i->getSpec()->getName(), &ok, this );
+	QString res = QInputDialog::getText( this, "Change Name of Spectrum", "Enter Name:", QLineEdit::Normal, i->getSpec()->getName(), &ok );
 	if( ok )
 	{
 		if( res.isEmpty() )
@@ -1273,7 +1271,7 @@ void SpectrumListView::handleRenameSpectrum(Root::Action & a)
 				return;
 			}
 		}
-		i->getSpec()->setName( res );
+		i->getSpec()->setName( res.toLatin1().constData() );
 		d_rep->touch();
     }
 }
@@ -1287,7 +1285,7 @@ void SpectrumListView::handleCalcLevels(Root::Action & a)
 		"&OK", "&Cancel" ) != 0 )
 		return;
 	_SpectrumListItem* i = (_SpectrumListItem*) currentItem();
-    QApplication::setOverrideCursor( Qt::waitCursor );
+    QApplication::setOverrideCursor( Qt::WaitCursor );
     i->getSpec()->calcLevels();
     QApplication::restoreOverrideCursor();
     d_rep->touch();
@@ -1320,7 +1318,7 @@ void SpectrumListView::handleOpenSynchroScope2(Action & a)
 		return;
 	}
  
-	QApplication::setOverrideCursor( Qt::waitCursor );
+	QApplication::setOverrideCursor( Qt::WaitCursor );
 	try
 	{
 		SpecRef<Spectrum> tmp = i->getSpec();
@@ -1348,7 +1346,7 @@ void SpectrumListView::handleOpenHomoScope(Root::Action & a)
 		return;
 	}
  
-	QApplication::setOverrideCursor( Qt::waitCursor );
+	QApplication::setOverrideCursor( Qt::WaitCursor );
 	try
 	{
 		SpecRef<Spectrum> tmp = i->getSpec();
@@ -1384,7 +1382,7 @@ void SpectrumListView::handleExportMapperFile(Root::Action & a)
 
 	QFileInfo info( fileName );
 
-	if( info.extension( false ).upper() != "FRA" )
+	if( info.suffix().toUpper() != "FRA" )
 		fileName += ".fra";
 	info.setFile( fileName );
 	if( info.exists() )
@@ -1394,7 +1392,7 @@ void SpectrumListView::handleExportMapperFile(Root::Action & a)
 			"&OK", "&Cancel" ) != 0 )
 			return;
 	}
-	Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+	Root::AppAgent::setCurrentDir( info.absolutePath() );
 
 	Root::SymbolString CA = "CA";
 	Root::SymbolString CB = "CB";
@@ -1402,7 +1400,7 @@ void SpectrumListView::handleExportMapperFile(Root::Action & a)
 		return;
 	Root::Ref<Fragmenter> f = new Fragmenter( d_pro->getSpins() );
 	f->rebuildAll();
-	if( !f->writeMapperFile( fileName, i->getSpec(), CA, CB ) )
+	if( !f->writeMapperFile( QFile::encodeName( fileName ).constData(), i->getSpec(), CA, CB ) )
 		QMessageBox::critical( this, "Export Mapper File", 
 			"Cannot write to selected file!", "&Cancel" );
 }
@@ -1415,7 +1413,7 @@ void SpectrumListView::handleOpenSliceScope(Root::Action & a)
 	ACTION_ENABLED_IF( a, currentItem() && currentItem()->parent() == 0 &&
 		i->getSpec()->getDimCount() == 1 );
 
-	QApplication::setOverrideCursor( Qt::waitCursor );
+	QApplication::setOverrideCursor( Qt::WaitCursor );
 	try
 	{
 		if( i->getSpec()->getDimCount() != 1 )
@@ -1477,7 +1475,7 @@ void SpectrumListView::handleOpenPolyScope2(Root::Action & a)
 		return;
 	}
  
-	QApplication::setOverrideCursor( Qt::waitCursor );
+	QApplication::setOverrideCursor( Qt::WaitCursor );
 	try
 	{
 		SpecRef<Spectrum> tmp = i->getSpec();
@@ -1511,20 +1509,20 @@ void SpectrumListView::handleOpenPolyScope2Rot(Root::Action & a)
 		Rotation rot( spec->getDimCount() );	
 
 		RotateDlg dlg( this, "Original", "View" );
-		dlg.setCaption( "Open PolyScope" );
+		dlg.setWindowTitle( "Open PolyScope" );
 		QString s1, s2;
 		for( Dimension d = 0; d < spec->getDimCount(); d++ )
 		{
 			rot[ d ] = d;
-			s1.sprintf( "%s (%s)", 
+			s1 = QString::asprintf(  "%s (%s)", 
 				spec->getScale( d ).getColor().getIsoLabel(), 
-				spec->getDimName( d ) );
-			s2.sprintf( "%s", RotateDlg::stdLabel( d ) );
-			dlg.addDimension( s1, s2 );
+				spec->getDimName( d )  );
+			s2 = QString::asprintf(  "%s", RotateDlg::stdLabel( d )  );
+			dlg.addDimension( s1.toLatin1().constData(), s2.toLatin1().constData() );
 		}
 		if( !dlg.rotate( rot ) )
 			return;
-		QApplication::setOverrideCursor( Qt::waitCursor );
+		QApplication::setOverrideCursor( Qt::WaitCursor );
 		SpecRef<Spectrum> tmp = i->getSpec();
         if( QApplication::keyboardModifiers() == Qt::ControlModifier )
             createPolyScope3( d_central, new SpecRotator( spec, rot ), d_pro );
@@ -1554,7 +1552,7 @@ void SpectrumListView::handleOpenFourDScope(Root::Action & a)
 		return;
 	}
 
-	QApplication::setOverrideCursor( Qt::waitCursor );
+	QApplication::setOverrideCursor( Qt::WaitCursor );
 #ifndef _DEBUG
 	try
 #endif
@@ -1595,20 +1593,20 @@ void SpectrumListView::handleOpenFourDScopeRot(Root::Action & a)
 		Rotation rot( spec->getDimCount() );
 
 		RotateDlg dlg( this, "Original", "View" );
-		dlg.setCaption( "Open PolyScope" );
+		dlg.setWindowTitle( "Open PolyScope" );
 		QString s1, s2;
 		for( Dimension d = 0; d < spec->getDimCount(); d++ )
 		{
 			rot[ d ] = d;
-			s1.sprintf( "%s (%s)",
+			s1 = QString::asprintf(  "%s (%s)",
 				spec->getScale( d ).getColor().getIsoLabel(),
-				spec->getDimName( d ) );
-			s2.sprintf( "%s", RotateDlg::stdLabel( d ) );
-			dlg.addDimension( s1, s2 );
+				spec->getDimName( d )  );
+			s2 = QString::asprintf(  "%s", RotateDlg::stdLabel( d )  );
+			dlg.addDimension( s1.toLatin1().constData(), s2.toLatin1().constData() );
 		}
 		if( !dlg.rotate( rot ) )
 			return;
-		QApplication::setOverrideCursor( Qt::waitCursor );
+		QApplication::setOverrideCursor( Qt::WaitCursor );
 		SpecRef<Spectrum> tmp = i->getSpec();
         if( QApplication::keyboardModifiers() == Qt::ShiftModifier )
             createFourDScope( d_central, new SpecRotator( spec, rot ), d_pro );
@@ -1657,8 +1655,7 @@ void SpectrumListView::handleAddColumn(Root::Action & a)
 	l.sort();
 
 	bool ok;
-	QString res = QInputDialog::getItem( "Add Column", "Select an attribute:", 
-		l, 0, false, &ok, this );
+	QString res = QInputDialog::getItem( this, "Add Column", "Select an attribute:", l, 0, false, &ok );
 	if( !ok || res.isEmpty() )
 		return;
 	s_cols.push_back( res.toLatin1() );
@@ -1687,11 +1684,11 @@ void SpectrumListView::handleReplaceSpec(Root::Action & a)
 		return;
 	
 	QString str;
-	QApplication::setOverrideCursor( Qt::waitCursor );
+	QApplication::setOverrideCursor( Qt::WaitCursor );
 	QFileInfo info( fileName );
 	try
 	{
-		Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+		Root::AppAgent::setCurrentDir( info.absolutePath() );
 		Root::Ref<Spectrum> spec = Factory::createSpectrum( QFile::encodeName( fileName ).constData() );
 		if( spec == 0 )
 		{
@@ -1747,20 +1744,20 @@ void SpectrumListView::handleOpenMonoScopeRot(Root::Action & a)
 	Rotation rot( spec->getDimCount() );	
 
 	RotateDlg dlg( this, "Original", "View" );
-	dlg.setCaption( "Open MonoScope" );
+	dlg.setWindowTitle( "Open MonoScope" );
 	QString s1, s2;
 	for( Dimension d = 0; d < spec->getDimCount(); d++ )
 	{
 		rot[ d ] = d;
-		s1.sprintf( "%s (%s)", 
+		s1 = QString::asprintf(  "%s (%s)", 
 			spec->getScale( d ).getColor().getIsoLabel(), 
-			spec->getDimName( d ) );
-		s2.sprintf( "%s", RotateDlg::stdLabel( d ) );
-		dlg.addDimension( s1, s2 );
+			spec->getDimName( d )  );
+		s2 = QString::asprintf(  "%s", RotateDlg::stdLabel( d )  );
+		dlg.addDimension( s1.toLatin1().constData(), s2.toLatin1().constData() );
 	}
 	if( !dlg.rotate( rot ) )
 		return;
-	QApplication::setOverrideCursor( Qt::waitCursor );
+	QApplication::setOverrideCursor( Qt::WaitCursor );
 	try
 	{
 		SpecRef<Spectrum> tmp = i->getSpec();
@@ -1791,20 +1788,20 @@ void SpectrumListView::handleOpenHomoScopeRot(Root::Action & a)
 		Rotation rot( spec->getDimCount() );	
 
 		RotateDlg dlg( this, "Original", "View" );
-		dlg.setCaption( "Open HomoScope" );
+		dlg.setWindowTitle( "Open HomoScope" );
 		QString s1, s2;
 		for( Dimension d = 0; d < spec->getDimCount(); d++ )
 		{
 			rot[ d ] = d;
-			s1.sprintf( "%s (%s)", 
+			s1 = QString::asprintf(  "%s (%s)", 
 				spec->getScale( d ).getColor().getIsoLabel(), 
-				spec->getDimName( d ) );
-			s2.sprintf( "%s", RotateDlg::stdLabel( d ) );
-			dlg.addDimension( s1, s2 );
+				spec->getDimName( d )  );
+			s2 = QString::asprintf(  "%s", RotateDlg::stdLabel( d )  );
+			dlg.addDimension( s1.toLatin1().constData(), s2.toLatin1().constData() );
 		}
 		if( !dlg.rotate( rot ) )
 			return;
-		QApplication::setOverrideCursor( Qt::waitCursor );
+		QApplication::setOverrideCursor( Qt::WaitCursor );
 		SpecRef<Spectrum> tmp = i->getSpec();
 		createHomoScope2( d_central, new SpecRotator( spec, rot ), d_pro );
 	}catch( Root::Exception& e )
@@ -1848,7 +1845,7 @@ void SpectrumListView::handleOpenSystemScope2(Action & a)
 	ACTION_ENABLED_IF( a, currentItem() && currentItem()->parent() == 0 &&
 		i->getSpec()->getDimCount() > 2 );
 
-	QApplication::setOverrideCursor( Qt::waitCursor );
+	QApplication::setOverrideCursor( Qt::WaitCursor );
 	try
 	{
 		if( i->getSpec()->getDimCount() != 3 )
@@ -1876,20 +1873,20 @@ void SpectrumListView::handleOpenSystemScope2Rot(Root::Action & a)
 		Rotation rot( 3 );	// Vertausche die Anchor-Dimensionen X und Z
 
 		RotateDlg dlg( this, "Original", "View" );
-		dlg.setCaption( "Open SystemScope" );
+		dlg.setWindowTitle( "Open SystemScope" );
 		QString s1, s2;
 		for( Dimension d = 0; d < spec->getDimCount(); d++ )
 		{
 			rot[ d ] = d;
-			s1.sprintf( "%s (%s)", 
+			s1 = QString::asprintf(  "%s (%s)", 
 				spec->getScale( d ).getColor().getIsoLabel(), 
-				spec->getDimName( d ) );
-			s2.sprintf( "%s", RotateDlg::stdLabel( d ) );
-			dlg.addDimension( s1, s2 );
+				spec->getDimName( d )  );
+			s2 = QString::asprintf(  "%s", RotateDlg::stdLabel( d )  );
+			dlg.addDimension( s1.toLatin1().constData(), s2.toLatin1().constData() );
 		}
 		if( !dlg.rotate( rot ) )
 			return;
-		QApplication::setOverrideCursor( Qt::waitCursor );
+		QApplication::setOverrideCursor( Qt::WaitCursor );
 		SpecRef<Spectrum> tmp = i->getSpec();
 		createSystemScope2( d_central, d_pro, new SpecRotator( i->getSpec(), rot ) );
 	}catch( Root::Exception& e )
@@ -1907,7 +1904,7 @@ void SpectrumListView::handleOpenStripScope2(Action & a)
 	ACTION_ENABLED_IF( a, currentItem() && currentItem()->parent() == 0 &&
 		i->getSpec()->getDimCount() > 2 );
 
-	QApplication::setOverrideCursor( Qt::waitCursor );
+	QApplication::setOverrideCursor( Qt::WaitCursor );
 	try
 	{
 		if( i->getSpec()->getDimCount() != 3 )
@@ -1935,20 +1932,20 @@ void SpectrumListView::handleOpenStripScope2Rot(Root::Action & a)
 		Rotation rot( 3 );	// Vertausche die Anchor-Dimensionen X und Z
 
 		RotateDlg dlg( this, "Original", "View" );
-		dlg.setCaption( "Open StripScope" );
+		dlg.setWindowTitle( "Open StripScope" );
 		QString s1, s2;
 		for( Dimension d = 0; d < spec->getDimCount(); d++ )
 		{
 			rot[ d ] = d;
-			s1.sprintf( "%s (%s)", 
+			s1 = QString::asprintf(  "%s (%s)", 
 				spec->getScale( d ).getColor().getIsoLabel(), 
-				spec->getDimName( d ) );
-			s2.sprintf( "%s", RotateDlg::stdLabel( d ) );
-			dlg.addDimension( s1, s2 );
+				spec->getDimName( d )  );
+			s2 = QString::asprintf(  "%s", RotateDlg::stdLabel( d )  );
+			dlg.addDimension( s1.toLatin1().constData(), s2.toLatin1().constData() );
 		}
 		if( !dlg.rotate( rot ) )
 			return;
-		QApplication::setOverrideCursor( Qt::waitCursor );
+		QApplication::setOverrideCursor( Qt::WaitCursor );
 		SpecRef<Spectrum> tmp = i->getSpec();
 		createStripScope2( d_central, d_pro, new SpecRotator( i->getSpec(), rot ) );
 	}catch( Root::Exception& e )
@@ -1966,7 +1963,7 @@ void SpectrumListView::handleOpenStripScope2D(Action & a)
 	ACTION_ENABLED_IF( a, currentItem() && currentItem()->parent() == 0 &&
 		i->getSpec()->getDimCount() == 2 );
 
-	QApplication::setOverrideCursor( Qt::waitCursor );
+	QApplication::setOverrideCursor( Qt::WaitCursor );
 	try
 	{
 		if( i->getSpec()->getDimCount() != 2 )
@@ -1994,20 +1991,20 @@ void SpectrumListView::handleOpenStripScope2DRot(Root::Action & a)
 		Rotation rot( spec->getDimCount() );	// Vertausche die Anchor-Dimensionen X und Z
 
 		RotateDlg dlg( this, "Original", "View" );
-		dlg.setCaption( "Open StripScope" );
+		dlg.setWindowTitle( "Open StripScope" );
 		QString s1, s2;
 		for( Dimension d = 0; d < spec->getDimCount(); d++ )
 		{
 			rot[ d ] = d;
-			s1.sprintf( "%s (%s)", 
+			s1 = QString::asprintf(  "%s (%s)", 
 				spec->getScale( d ).getColor().getIsoLabel(), 
-				spec->getDimName( d ) );
-			s2.sprintf( "%s", RotateDlg::stdLabel( d ) );
-			dlg.addDimension( s1, s2 );
+				spec->getDimName( d )  );
+			s2 = QString::asprintf(  "%s", RotateDlg::stdLabel( d )  );
+			dlg.addDimension( s1.toLatin1().constData(), s2.toLatin1().constData() );
 		}
 		if( !dlg.rotate( rot ) )
 			return;
-		QApplication::setOverrideCursor( Qt::waitCursor );
+		QApplication::setOverrideCursor( Qt::WaitCursor );
 		SpecRef<Spectrum> tmp = i->getSpec();
 		createStripScope2D( d_central, d_pro, new SpecRotator( i->getSpec(), rot ) );
 	}catch( Root::Exception& e )
@@ -2028,8 +2025,7 @@ void SpectrumListView::handleDuplicateSpec(Root::Action & a)
 
 	bool ok = false;
 	_SpectrumListItem* i = (_SpectrumListItem*) currentItem();
-	QString res = QInputDialog::getText( "Duplicate Spectrum",
-		"Enter Name:", QLineEdit::Normal, i->getSpec()->getName(), &ok, this );
+	QString res = QInputDialog::getText( this, "Duplicate Spectrum", "Enter Name:", QLineEdit::Normal, i->getSpec()->getName(), &ok );
 	if( ok )
 	{
 		if( res.isEmpty() )
@@ -2049,7 +2045,7 @@ void SpectrumListView::handleDuplicateSpec(Root::Action & a)
 			}
 		}
 		Root::Ref<SpectrumPeer> spec = i->getSpec()->clone();
-		spec->setName( res );
+		spec->setName( res.toLatin1().constData() );
 		d_pro->addSpectrum( spec );
 		setSelected( findItem( spec ), true );
 	}
@@ -2068,8 +2064,7 @@ void SpectrumListView::handleSetFolding(Root::Action & a)
 	l.append( "TPPI" ); 
 
 	bool ok;
-	QString res = QInputDialog::getItem( "Set Folding", "", 
-		l, si->d_spec->getScale( di->d_dim ).getFolding(), false, &ok, this );
+	QString res = QInputDialog::getItem( this, "Set Folding", "", l, si->d_spec->getScale( di->d_dim ).getFolding(), false, &ok );
 	if( !ok || res.isEmpty() )
 		return;
 
@@ -2089,7 +2084,7 @@ void SpectrumListView::handleOpenSitar(Root::Action & a)
 	ACTION_ENABLED_IF( a, currentItem() && currentItem()->parent() == 0 &&
 		dynamic_cast<SitarSpectrum*>( i->getSpec()->getSpectrum() ) );
 
-	QApplication::setOverrideCursor( Qt::waitCursor );
+	QApplication::setOverrideCursor( Qt::WaitCursor );
 	try
 	{
 		SpecRef<SitarSpectrum> tmp = dynamic_cast<SitarSpectrum*>( i->getSpec()->getSpectrum() );
@@ -2141,7 +2136,7 @@ void SpectrumListView::handleOpenTestScope( Root::Action& a )
             "At least two dimensions required", "&Cancel" );
         return;
     }
-    QApplication::setOverrideCursor( Qt::waitCursor );
+    QApplication::setOverrideCursor( Qt::WaitCursor );
 #ifndef _DEBUG
     try
 #endif
@@ -2153,16 +2148,16 @@ void SpectrumListView::handleOpenTestScope( Root::Action& a )
 			Rotation rot( tmp->getDimCount() );
 
 			RotateDlg dlg( this, "Original", "View" );
-			dlg.setCaption( "Open TestScope" );
+			dlg.setWindowTitle( "Open TestScope" );
 			QString s1, s2;
 			for( Dimension d = 0; d < tmp->getDimCount(); d++ )
 			{
 				rot[ d ] = d;
-				s1.sprintf( "%s (%s)",
+				s1 = QString::asprintf(  "%s (%s)",
 					tmp->getScale( d ).getColor().getIsoLabel(),
-					tmp->getDimName( d ) );
-				s2.sprintf( "%s", RotateDlg::stdLabel( d ) );
-				dlg.addDimension( s1, s2 );
+					tmp->getDimName( d )  );
+				s2 = QString::asprintf(  "%s", RotateDlg::stdLabel( d )  );
+				dlg.addDimension( s1.toLatin1().constData(), s2.toLatin1().constData() );
 			}
 			if( !dlg.rotate( rot ) )
 				return;

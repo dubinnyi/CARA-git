@@ -168,7 +168,7 @@ int QtObjectBase::index2(lua_State *L)
     {
         // Leider erwartet mo->indexOf eine vollstädige Signatur. Es gibt also
         // nie einen Match.
-        QByteArray sig = mo->method( i ).signature();
+        QByteArray sig = mo->method( i ).methodSignature();
         if( sig.startsWith( name ) )
         {
             lua_pushstring( L, name.constData() );
@@ -492,35 +492,19 @@ void QtObjectPeerPrivate::executeCall(int sigIndex, void ** a)
         lua_rawget( e->getCtx(), slotTable );
         // Stack: slotTable, function, obj,
 
-        QList<QByteArray> paramTypes = obj->metaObject()->method( sigIndex ).parameterTypes();
+        QMetaMethod sigMethod = obj->metaObject()->method( sigIndex );
+        QList<QByteArray> paramTypes = sigMethod.parameterTypes();
         const int nargs = 1 + paramTypes.count();
         QList<QVariant> params;
         for( int i = 0; i < paramTypes.count(); ++i )
         {
-            const int typeCode = QMetaType::type( paramTypes.at(i) );
-			if( typeCode == QMetaType::Void )
-				params << QVariant(); // Standard QVariant
-			else if( ( typeCode >= QMetaType::Bool && typeCode <= QMetaType::QTransform ) ||
-					 ( typeCode >= QMetaType::Long && typeCode <= QMetaType::Float ) )
-				params << QVariant( typeCode, a[i+1]); // Standard QVariant
-			else if( typeCode == QMetaType::VoidStar ||
-					 typeCode == QMetaType::QObjectStar || typeCode == QMetaType::QWidgetStar )
-				params << QVariant(QVariant::UserType, *(void **)a[i+1]); // Nicht unterstützt von QVariant
-			else if( QMetaType::User )
-			{
-				const int varTypeCode = QVariant::nameToType( paramTypes.at(i) );
-				if( varTypeCode != QVariant::Invalid )
-					params << QVariant((varTypeCode == QVariant::UserType ? typeCode : varTypeCode), a[i+1]);
-				else
-				{
-					qWarning() << "QtObjectPeerPrivate::executeCall: unknown user type" << varTypeCode;
-					params << QVariant();
-				}
-			}else
-			{
-				qWarning() << "QtObjectPeerPrivate::executeCall: unhandled parameter type" << typeCode;
+            QMetaType mt = sigMethod.parameterMetaType( i );
+            if( !mt.isValid() )
+                mt = QMetaType::fromName( paramTypes.at(i) );
+            if( !mt.isValid() || mt.id() == QMetaType::Void )
                 params << QVariant();
-            }
+            else
+                params << QVariant( mt, a[i+1] );
         }
         for( int j = 0; j < params.count(); ++j )
         {

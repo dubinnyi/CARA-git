@@ -291,8 +291,8 @@ HomoScope2::~HomoScope2()
 void HomoScope2::updateCaption()
 {
 	QString str;
-	str.sprintf( "HomoScope2 - %s", d_agent->getSpec()->getName() );
-	getQt()->setCaption( str );
+	str = QString::asprintf(  "HomoScope2 - %s", d_agent->getSpec()->getName()  );
+	getQt()->setWindowTitle( str );
 }
 
 void HomoScope2::buildMenus()
@@ -304,15 +304,15 @@ void HomoScope2::buildMenus()
 	Gui::Menu* sub = new Gui::Menu( menuFile );
 	Gui::Menu::item( sub, this, "&Peaklist...", ExportPeaklist, false );
 	Gui::Menu::item( sub, this, "Peaks to &MonoScope...", ToMonoScope2D, false );
-	menuFile->insertItem( "Export", sub );
-	menuFile->insertSeparator();
+	{ sub->setTitle( "Export" ); menuFile->addMenu( sub ); }
+	menuFile->addSeparator();
     Gui::Menu::item( menuFile, this, Root::Action::WindowClose, Qt::CTRL+Qt::Key_W );
-	menuBar()->insertItem( "&File", menuFile );
+	{ menuFile->setTitle( "&File" ); menuBar()->addMenu( menuFile ); }
 
 	Gui::Menu* menuEdit = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuEdit, this, Root::Action::EditUndo, Qt::CTRL+Qt::Key_Z );
 	Gui::Menu::item( menuEdit, this, Root::Action::EditRedo, Qt::CTRL+Qt::Key_Y );
-	menuBar()->insertItem( "&Edit", menuEdit );
+	{ menuEdit->setTitle( "&Edit" ); menuBar()->addMenu( menuEdit ); }
 
 	Gui::Menu* menuView = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuView, d_agent, "Backward", 
@@ -327,7 +327,7 @@ void HomoScope2::buildMenus()
 		PolyScopeAgent2::GotoPoint, false );
 	Gui::Menu::item( menuView, d_agent, "Goto System...", 
 		PolyScopeAgent2::GotoSystem, false, Qt::CTRL+Qt::Key_G );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, d_agent, "Show Contour", 
 		PolyScopeAgent2::ShowContour, true );
 	Gui::Menu::item( menuView, d_agent, "Show Intensity", 
@@ -338,12 +338,12 @@ void HomoScope2::buildMenus()
 		PolyScopeAgent2::ContourParams, false );
 	Gui::Menu::item( menuView, d_agent, "Show Folded", 
 		PolyScopeAgent2::ShowFolded, true );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, d_agent, "Set Resolution...", 
 		PolyScopeAgent2::SetResolution, false );
 	Gui::Menu::item( menuView, d_agent, "Show Low Resolution", 
 		PolyScopeAgent2::ShowLowRes, true );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, d_agent, "Resolve Projected Spins", 
 		PolyScopeAgent2::ShowWithOff, true );
 	Gui::Menu::item( menuView, d_agent, "Show Spin Links", 
@@ -360,7 +360,7 @@ void HomoScope2::buildMenus()
 		PolyScopeAgent2::ShowAllPeaks, true );
 	Gui::Menu::item( menuView, d_agent, "Use Link Color Codes", 
 		PolyScopeAgent2::UseLinkColors, true );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, d_agent, "Sync to Global Zoom", 
 		PolyScopeAgent2::RangeSync, true );
 	Gui::Menu::item( menuView, d_agent, "Sync to Global Cursor", 
@@ -370,7 +370,7 @@ void HomoScope2::buildMenus()
 	Gui::Menu::item( menuView, d_agent, "Show List", ShowList, true );
 
 	sub = new Gui::Menu( menuBar() );
-	menuView->insertItem( "Show Labels", sub );
+	{ sub->setTitle( "Show Labels" ); menuView->addMenu( sub ); }
 	short i;
 	for( i = SpinPointView::None; i < SpinPointView::End; i++ )
 	{
@@ -378,7 +378,7 @@ void HomoScope2::buildMenus()
 			PolyScopeAgent2::ViewLabels, true )->addParam( i );
 	}
 
-	menuBar()->insertItem( "&View", menuView );
+	{ menuView->setTitle( "&View" ); menuBar()->addMenu( menuView ); }
 
 	Gui::Menu* menuOverlay = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuOverlay, d_agent, "Set Layer &Count...", 
@@ -397,7 +397,7 @@ void HomoScope2::buildMenus()
 		PolyScopeAgent2::SetNegColor, false );
 	Gui::Menu::item( menuOverlay, d_agent, "&Make Colors Persistent", 
 		PolyScope2::SaveColors, false );
-	menuBar()->insertItem( "&Overlay", menuOverlay );
+	{ menuOverlay->setTitle( "&Overlay" ); menuBar()->addMenu( menuOverlay ); }
 
 	Gui::Menu* menuPicking = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuPicking, d_agent, "&Pick New System", 
@@ -434,19 +434,19 @@ void HomoScope2::buildMenus()
 		PolyScopeAgent2::EditAttsSysV, false );
 	Gui::Menu::item( menuAtts, d_agent, "Spin Link...", 
 		PolyScopeAgent2::EditAttsLink, false );
-	menuPicking->insertItem( "&Edit Attributes", menuAtts );
+	{ menuAtts->setTitle( "&Edit Attributes" ); menuPicking->addMenu( menuAtts ); }
 
-	menuPicking->insertSeparator();
+	menuPicking->addSeparator();
 	Gui::Menu::item( menuPicking, d_agent, "Hold Reference", 
 		PolyScopeAgent2::HoldReference, false );
 	Gui::Menu::item( menuPicking, d_agent, "Auto Hold", 
 		PolyScopeAgent2::AutoHold, true );
-	menuPicking->insertSeparator();
+	menuPicking->addSeparator();
 	Gui::Menu::item( menuPicking, this, "Set Verti. Tolerance...", 
 		HomoScope2::SetTolVerti, false );
 	Gui::Menu::item( menuPicking, this, "Set Hori. Tolerance...", 
 		HomoScope2::SetTolHori, false );
-	menuPicking->insertSeparator();
+	menuPicking->addSeparator();
 	Gui::Menu::item( menuPicking, d_agent, "Un-Alias Peaks", 
 		PolyScopeAgent2::DeleteAliasPeak, false );
 	Gui::Menu::item( menuPicking, d_agent, "Delete Peaks", 
@@ -457,7 +457,7 @@ void HomoScope2::buildMenus()
 		PolyScopeAgent2::DeleteSpinX, false );
 	Gui::Menu::item( menuPicking, d_agent, "Delete Vertical Spin", 
 		PolyScopeAgent2::DeleteSpinY, false );
-	menuBar()->insertItem( "&Picking", menuPicking );
+	{ menuPicking->setTitle( "&Picking" ); menuBar()->addMenu( menuPicking ); }
 
 	Gui::Menu* menuAssig = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuAssig, d_agent, "&Link Systems...", 
@@ -466,7 +466,7 @@ void HomoScope2::buildMenus()
 		PolyScopeAgent2::UnlinkPred, false );
 	Gui::Menu::item( menuAssig, d_agent, "Unlink &Successor", 
 		PolyScopeAgent2::UnlinkSucc, false );
-	menuAssig->insertSeparator();
+	menuAssig->addSeparator();
 	Gui::Menu::item( menuAssig, d_agent, "&Assign System...", 
 		PolyScopeAgent2::Assign, false );
 	Gui::Menu::item( menuAssig, d_agent, "&Unassign System", 
@@ -477,14 +477,14 @@ void HomoScope2::buildMenus()
 		PolyScopeAgent2::SetCandidates, false );
 	Gui::Menu::item( menuAssig, d_agent, "Show Ali&gnment...", 
 		PolyScopeAgent2::ShowAlignment, false );
-	menuBar()->insertItem( "&Assignment", menuAssig );
+	{ menuAssig->setTitle( "&Assignment" ); menuBar()->addMenu( menuAssig ); }
 
 	Gui::Menu* menuSpec = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuSpec, d_agent, "&Calibrate", 
 		PolyScopeAgent2::SpecCalibrate, false );
-	menuSpec->insertSeparator();
-	menuSpec->insertItem( "Select Spectrum", d_agent->getPopSpec2D() );
-	menuBar()->insertItem( "&Spectrum", menuSpec );
+	menuSpec->addSeparator();
+	{ d_agent->getPopSpec2D()->setTitle( "Select Spectrum" ); menuSpec->addMenu( d_agent->getPopSpec2D() ); }
+	{ menuSpec->setTitle( "&Spectrum" ); menuBar()->addMenu( menuSpec ); }
 
 	Gui::Menu* menuRuler = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuRuler, d_agent, "Add &Horizontal Ruler", 
@@ -497,7 +497,7 @@ void HomoScope2::buildMenus()
 		PolyScopeAgent2::RemoveAllRulers, false );
 	Gui::Menu::item( menuRuler, d_agent, "Set Rulers to Reference", 
 		PolyScopeAgent2::AutoRuler, true );
-	menuBar()->insertItem( "&Ruler", menuRuler );
+	{ menuRuler->setTitle( "&Ruler" ); menuBar()->addMenu( menuRuler ); }
 
 	Gui::Menu* menuPeaks = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuPeaks, d_agent, "&New Peaklist", 
@@ -511,13 +511,13 @@ void HomoScope2::buildMenus()
 	Gui::Menu::item( menuPeaks, d_agent, "Select Color...", 
 		PolyScopeAgent2::SetPlColor, false );
 	sub = new Gui::Menu( menuBar() );
-	menuPeaks->insertItem( "Show Labels", sub );
+	{ sub->setTitle( "Show Labels" ); menuPeaks->addMenu( sub ); }
 	for( i = PeakPlaneView::NONE; i < PeakPlaneView::END; i++ )
 	{
 		Gui::Menu::item( sub, d_agent, PeakPlaneView::menuText[ i ], 
 			PolyScopeAgent2::ViewPlLabels, true )->addParam( i );
 	}
-	menuPeaks->insertSeparator();
+	menuPeaks->addSeparator();
 	Gui::Menu::item( menuPeaks, d_agent, "&Pick Peak", 
 		PolyScopeAgent2::PickPlPeak, false );
 	Gui::Menu::item( menuPeaks, d_agent, "&Move Peak", 
@@ -530,11 +530,11 @@ void HomoScope2::buildMenus()
 		PolyScopeAgent2::DeletePlPeaks, false );
 	Gui::Menu::item( menuPeaks, d_agent, "&Edit Attributes...", 
 		PolyScopeAgent2::EditPlPeakAtts, false );
-	menuBar()->insertItem( "&Peaks", menuPeaks );
+	{ menuPeaks->setTitle( "&Peaks" ); menuBar()->addMenu( menuPeaks ); }
 
 	Gui::Menu* menuHelp = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuHelp, this, Root::Action::HelpAbout );
-	menuBar()->insertItem( "&?", menuHelp );
+	{ menuHelp->setTitle( "&?" ); menuBar()->addMenu( menuHelp ); }
 
 }
 

@@ -20,6 +20,7 @@
 
 #include "NamedFunction.h"
 #include <QApplication>
+#include <QWidget>
 #include <cassert>
 #include <ctype.h>
 #include <QtDebug>
@@ -104,7 +105,7 @@ bool NamedFunction::callFunction( QObject* o )
     // sollte dieser Code funktionieren; ansonsten müsste man im Private-Bereich von Qt hantieren.
 
     // Schneide "(xyz)" ab; wenn es Klammern hat, funktioniert invokeMethod nicht.
-    const int pos = d_slot.indexOf( QChar('(') );
+    const int pos = d_slot.indexOf( '(' );
     const bool res = QMetaObject::invokeMethod( o, d_slot.left( pos ), Qt::DirectConnection );
     if( !res )
         qWarning() << "NamedFunction::callFunction failed:" << d_slot;

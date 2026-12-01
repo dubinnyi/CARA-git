@@ -180,9 +180,9 @@ int FontMetrics::width(lua_State * L) // ( const QString & text ) const : qreal
     MyFontMetrics* lhs = QtValue<MyFontMetrics>::check( L, 1 );
 	QByteArray str = Lua::Util::toStr(L,2);
 	if( str.length() == 1 )
-		Lua::Util::push( L, lhs->width((QChar)str[0]) );
+		Lua::Util::push( L, lhs->horizontalAdvance((QChar)str[0]) );
 	else
-		Lua::Util::push( L, lhs->width( Lua::Util::toStr( L, 2 ) ) );
+		Lua::Util::push( L, lhs->horizontalAdvance( Lua::Util::toStr( L, 2 ) ) );
 	return 1;
 }
 int FontMetrics::xHeight(lua_State * L) // const : qreal 

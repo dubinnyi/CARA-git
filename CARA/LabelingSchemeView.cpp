@@ -105,7 +105,7 @@ Gui::Menu* LabelingSchemeView::createPopup()
 	Gui::Menu::item( pop,  "New...", Add, false );
 	Gui::Menu::item( pop,  "Rename...", Rename, false );
 	Gui::Menu::item( pop,  "Delete...", Remove, false );
-	pop->insertSeparator();
+	pop->addSeparator();
 	Gui::Menu::item( pop,  "Edit Attributes...", EditAtts, false );
 	Gui::Menu::item( pop, "Open Object Table...", ShowTable, false );
     return pop;
@@ -146,8 +146,7 @@ void LabelingSchemeView::handleNew(Root::Action & a)
 			id = (*p).second->getId() + 1;
 	}
 restart:
-	id = QInputDialog::getInteger( "New Labeling Scheme", 
-		"Please select a unique ID:", id, 1, 2147483647, 1, &ok, this );
+	id = QInputDialog::getInt( this, "New Labeling Scheme", "Please select a unique ID:", id, 1, 2147483647, 1, &ok );
 	if( !ok )
 		return;
 	if( id == 0 || sm.find( id ) != sm.end() )
@@ -157,11 +156,10 @@ restart:
 		goto restart;
 	}
 
-	QString res = QInputDialog::getText( "New Labeling Scheme", 
-		"Please select a name:", QLineEdit::Normal, "", &ok, this );
+	QString res = QInputDialog::getText( this, "New Labeling Scheme", "Please select a name:", QLineEdit::Normal, "", &ok );
 	if( !ok )
 		return;
-	res = res.stripWhiteSpace();
+	res = res.trimmed();
 
 	for( p = sm.begin(); p != sm.end(); ++p )
 	{
@@ -172,7 +170,7 @@ restart:
 			return;
 		}
 	}
-	d_rep->getTypes()->addLabelingScheme( id, res );
+	d_rep->getTypes()->addLabelingScheme( id, res.toLatin1().constData() );
 }
 
 void LabelingSchemeView::handleRemove(Root::Action & a)
@@ -196,13 +194,11 @@ void LabelingSchemeView::handleRename(Root::Action & a)
 
 	_LabelingSchemeItem* item = (_LabelingSchemeItem*) currentItem();
 	bool ok;
-	QString res = QInputDialog::getText( "Rename Labeling Scheme", 
-		"Please choose a name:", QLineEdit::Normal, 
-		item->getScheme()->getName(), &ok, this );
+	QString res = QInputDialog::getText( this, "Rename Labeling Scheme", "Please choose a name:", QLineEdit::Normal, item->getScheme()->getName(), &ok );
 	if( !ok )
 		return;
-	res = res.stripWhiteSpace();
-	d_rep->getTypes()->rename( item->getScheme(), res );
+	res = res.trimmed();
+	d_rep->getTypes()->rename( item->getScheme(), res.toLatin1().constData() );
 }
 
 void LabelingSchemeView::handleEditAtts(Root::Action & a)

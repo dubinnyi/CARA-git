@@ -25,12 +25,12 @@
 #include <qpushbutton.h>
 #include <qcombobox.h>
 #include <qcheckbox.h> 
-#include <q3multilineedit.h>
+#include <QPlainTextEdit>
 //Added by qt3to4:
-#include <Q3HBoxLayout>
-#include <Q3GridLayout>
-#include <Q3Frame>
-#include <Q3VBoxLayout>
+#include <QHBoxLayout>
+#include <QGridLayout>
+#include <QFrame>
+#include <QVBoxLayout>
 #include <QApplication>
 #include <Root/Any.h>
 #include <stdio.h>
@@ -194,11 +194,11 @@ Gui::Menu* SpectrumTypeView::createPopup()
 	Gui::Menu::item( pop,  "Delete Type...", RemoveType, false );
 	Gui::Menu::item( pop,  "Edit Attributes...", EditAtts, false );
 	Gui::Menu::item( pop,  "Open Object Table...", ShowTable, false );
-	pop->insertSeparator();
+	pop->addSeparator();
 	Gui::Menu::item( pop,  "Edit Procedure...", EditProc, false );
 	Gui::Menu::item( pop,  "Reverse Steps...", ReverseProc, false );
 	Gui::Menu::item( pop,  "Show Experiment Path...", ShowPath, false );
-	pop->insertSeparator();
+	pop->addSeparator();
 	Gui::Menu::item( pop,  "Set Peak Width...", PeakWidth, false );
 	Gui::Menu::item( pop,  "Add Label...", AddLabel, false );
 	Gui::Menu::item( pop,  "Remove Label", RemoveLabel, false );
@@ -298,16 +298,16 @@ void SpectrumTypeView::handleAddType(Root::Action & a)
 	ACTION_ENABLED_IF( a, true );
 
 	const char* title = "New Spectrum Type";
-	QDialog dlg( this, "", true );
-	dlg.setCaption( title );
+	QDialog dlg( this ); dlg.setModal( true );
+	dlg.setWindowTitle( title );
 
 	const Dimension maxDim = 4;
 	Root::Vector<QLineEdit*> _labels( maxDim );
 	Root::Vector<QComboBox*> _atoms( maxDim );
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
-	Q3GridLayout* contents = new Q3GridLayout( 7, maxDim + 1 );
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
+	QGridLayout* contents = new QGridLayout();
 
 	contents->addWidget( new QLabel( "Name:", &dlg ), 0, 0 ); 
 	QLineEdit* _name = new QLineEdit( &dlg );
@@ -319,13 +319,13 @@ void SpectrumTypeView::handleAddType(Root::Action & a)
 	QString str;
 	for( Dimension d = 0; d < maxDim; d++ )
 	{
-		str.sprintf( "Dim. %s", getDimSymbolLetter( d ) );
+		str = QString::asprintf(  "Dim. %s", getDimSymbolLetter( d )  );
 		contents->addWidget( new QLabel( str, &dlg ), 1, d + 1 ); 
 
 		_atoms[ d ] = new QComboBox( &dlg );
 		for( int i = AtomType::None; i <= AtomType::Lr; i++ )
-			_atoms[ d ]->insertItem( AtomType::s_labels[ i ] );
-		_atoms[ d ]->setCurrentItem( 0 );
+			_atoms[ d ]->addItem( AtomType::s_labels[ i ] );
+		_atoms[ d ]->setCurrentIndex( 0 );
 		contents->addWidget( _atoms[ d ], 2, d + 1 );
 
 		_labels[ d ] = new QLineEdit( &dlg );
@@ -350,7 +350,7 @@ void SpectrumTypeView::handleAddType(Root::Action & a)
 		Dimension d;
 		for( d = 0; d < maxDim; d++ )
 		{
-			if( _atoms[ d ]->currentItem() == 0 )
+			if( _atoms[ d ]->currentIndex() == 0 )
 				break;
 			else
 				count = d + 1;
@@ -361,18 +361,18 @@ void SpectrumTypeView::handleAddType(Root::Action & a)
 				"Type needs at least one dimenstion!", "&Cancel" );
 			continue;
 		} 
-		str = _name->text().stripWhiteSpace();
+		str = _name->text().trimmed();
 		if( str.isEmpty() )
 		{
 			QMessageBox::critical( this, title, 
 				"Type needs a name!", "&Cancel" );
 			continue;
 		}
-		Root::Ref<SpectrumType> t = new SpectrumType( str, count );
+		Root::Ref<SpectrumType> t = new SpectrumType( str.toLatin1().constData(), count );
 		for( d = 0; d < count; d++ )
 		{
-			t->setColor( d, AtomType::Isotope( _atoms[ d ]->currentItem() ) );
-			t->setName( d, _labels[ d ]->text() );
+			t->setColor( d, AtomType::Isotope( _atoms[ d ]->currentIndex() ) );
+			t->setName( d, _labels[ d ]->text().toLatin1().constData() );
 		}
 		if( !d_rep->addSpectrumType( t ) )
 		{
@@ -389,15 +389,15 @@ void SpectrumTypeView::handleAddLabel(Root::Action & a)
 	_TypeDimItem* i = dynamic_cast<_TypeDimItem*>( currentItem() );
 	ACTION_ENABLED_IF( a, i );
 
-	bool ok	= FALSE;
+	bool ok	= false;
 	QString res;
-	res.sprintf( "Please enter a valid label (%s):", SpinLabel::s_syntax );
-	res = QInputDialog::getText( "Add Label", res, QLineEdit::Normal, "", &ok, this );
+	res = QString::asprintf(  "Please enter a valid label (%s):", SpinLabel::s_syntax  );
+	res = QInputDialog::getText( this, "Add Label", res, QLineEdit::Normal, "", &ok );
 	if( !ok )
 		return;
 
 	SpinLabel l;
-	if( !SpinLabel::parse( res, l ) )
+	if( !SpinLabel::parse( res.toLatin1().constData(), l ) )
 	{
 		QMessageBox::critical( this, "Add Label", 
 			"Invalid label syntax!", "&Cancel" );
@@ -421,23 +421,23 @@ void SpectrumTypeView::handleEditOrder(Root::Action & a)
 	ACTION_ENABLED_IF( a, item );
 
 	const char* title = "Edit Spectrum Type";
-	QDialog dlg( this, "", true );
-	dlg.setCaption( title );
+	QDialog dlg( this ); dlg.setModal( true );
+	dlg.setWindowTitle( title );
 
 	SpectrumType* t = item->d_type;
 	const Dimension maxDim = item->d_type->getDimCount();
 	Root::Vector<QLineEdit*> _labels( maxDim );
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
-	Q3GridLayout* contents = new Q3GridLayout( 7, maxDim + 1 );
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
+	QGridLayout* contents = new QGridLayout();
 
 	contents->addWidget( new QLabel( "Dim. Name:", &dlg ), 3, 0 ); 
 
 	QString str;
 	for( Dimension d = 0; d < maxDim; d++ )
 	{
-		str.sprintf( "Dim. %s", getDimSymbolLetter( d ) );
+		str = QString::asprintf(  "Dim. %s", getDimSymbolLetter( d )  );
 		contents->addWidget( new QLabel( str, &dlg ), 1, d + 1 ); 
 
 		_labels[ d ] = new QLineEdit( &dlg );
@@ -461,7 +461,7 @@ void SpectrumTypeView::handleEditOrder(Root::Action & a)
 	{
 		for( Dimension d = 0; d < maxDim; d++ )
 		{
-			t->setName( d, _labels[ d ]->text() );
+			t->setName( d, _labels[ d ]->text().toLatin1().constData() );
 		}
 		break;
 	}
@@ -487,11 +487,10 @@ void SpectrumTypeView::handleRenameType(Root::Action & a)
 	ACTION_ENABLED_IF( a, item );
 
 	bool ok;
-	QString res = QInputDialog::getText( "Rename Spectrum Type", 
-		"Please choose another name:", QLineEdit::Normal, item->d_type->getName().data(), &ok, this );
+	QString res = QInputDialog::getText( this, "Rename Spectrum Type", "Please choose another name:", QLineEdit::Normal, item->d_type->getName().data(), &ok );
 	if( !ok )
 		return;
-	if( !d_rep->rename( item->d_type, res ) )
+	if( !d_rep->rename( item->d_type, res.toLatin1().constData() ) )
 		QMessageBox::critical( this, "Rename Spectrum Type", 
 			"Cannot rename since name is already in use!", "&Cancel" );
 }
@@ -502,12 +501,11 @@ void SpectrumTypeView::handleDuplicateType(Root::Action & a)
 	ACTION_ENABLED_IF( a, item );
 
 	bool ok;
-	QString res = QInputDialog::getText( "Duplicate Spectrum Type", 
-		"Please choose a new name:", QLineEdit::Normal, "", &ok, this );
+	QString res = QInputDialog::getText( this, "Duplicate Spectrum Type", "Please choose a new name:", QLineEdit::Normal, "", &ok );
 	if( !ok || res.isEmpty() )
 		return;
 
-	Root::Ref<SpectrumType> t = new SpectrumType( res, *item->d_type );
+	Root::Ref<SpectrumType> t = new SpectrumType( res.toLatin1().constData(), *item->d_type );
 	if( !d_rep->addSpectrumType( t ) )
 	{
 		QMessageBox::critical( this, "Duplicate Spectrum Type", 
@@ -533,9 +531,7 @@ void SpectrumTypeView::handleShowPath(Root::Action & a)
 //		l.append( (*p).second->getShort().data() );
 //	l.sort();
 //	bool ok;
-//	QString res = QInputDialog::getItem( "Show Experiment Path",
-//		"Select a residue type to execute:",
-//		l, 0, false, &ok, this );
+//	QString res = QInputDialog::getItem( this, "Show Experiment Path", //		"Select a residue type to execute:", //		l, 0, false, &ok );
 //	if( !ok )
 //		return;
 //	ResidueType* rt = d_rep->findResidueType( res );
@@ -546,8 +542,8 @@ void SpectrumTypeView::handleShowPath(Root::Action & a)
 //	nmr->printTable( out );
 //	Q3MultiLineEdit* w = new Q3MultiLineEdit();
 //	QString str;
-//	str.sprintf( "Experiment Path: %s on %s", t->getName().data(), rt->getShort().data() );
-//	w->setCaption( str );
+//	str = QString::asprintf(  "Experiment Path: %s on %s", t->getName().data(), rt->getShort().data()  );
+//	w->setWindowTitle( str );
 //	w->setText( QByteArray ( out.str(), out.pcount() ).data() );
 //	out.rdbuf()->freeze(false);
 //	w->setReadOnly( true );
@@ -560,8 +556,8 @@ void SpectrumTypeView::handleEditProc(Root::Action & a)
 	ACTION_ENABLED_IF( a, item );
 
 	const char* title = "Edit Experiment Procedure";
-	QDialog dlg( this, "", true );
-	dlg.setCaption( title );
+	QDialog dlg( this ); dlg.setModal( true );
+	dlg.setWindowTitle( title );
 
 	SpectrumType* t = item->d_type;
 	const Dimension maxStep = 6;			// RISK
@@ -573,9 +569,9 @@ void SpectrumTypeView::handleEditProc(Root::Action & a)
 	Root::Vector<QLineEdit*> _means( maxStep );
 	Root::Vector<QLineEdit*> _devs( maxStep );
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
-	Q3GridLayout* contents = new Q3GridLayout( 9, maxStep + 1 );
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
+	QGridLayout* contents = new QGridLayout();
 
 	std::ostrstream out;
 	out << "Spectrum Type " << t->getName().data() << ":" << std::endl;
@@ -589,9 +585,9 @@ void SpectrumTypeView::handleEditProc(Root::Action & a)
 	}
 	QLabel* lbl = new QLabel( QByteArray ( out.str(), out.pcount() ).data(), &dlg );
 	out.rdbuf()->freeze(false);
-	lbl->setFrameStyle( Q3Frame::Panel );
-	lbl->setFrameShadow( Q3Frame::Sunken );
-	contents->addMultiCellWidget( lbl, 0, 0, 0, maxStep ); 
+	lbl->setFrameStyle( QFrame::Panel );
+	lbl->setFrameShadow( QFrame::Sunken );
+	contents->addWidget( lbl, 0, 0, 1, maxStep + 1 ); 
 
 	contents->addWidget( new QLabel( "Target:", &dlg ), 2, 0 ); 
 	contents->addWidget( new QLabel( "Hops:", &dlg ), 3, 0 ); 
@@ -605,12 +601,12 @@ void SpectrumTypeView::handleEditProc(Root::Action & a)
 	int i;
 	for( d = 0; d < maxStep; d++ )
 	{
-		str.sprintf( "Step %d", d + 1 );
+		str = QString::asprintf(  "Step %d", d + 1  );
 		contents->addWidget( new QLabel( str, &dlg ), 1, d + 1 ); 
 
 		_atoms[ d ] = new QComboBox( &dlg );
 		for( i = AtomType::None; i <= AtomType::Lr; i++ )
-			_atoms[ d ]->insertItem( AtomType::s_labels[ i ] );
+			_atoms[ d ]->addItem( AtomType::s_labels[ i ] );
 		contents->addWidget( _atoms[ d ], 2, d + 1 );
 
 		_hops[ d ] = new QLineEdit( &dlg );
@@ -627,9 +623,9 @@ void SpectrumTypeView::handleEditProc(Root::Action & a)
 
 		_dims[ d ] = new QComboBox( &dlg );
 		contents->addWidget( _dims[ d ], 7, d + 1 );
-		_dims[ d ]->insertItem( "" );
+		_dims[ d ]->addItem( "" );
 		for( i = 0; i < t->getDimCount(); i++ )
-			_dims[ d ]->insertItem( getDimSymbol( i ) );
+			_dims[ d ]->addItem( getDimSymbol( i ) );
 
 		_names[ d ] = new QLineEdit( &dlg );
 		contents->addWidget( _names[ d ], 8, d + 1 );
@@ -639,7 +635,7 @@ void SpectrumTypeView::handleEditProc(Root::Action & a)
 	for( d = 0; d < proc.size() && d < maxStep; d++ )	// RISK
 	{
 		const SpectrumType::Step& s = proc[ d ];
-		_atoms[ d ]->setCurrentItem( s.d_atom.getIsoType() );
+		_atoms[ d ]->setCurrentIndex( s.d_atom.getIsoType() );
 		_hops[ d ]->setText( str.setNum( s.d_hops ) );
 		_rep[ d ]->setChecked( s.d_repeat );
 		if( !s.d_range.isNull() )
@@ -647,7 +643,7 @@ void SpectrumTypeView::handleEditProc(Root::Action & a)
 			_means[ d ]->setText( str.setNum( s.d_range.d_mean ) );
 			_devs[ d ]->setText( str.setNum( s.d_range.d_dev ) );
 		}
-		_dims[ d ]->setCurrentItem( s.d_dim + 1 );
+		_dims[ d ]->setCurrentIndex( s.d_dim + 1 );
 		_names[ d ]->setText( s.d_text.data() ); 
 	}
 
@@ -671,7 +667,7 @@ void SpectrumTypeView::handleEditProc(Root::Action & a)
 		Dimension d;
 		for( d = 0; d < maxStep; d++ )
 		{
-			if( _atoms[ d ]->currentItem() == 0 )
+			if( _atoms[ d ]->currentIndex() == 0 )
 				break;
 			else
 				count = d + 1;
@@ -679,7 +675,7 @@ void SpectrumTypeView::handleEditProc(Root::Action & a)
 		if( count != 0 )
 		{
 			for( d = count; d < maxStep; d++ )
-				if( _atoms[ d ]->currentItem() != 0 )
+				if( _atoms[ d ]->currentIndex() != 0 )
 				{
 					QMessageBox::critical( this, title, 
 						"Step definitions must be continuous!", "&Cancel" );
@@ -700,14 +696,14 @@ void SpectrumTypeView::handleEditProc(Root::Action & a)
 		for( d = 0; d < count; d++ )
 		{
 			SpectrumType::Step& s = p[ d ];
-			s.d_atom = (AtomType::Isotope) _atoms[ d ]->currentItem();
+			s.d_atom = (AtomType::Isotope) _atoms[ d ]->currentIndex();
 			s.d_hops = _hops[ d ]->text().toShort( &_ok ); done *= _ok;
 			s.d_repeat = _rep[ d ]->isChecked();
 			if( !_means[ d ]->text().isEmpty() )
 				s.d_range.d_mean = _means[ d ]->text().toFloat( &_ok ); done *= _ok;
 			if( !_devs[ d ]->text().isEmpty() )
 				s.d_range.d_dev = _devs[ d ]->text().toFloat( &_ok ); done *= _ok;
-			s.d_dim = _dims[ d ]->currentItem() - 1;
+			s.d_dim = _dims[ d ]->currentIndex() - 1;
 			if( !_names[ d ]->text().isEmpty() )
 				s.d_text = _names[ d ]->text().toLatin1().data(); 
 		}
@@ -758,11 +754,10 @@ void SpectrumTypeView::handlePeakWidth(Root::Action & a)
 {
 	_TypeDimItem* i = dynamic_cast<_TypeDimItem*>( currentItem() );
 	ACTION_ENABLED_IF( a, i );
-	bool ok	= FALSE;
+	bool ok	= false;
 	QString res;
-	res.sprintf( "%0.3f", i->d_type->getPeakWidth( i->d_dim ) );
-	res	= QInputDialog::getText( "Set Peak Width", 
-		"Please enter a PPM value >= 0:", QLineEdit::Normal, res, &ok, this );
+	res = QString::asprintf(  "%0.3f", i->d_type->getPeakWidth( i->d_dim )  );
+	res	= QInputDialog::getText( this, "Set Peak Width", "Please enter a PPM value >= 0:", QLineEdit::Normal, res, &ok );
 	if( !ok )
 		return;
 	PPM w = res.toFloat( &ok );
@@ -809,13 +804,13 @@ void SpectrumTypeView::handleImportTypes(Root::Action & a)
 		return;
 
 	QFileInfo info( fileName );
-	Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+	Root::AppAgent::setCurrentDir( info.absolutePath() );
 
 	try
 	{
-		QApplication::setOverrideCursor( Qt::waitCursor );
+		QApplication::setOverrideCursor( Qt::WaitCursor );
 		Root::Ref<Repository> temp = new Repository();
-		temp->load( fileName, true );
+		temp->load( QFile::encodeName( fileName ).constData(), true );
 		Dlg::StringList l;
 		{
 			const Repository::SpectrumTypeMap& rt = temp->getSpecTypes();
@@ -836,9 +831,7 @@ void SpectrumTypeView::handleImportTypes(Root::Action & a)
 				t[ l[ j ] ] = l[ j ];
 				while( d_rep->getTypes()->findSpectrumType( l[ j ].data() ) )
 				{
-					QString res = QInputDialog::getText( "Import Spectrum Types", 
-						"Please choose another name:", QLineEdit::Normal, 
-						l[ j ].data(), &ok, this );
+					QString res = QInputDialog::getText( this, "Import Spectrum Types", "Please choose another name:", QLineEdit::Normal, l[ j ].data(), &ok );
 					if( !ok )
 						return;
 					t[ l[ j ] ] = res.toLatin1();

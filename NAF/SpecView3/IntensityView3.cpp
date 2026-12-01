@@ -154,7 +154,8 @@ void IntensityView3::fillMatrix()
 	// Root::Profiler test( "image" );
 	const Buffer& buffer = d_model->getBuffer();
 	Root::Extension size = buffer.getExtension();
-	QImage image( size[ 0 ], size[ 1 ], 8, ColorMax + 1 );
+	QImage image( size[ 0 ], size[ 1 ], QImage::Format_Indexed8 );
+	image.setColorCount( ColorMax + 1 );
 	if( image.isNull() )		
 		throw Root::Exception( "Could not create image" );	// RISK
 
@@ -286,7 +287,7 @@ void IntensityView3::paint( QPainter& painter )
     const Points ppsX = d_model->getPointsPerSample( DimX );
     const Points ppsY = d_model->getPointsPerSample( DimY );
 
-    QVector<QRect> damages = painter.clipRegion().rects();
+    QVector<QRect> damages( painter.clipRegion().begin(), painter.clipRegion().end() );
     if( damages.isEmpty() )
         damages.append( getArea()->getAlloc().toRect() );
 
@@ -317,9 +318,9 @@ void IntensityView3::paint( QPainter& painter )
             QPixmap pix( damages[ i ].width(), damages[ i ].height() );
             pix.fill( Qt::transparent );
             QPainter painter2( &pix );
-            QMatrix wm;
+            QTransform wm;
             wm.scale( ppsX, ppsY );
-            painter2.setMatrix( wm, true ); // Combine
+            painter2.setWorldTransform( wm, true ); // Combine
             const QImage part = d_image.copy(range[DimX].first, range[DimY].first,
                                              range.getCellCount(DimX), range.getCellCount(DimY) );
             //bool res = part.save( "/home/me/out.png" );
@@ -327,12 +328,12 @@ void IntensityView3::paint( QPainter& painter )
             painter.drawPixmap( QPointF( damage.left(), damage.top() ), pix );
         }else
         {
-            const QMatrix old = painter.matrix();
-            QMatrix wm;
+            const QTransform old = painter.worldTransform();
+            QTransform wm;
             wm.scale( ppsX, ppsY );
-            painter.setMatrix( wm, true ); // Combine
+            painter.setWorldTransform( wm, true ); // Combine
             painter.drawImage( QPointF( l / ppsX, t / ppsY ), d_image );
-            painter.setMatrix( old ); // Replace
+            painter.setWorldTransform( old ); // Replace
         }
     }
 }

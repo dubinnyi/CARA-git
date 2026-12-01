@@ -19,6 +19,7 @@
  */
 
 #include <QShortcut>
+#include <QWidget>
 #include "QtlShortcut.h"
 #include <Script2/QtObject.h>
 #include <Script2/QtValue.h>

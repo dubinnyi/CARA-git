@@ -51,7 +51,7 @@ int MyRegion::eor(lua_State * L) // ( const QRegion & ) const : QRegion
     QRegion* lhs = QtValue<QRegion>::check( L, 1 );
     QRegion* r = QtValue<QRegion>::check( L, 2 );
     QRegion* res = QtValue<QRegion>::create( L );
-	*res = lhs->eor( *r );
+	*res = lhs->xored( *r );
 	return 1;
 }
 int MyRegion::intersected(lua_State * L) // ( const QRegion & ) const : QRegion 
@@ -76,7 +76,7 @@ int MyRegion::isEmpty(lua_State * L) { return QtValue<QRegion>::getBool( L, &QRe
 int MyRegion::rects(lua_State * L) // () const : QVector<QRect> 
 {
     QRegion* lhs = QtValue<QRegion>::check( L, 1 );
-	QVector<QRect> r = lhs->rects();
+	QVector<QRect> r( lhs->begin(), lhs->end() );
 	lua_newtable( L );
 	QRectF* res;
 	int t = lua_gettop( L );

@@ -19,8 +19,8 @@
  */
 
 #include "DynValueEditor.h"
-#include <q3multilineedit.h>
 #include <qcheckbox.h>
+#include <QPlainTextEdit>
 #include <qlineedit.h>
 #include <qmessagebox.h>
 #include <qlayout.h>
@@ -28,12 +28,12 @@
 #include <qlabel.h>
 #include <qpushbutton.h>
 //Added by qt3to4:
-#include <Q3HBoxLayout>
-#include <Q3Frame>
+#include <QHBoxLayout>
+#include <QFrame>
 #include <QKeyEvent>
 #include <QEvent>
 #include <QHeaderView>
-#include <Q3VBoxLayout>
+#include <QVBoxLayout>
 #include <QItemDelegate>
 #include <QItemEditorFactory>
 #include <QPainter>
@@ -56,9 +56,9 @@ public:
 		QVariant d = index.data( DynValueCell::TypeRole );
 		if( d.toInt() == Any::Memo )
 		{
-			Q3MultiLineEdit* ed = new Q3MultiLineEdit( parent );
-			ed->setFrameShape( Q3Frame::NoFrame );
-			ed->setWordWrap( Q3MultiLineEdit::WidgetWidth );
+			QPlainTextEdit* ed = new QPlainTextEdit( parent );
+			ed->setFrameShape( QFrame::NoFrame );
+			ed->setLineWrapMode( QPlainTextEdit::WidgetWidth );
 			if( index.data( DynValueCell::ReadOnlyRole ).toBool() )
 				ed->setReadOnly( true );
 			return ed;
@@ -69,18 +69,18 @@ public:
 	}
 	void setEditorData ( QWidget * editor, const QModelIndex & index ) const
 	{
-		if( Q3MultiLineEdit* e = dynamic_cast<Q3MultiLineEdit*>( editor ) )
+		if( QPlainTextEdit* e = dynamic_cast<QPlainTextEdit*>( editor ) )
 		{
-			e->setText( index.data().toString() );
+			e->setPlainText( index.data().toString() );
 		}else 
 			QItemDelegate::setEditorData( editor, index );
 
 	}
 	void setModelData ( QWidget * editor, QAbstractItemModel * model, const QModelIndex & index ) const
 	{
-		if( Q3MultiLineEdit* e = dynamic_cast<Q3MultiLineEdit*>( editor ) )
+		if( QPlainTextEdit* e = dynamic_cast<QPlainTextEdit*>( editor ) )
 		{
-			model->setData( index, e->text() );
+			model->setData( index, e->toPlainText() );
 		}else 
 			QItemDelegate::setModelData( editor, model, index );
 	}
@@ -95,7 +95,7 @@ public:
 	}
 	bool eventFilter(QObject *object, QEvent *event)
 	{
-        if( dynamic_cast<Q3MultiLineEdit*>( object ) )
+        if( dynamic_cast<QPlainTextEdit*>( object ) )
 		{
 			if (event->type() == QEvent::KeyPress) 
 			{
@@ -199,7 +199,7 @@ void DynValueCell::setData( int role, const QVariant & value )
 	}else
 	{
 		QString str;
-		str.sprintf( "Invalid %s: '%s'", Any::getTypeName( t ), 
+		str = QString::asprintf( "Invalid %s: '%s'", Any::getTypeName( t ), 
 			val.data() );
 		QMessageBox::critical( tableWidget(), "Set Attribute", str, "&OK" );
 	}
@@ -222,10 +222,10 @@ DynValueEditor::DynValueEditor(QWidget* p, Spec::ObjectDef* def, Root::Object* o
 	setColumnCount( 1 );
 	setAlternatingRowColors( true );
 	setSelectionMode( QAbstractItemView::NoSelection );
-    horizontalHeader()->setMovable(false);
+    horizontalHeader()->setSectionsMovable(false);
     horizontalHeader()->setStretchLastSection(true);
-    verticalHeader()->setMovable(false);
-	verticalHeader()->setResizeMode ( QHeaderView::Interactive );
+    verticalHeader()->setSectionsMovable(false);
+	verticalHeader()->setSectionResizeMode ( QHeaderView::Interactive );
 	setEditTriggers( QAbstractItemView::AllEditTriggers );
 	/*
 	setTopMargin( 0 );
@@ -258,10 +258,10 @@ DynValueEditor::DynValueEditor(QWidget* p, Spec::ObjectDef* def, Root::Object* o
 	QStringList labels;
 	for( p2 = order.begin(); p2 != order.end(); ++p2, i++ )
 	{
-		str.sprintf( "%s (%s):", (*p2).first.data(), 
+		str = QString::asprintf( "%s (%s):", (*p2).first.data(), 
 			Root::Any::getTypeName( (*p2).second ) );
 		labels << str;
-		tmp = fm.width( str );
+		tmp = fm.horizontalAdvance( str );
 		if( tmp > w )
 			w = tmp;
 		setItem( i, 0, new DynValueCell( d_obj, (*p2).first, (*p2).second ) );
@@ -270,7 +270,7 @@ DynValueEditor::DynValueEditor(QWidget* p, Spec::ObjectDef* def, Root::Object* o
 	}
 	setVerticalHeaderLabels( labels );
 
-	// verticalHeader()->setResizeMode( QHeaderView::ResizeToContents );
+	// verticalHeader()->setSectionResizeMode( QHeaderView::ResizeToContents );
 	// setLeftMargin( w + w * 0.3 );
 	setItemDelegate( new DynValueCellDelegate( this ) );
 }
@@ -285,19 +285,19 @@ bool DynValueEditor::edit(QWidget * parent, Spec::ObjectDef * def, Root::Object 
 {
 	if( obj == 0 )
 		return false;
-	QDialog dlg( parent, "", true );
+	QDialog dlg( parent ); dlg.setModal( true );
 	QString str;
 	if( def )
-		str.sprintf( "Edit Attributes of %s '%s'", def->getClass().data(),
+		str = QString::asprintf( "Edit Attributes of %s '%s'", def->getClass().data(),
 			obj->getInstanceName().data() );
 	else
-		str.sprintf( "Edit Attributes of %s '%s'", obj->getClassName(),
+		str = QString::asprintf( "Edit Attributes of %s '%s'", obj->getClassName(),
 			obj->getInstanceName().data() );
-	dlg.setCaption( str );
+	dlg.setWindowTitle( str );
 
 
-	Q3VBoxLayout* top = new Q3VBoxLayout( &dlg, 5 );
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
+	QVBoxLayout* top = new QVBoxLayout( &dlg ); (void)(5 );
+	QHBoxLayout* buttons = new QHBoxLayout();
 
 	DynValueEditor* tv = new DynValueEditor( &dlg, def, obj );
 	top->addWidget( tv );

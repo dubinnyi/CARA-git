@@ -76,15 +76,15 @@ void ResidueParamView::draw( Canvas& v, const Allocation& a )
 			{
 				y = area->toTwip( val.d_mean + val.d_dev, a.getTop(), DimY );
 				c.drawLine( a.getLeft(), y, a.getRight(), y, d_clr );
-				str.sprintf( "+ %s", (*pos).data() );
+				str = QString::asprintf( "+ %s", (*pos).data() );
 				QFont f;
 				f.setPointSize( s_pointSize / TwipsPerPoint );
-				c.drawText( a.getLeft(), y, str, &f, d_clr );
+				c.drawText( a.getLeft(), y, str.toLatin1().constData(), &f, d_clr );
 
 				y = area->toTwip( val.d_mean - val.d_dev, a.getTop(), DimY  );
 				c.drawLine( a.getLeft(), y, a.getRight(), y, d_clr );
-				str.sprintf( "- %s", (*pos).data() );
-				c.drawText( a.getLeft(), y, str, &f, d_clr );
+				str = QString::asprintf( "- %s", (*pos).data() );
+				c.drawText( a.getLeft(), y, str.toLatin1().constData(), &f, d_clr );
 			}
 		}
 	}else if( d_type )
@@ -98,15 +98,15 @@ void ResidueParamView::draw( Canvas& v, const Allocation& a )
 			{
 				y = area->toTwip( val.d_mean + val.d_dev, a.getTop(), DimY );
 				c.drawLine( a.getLeft(), y, a.getRight(), y, d_clr );
-				str.sprintf( "+ %s", (*pos).first.data() );
+				str = QString::asprintf( "+ %s", (*pos).first.data() );
 				QFont f;
 				f.setPointSize( s_pointSize / TwipsPerPoint );
-				c.drawText( a.getLeft(), y, str, &f, d_clr );
+				c.drawText( a.getLeft(), y, str.toLatin1().constData(), &f, d_clr );
 
 				y = area->toTwip( val.d_mean - val.d_dev, a.getTop(), DimY  );
 				c.drawLine( a.getLeft(), y, a.getRight(), y, d_clr );
-				str.sprintf( "- %s", (*pos).first.data() );
-				c.drawText( a.getLeft(), y, str, &f, d_clr );
+				str = QString::asprintf( "- %s", (*pos).first.data() );
+				c.drawText( a.getLeft(), y, str.toLatin1().constData(), &f, d_clr );
 			}
 		}
 	}

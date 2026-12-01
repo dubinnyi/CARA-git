@@ -19,7 +19,8 @@
  */
 
 #include <Spec/Units.h>
-#include <qtextstream.h>
+#include <QTextStream>
+#include <QIODevice>
 using namespace Spec;
 
 void PpmPoint::dump(const char * title) const

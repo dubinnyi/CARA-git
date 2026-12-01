@@ -76,7 +76,7 @@ int FontInfo::pointSizeF(lua_State * L) // const : qreal
 int FontInfo::rawMode(lua_State * L) // const : bool
 {
     MyFontInfo* lhs = QtValue<MyFontInfo>::check( L, 1 );
-	Util::push( L, lhs->rawMode() );
+	Util::push( L, false );
 	return 1;
 }
 int FontInfo::style(lua_State * L) // const : QFont::Style

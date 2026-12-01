@@ -952,35 +952,35 @@ static QPixmap toXpm( Icon::Symbol s )
 	switch( s )
 	{
 	case Icon::FileOpen:
-		return fileopen;
+		return QPixmap( fileopen );
 	case Icon::FileSave:
-		return filesave;
+		return QPixmap( filesave );
 	case Icon::FileNew:
-		return filenew;
+		return QPixmap( filenew );
 	case Icon::EditCopy:
-		return editcopy;
+		return QPixmap( editcopy );
 	case Icon::EditCut:
-		return editcut;
+		return QPixmap( editcut );
 	case Icon::EditPaste:
-		return editpaste;
+		return QPixmap( editpaste );
 	case Icon::EditUndo:
-		return editundo;
+		return QPixmap( editundo );
 	case Icon::EditRedo:
-		return editredo;
+		return QPixmap( editredo );
 	case Icon::Help:
-		return help;
+		return QPixmap( help );
 	case Icon::Home:
-		return home;
+		return QPixmap( home );
 	case Icon::Pointer:
-		return pointer;
+		return QPixmap( pointer );
 	case Icon::Left:
-		return left_arrow;
+		return QPixmap( left_arrow );
 	case Icon::Right:
-		return right_arrow;
+		return QPixmap( right_arrow );
 	case Icon::Magnify:
-		return magnify;
+		return QPixmap( magnify );
 	default:
-		return empty;
+		return QPixmap( empty );
 	}
 }
 

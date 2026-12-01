@@ -25,10 +25,10 @@ using namespace Spec;
 #include <qdir.h> 
 #include <qmenubar.h>
 #include <qsplitter.h> 
-#include <q3vbox.h>
 #include <qcombobox.h> 
 #include <Gui/ListView.h> 
-#include <q3scrollview.h> 
+#include <QScrollArea>
+#include <QPageLayout> 
 #include <qcolordialog.h>
 #include <qfontdialog.h>
 #include <qdatastream.h>
@@ -653,7 +653,7 @@ private:
 
 ReportViewer::ReportViewer(Root::Agent* a,const Dlg::ContourParams& p,
 						   float ag, bool ac, bool fold, Repository* rep ):
-	Q3MainWindow( 0 ), d_legende(0), d_params( p ), d_title( 0 )
+	QMainWindow( 0 ), d_legende(0), d_params( p ), d_title( 0 )
 {
 	setAttribute( Qt::WA_DeleteOnClose );
 	d_gain = ag;
@@ -677,15 +677,15 @@ ReportViewer::ReportViewer(Root::Agent* a,const Dlg::ContourParams& p,
 	if( !g_bgClr.isValid() )
 		g_bgClr = ( Qt::white );
 
-	setCaption( "CARA Print Preview" );
+	setWindowTitle( "CARA Print Preview" );
 
 	d_focus = new FocusManager( nil, true );
 
-	d_scroller = new Q3ScrollView( this );
+	d_scroller = new QScrollArea( this );
 	setCentralWidget( d_scroller );
 	d_widget = new GlyphWidget( this, 
 		new Background( d_focus, g_bgClr, true ), 0, true );
-	d_scroller->addChild( d_widget );
+	d_scroller->setWidget( d_widget );
 
 	setPageSize( d_sup->d_pageSize );
 	d_widget->setFocusGlyph( d_focus );
@@ -732,7 +732,7 @@ void ReportViewer::hideEvent(QHideEvent * e)
 	d_rules.clear();
 	d_focus->setBody( 0 );
 	*/
-	Q3MainWindow::hideEvent( e );
+	QMainWindow::hideEvent( e );
 }
 
 void ReportViewer::showPlane( ViewAreaMdl* a, const Spector& specs, 
@@ -983,36 +983,36 @@ void ReportViewer::buildMenues()
 	Gui::Menu* menuFile = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuFile, this, "Save Settings...", SaveSettings, false );
 	Gui::Menu::item( menuFile, this, "Load Settings...", LoadSettings, false );
-	menuFile->insertSeparator();
+	menuFile->addSeparator();
     Gui::Menu::item( menuFile, this, Root::Action::FilePrint, Qt::CTRL+Qt::Key_P );
 	Gui::Menu::item( menuFile, this, "Export PDF...", ExportPdf, false );
 	Gui::Menu::item( menuFile, this, "Export SVG...", ExportSvg, false );
-	menuFile->insertSeparator();
-	menuFile->insertItem( "&Close", this, SLOT(close()), Qt::CTRL+Qt::Key_W );
-	menuBar()->insertItem( "&File", menuFile );
+	menuFile->addSeparator();
+	menuFile->addAction( "&Close", QKeySequence( Qt::CTRL+Qt::Key_W ), this, SLOT(close()) );
+	{ menuFile->setTitle( "&File" ); menuBar()->addMenu( menuFile ); }
 
 	Gui::Menu* menuEdit = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuEdit, this, Root::Action::EditCopy, Qt::CTRL+Qt::Key_C );
-	menuBar()->insertItem( "&Edit", menuEdit );
+	{ menuEdit->setTitle( "&Edit" ); menuBar()->addMenu( menuEdit ); }
 
 	Gui::Menu* menuView = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuView, this, "Set Display Page Size...", PageSize, false );
 	Gui::Menu::item( menuView, this, "Landscape Orientation", SetLandscape, true );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, this, "Set Frame Size...", FrameSize, false );
 	Gui::Menu::item( menuView, this, "Fit Frame to Page", FitToPage, false, Qt::CTRL+Qt::Key_Home );
 	Gui::Menu::item( menuView, this, "Set PPM Range...", PpmRange, false );
 	Gui::Menu::item( menuView, this, "Show Folded", ShowFolded, true );
 	Gui::Menu::item( menuView, this, "Set Frame Line Color...", FrameColor, false );
 	Gui::Menu::item( menuView, this, "Set Frame Line Width...", FrameWidth, false );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, this, "Set Contour Parameters...", ContourParams, false );
 	Gui::Menu::item( menuView, this, "Auto Contour Level", AutoContour, true );
 	Gui::Menu::item( menuView, this, "Set Auto Contour Gain...", AutoGain, false );
 	Gui::Menu::item( menuView, this, "Set Positive Color...", PosColor, false );
 	Gui::Menu::item( menuView, this, "Set Negative Color...", NegColor, false );
 	Gui::Menu::item( menuView, this, "Set Contour Line Width...", SetWidth, false );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, this, "Set Ruler Font...", RulerFont, false );
 	Gui::Menu::item( menuView, this, "Set Ruler Color...", RulerColor, false );
 	Gui::Menu::item( menuView, this, "Set Ruler Resolution...", RulerMajor, false );
@@ -1022,12 +1022,12 @@ void ReportViewer::buildMenues()
 	Gui::Menu::item( menuView, this, "Set Ruler Line Width...", RulerThick, false );
 	Gui::Menu::item( menuView, this, "Show Center Line", ShowCenter, true );
 	Gui::Menu::item( menuView, this, "Set Center Line Color...", CenterColor, false );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, this, "Show Title", ShowTitle, true );
 	Gui::Menu::item( menuView, this, "Set Title Text...", TitleText, false );
 	Gui::Menu::item( menuView, this, "Set Title Font...", TitleFont, false );
 	Gui::Menu::item( menuView, this, "Set Title Color...", TitleColor, false );
-	menuBar()->insertItem( "&View", menuView );
+	{ menuView->setTitle( "&View" ); menuBar()->addMenu( menuView ); }
 
 	Gui::Menu* menuPeaks = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuPeaks, this, "Show Peaks", PeakShow, true );
@@ -1036,7 +1036,7 @@ void ReportViewer::buildMenues()
 	Gui::Menu::item( menuPeaks, this, "Set Peak Line Width...", PeakWidth, false );
 	Gui::Menu::item( menuPeaks, this, "Set Label Offset...", PeakOff, false );
 	Gui::Menu::item( menuPeaks, this, "Set Label Angle...", PeakAngle, false );
-	menuBar()->insertItem( "&Peaks", menuPeaks );
+	{ menuPeaks->setTitle( "&Peaks" ); menuBar()->addMenu( menuPeaks ); }
 
 	Gui::Menu* menuSpins = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuSpins, this, "Show Spins", SpinShow, true );
@@ -1047,27 +1047,27 @@ void ReportViewer::buildMenues()
 	Gui::Menu::item( menuSpins, this, "Set Label Offset...", SpinOff, false );
 	Gui::Menu::item( menuSpins, this, "Set Label Angle...", SpinAngle, false );
 	Gui::Menu* sub = new Gui::Menu( menuBar() );
-	menuSpins->insertItem( "Show Labels", sub );
+	{ sub->setTitle( "Show Labels" ); menuSpins->addMenu( sub ); }
 	int i;
 	for( i = SpinPointView::None; i < SpinPointView::End; i++ )
 	{
 		Gui::Menu::item( sub, this, SpinPointView::menuText[ i ], 
 			ViewSpinLabels, true )->addParam( short( i ) );
 	}
-	menuBar()->insertItem( "&Spins", menuSpins );
+	{ menuSpins->setTitle( "&Spins" ); menuBar()->addMenu( menuSpins ); }
 
 	Gui::Menu* menuLinks = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuLinks, this, "Clear Links", LinkClear, false );
 	Gui::Menu::item( menuLinks, this, "Add Link...", LinkAdd, false );
-	menuLinks->insertSeparator();
+	menuLinks->addSeparator();
 	Gui::Menu::item( menuLinks, this, "Set Link Color...", LinkColor, false );
 	Gui::Menu::item( menuLinks, this, "Set Link Width...", LinkThick, false );
 	Gui::Menu::item( menuLinks, this, "Show Vertical", LinkVerti, true );
-	menuBar()->insertItem( "&Links", menuLinks );
+	{ menuLinks->setTitle( "&Links" ); menuBar()->addMenu( menuLinks ); }
 
 	Gui::Menu* menuHelp = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuHelp, this, Root::Action::HelpAbout );
-	menuBar()->insertItem( "&?", menuHelp );
+	{ menuHelp->setTitle( "&?" ); menuBar()->addMenu( menuHelp ); }
 
 	d_pop = new Gui::Menu( this );
 	sub = new Gui::Menu( d_pop );
@@ -1077,7 +1077,7 @@ void ReportViewer::buildMenues()
 	Gui::Menu::item( sub, this, "Set Peak Line Width...", PeakWidth, false );
 	Gui::Menu::item( sub, this, "Set Label Offset...", PeakOff, false );
 	Gui::Menu::item( sub, this, "Set Label Angle...", PeakAngle, false );
-	d_pop->insertItem( "Peaks", sub );
+	{ sub->setTitle( "Peaks" ); d_pop->addMenu( sub ); }
 	sub = new Gui::Menu( d_pop );
 	Gui::Menu::item( sub, this, "Show Spins", SpinShow, true );
 	Gui::Menu::item( sub, this, "Set Spin Font...", SpinFont, false );
@@ -1087,32 +1087,32 @@ void ReportViewer::buildMenues()
 	Gui::Menu::item( sub, this, "Set Label Offset...", SpinOff, false );
 	Gui::Menu::item( sub, this, "Set Label Angle...", SpinAngle, false );
 	Gui::Menu* sub2 = new Gui::Menu( menuBar() );
-	sub->insertItem( "Show Labels", sub2 );
+	{ sub2->setTitle( "Show Labels" ); sub->addMenu( sub2 ); }
 	for( i = SpinPointView::None; i < SpinPointView::End; i++ )
 	{
 		Gui::Menu::item( sub2, this, SpinPointView::menuText[ i ], 
 			ViewSpinLabels, true )->addParam( short( i ) );
 	}
-	d_pop->insertItem( "Spins", sub );
+	{ sub->setTitle( "Spins" ); d_pop->addMenu( sub ); }
 	sub = new Gui::Menu( d_pop );
 	Gui::Menu::item( sub, this, "Clear Links", LinkClear, false );
 	Gui::Menu::item( sub, this, "Add Link...", LinkAdd, false );
 	Gui::Menu::item( sub, this, "Set Link Color...", LinkColor, false );
 	Gui::Menu::item( sub, this, "Set Link Width...", LinkThick, false );
 	Gui::Menu::item( sub, this, "Show Vertical", LinkVerti, true );
-	d_pop->insertItem( "Links", sub );
-	d_pop->insertSeparator();
+	{ sub->setTitle( "Links" ); d_pop->addMenu( sub ); }
+	d_pop->addSeparator();
 	Gui::Menu::item( d_pop, this, "Set Frame Size...", FrameSize, false );
 	Gui::Menu::item( d_pop, this, "Fit Frame to Page", FitToPage, false );
 	Gui::Menu::item( d_pop, this, "Set PPM Range...", PpmRange, false );
 	Gui::Menu::item( d_pop, this, "Set Frame Line Color...", FrameColor, false );
 	Gui::Menu::item( d_pop, this, "Set Frame Line Width...", FrameWidth, false );
-	d_pop->insertSeparator();
+	d_pop->addSeparator();
 	Gui::Menu::item( d_pop, this, "Set Contour Parameters...", ContourParams, false );
 	Gui::Menu::item( d_pop, this, "Set Positive Color...", PosColor, false );
 	Gui::Menu::item( d_pop, this, "Set Negative Color...", NegColor, false );
 	Gui::Menu::item( d_pop, this, "Set Contour Line Width...", SetWidth, false );
-	d_pop->insertSeparator();
+	d_pop->addSeparator();
 	Gui::Menu::item( d_pop, this, "Set Ruler Font...", RulerFont, false );
 	Gui::Menu::item( d_pop, this, "Set Ruler Color...", RulerColor, false );
 	Gui::Menu::item( d_pop, this, "Set Ruler Resolution...", RulerMajor, false );
@@ -1143,7 +1143,7 @@ int ReportViewer::selectLayer()
 	QString str;
     for( int i = 0; i < int(d_strips[0].d_cv.size()); i++ )
 	{
-		str.sprintf( "&%d %s", i, d_strips[0].d_cv[ i ]->getModel()->getSpectrum()->getName() );
+		str = QString::asprintf(  "&%d %s", i, d_strips[0].d_cv[ i ]->getModel()->getSpectrum()->getName()  );
 		l[ i ] = str.toLatin1();
 	}
 	return Dlg::getOption( this, l, "Select Overlay Layer", 0 );
@@ -1195,11 +1195,11 @@ void ReportViewer::handleFilePrint(Action& a)
 	Printer print( tmp );
 	print.setPageSize( d_sup->d_pageSize );
 	if( d_sup->d_landscape )
-		print.setOrientation( QPrinter::Landscape );
+		print.setPageOrientation( QPageLayout::Landscape );
 	else
-		print.setOrientation( QPrinter::Portrait );
+		print.setPageOrientation( QPageLayout::Portrait );
 	QString str;
-	str.sprintf( "%s %s", AidaApplication::s_appName, AidaApplication::s_release );
+	str = QString::asprintf(  "%s %s", AidaApplication::s_appName, AidaApplication::s_release  );
 	print.setPrintProgram( str );
 	print.setCreator( str ); // RISK
 	print.setDocName( d_titleText.data() ); // RISK
@@ -1208,7 +1208,7 @@ void ReportViewer::handleFilePrint(Action& a)
 	// print.setOutputFormat(QPrinter::NativeFormat);
 	// Wenn man das hier explizit setzt, strzt es immer.
 #else
-    print.setOutputFormat(QPrinter::PostScriptFormat);
+    print.setOutputFormat(QPrinter::NativeFormat);
 #endif
     // Strzt print.setOutputFileName("*.ps");
 
@@ -1236,8 +1236,7 @@ void ReportViewer::handlePageSize(Action & a)
 		l.append( Printer::s_sizeNames[ i++ ] ); 
 
 	bool ok;
-	QString res = QInputDialog::getItem( "Set Display Page Size", "Select a page size:", 
-		l, d_sup->d_pageSize, false, &ok, this );
+	QString res = QInputDialog::getItem( this, "Set Display Page Size", "Select a page size:", l, d_sup->d_pageSize, false, &ok );
 	if( !ok )
 		return;
 
@@ -1357,9 +1356,7 @@ void ReportViewer::handleFrameWidth(Action & a)
 {
 	ACTION_ENABLED_IF( a, true );
 	bool ok;
-	int v = QInputDialog::getInteger( "Set Frame Line Width", 
-		"Enter a value in TWIP (1/1440 Inch):", d_frame->getThickness(), 
-		1, 999999, 1, &ok, this );
+	int v = QInputDialog::getInt( this, "Set Frame Line Width", "Enter a value in TWIP (1/1440 Inch):", d_frame->getThickness(), 1, 999999, 1, &ok );
 	if( !ok )
 		return;
 	d_sup->d_frameLw = v;
@@ -1374,9 +1371,7 @@ void ReportViewer::handleSetWidth(Action & a)
 	ACTION_ENABLED_IF( a, d_strips[0].d_cv[0] );
 
 	bool ok;
-	int v = QInputDialog::getInteger( "Set Contour Line Width", 
-		"Enter a value in TWIP (1/1440 Inch):", d_strips[0].d_cv[0]->getWidth(), 
-		0, 1440, 1, &ok, this );
+	int v = QInputDialog::getInt( this, "Set Contour Line Width", "Enter a value in TWIP (1/1440 Inch):", d_strips[0].d_cv[0]->getWidth(), 0, 1440, 1, &ok );
 	if( !ok )
 		return;
 	d_sup->d_contLw = v;
@@ -1463,9 +1458,7 @@ void ReportViewer::handlePeakWidth(Action & a)
 {
 	ACTION_ENABLED_IF( a, !d_peaks.isNull() );
 	bool ok;
-	int v = QInputDialog::getInteger( "Set Peak Line Width", 
-		"Enter a value in TWIP (1/1440 Inch) or 0:", d_peaks->getWidth(), 
-		0, 999999, 1, &ok, this );
+	int v = QInputDialog::getInt( this, "Set Peak Line Width", "Enter a value in TWIP (1/1440 Inch) or 0:", d_peaks->getWidth(), 0, 999999, 1, &ok );
 	if( !ok )
 		return;
 	d_sup->d_peakLw = v;
@@ -1476,9 +1469,7 @@ void ReportViewer::handlePeakOff(Action & a)
 {
 	ACTION_ENABLED_IF( a, !d_peaks.isNull() );
 	bool ok;
-	int v = QInputDialog::getInteger( "Set Label Offset", 
-		"Enter a value in TWIP (1/1440 Inch) or 0:", d_peaks->getOff(), 
-		0, 999999, 1, &ok, this );
+	int v = QInputDialog::getInt( this, "Set Label Offset", "Enter a value in TWIP (1/1440 Inch) or 0:", d_peaks->getOff(), 0, 999999, 1, &ok );
 	if( !ok )
 		return;
 	d_sup->d_peakOff = v;
@@ -1489,9 +1480,7 @@ void ReportViewer::handlePeakAngle(Action & a)
 {
 	ACTION_ENABLED_IF( a, !d_peaks.isNull() );
 	bool ok;
-	int v = QInputDialog::getInteger( "Set Peak Angle", 
-		"Enter a value between 0 and 359 degree:", d_peaks->getAngle(), 
-		0, 359, 1, &ok, this );
+	int v = QInputDialog::getInt( this, "Set Peak Angle", "Enter a value between 0 and 359 degree:", d_peaks->getAngle(), 0, 359, 1, &ok );
 	if( !ok )
 		return;
 	d_sup->d_peakAng = v;
@@ -1538,9 +1527,7 @@ void ReportViewer::handleSpinWidth(Action & a)
 {
 	ACTION_ENABLED_IF( a, !d_strips[0].d_spins.isNull() );
 	bool ok;
-	int v = QInputDialog::getInteger( "Set Spin Line Width", 
-		"Enter a value in TWIP (1/1440 Inch) or 0:", d_strips[0].d_spins->getWidth(), 
-		0, 999999, 1, &ok, this );
+	int v = QInputDialog::getInt( this, "Set Spin Line Width", "Enter a value in TWIP (1/1440 Inch) or 0:", d_strips[0].d_spins->getWidth(), 0, 999999, 1, &ok );
 	if( !ok )
 		return;
 	d_sup->d_spinLw = v;
@@ -1553,9 +1540,7 @@ void ReportViewer::handleSpinOff(Action & a)
 {
 	ACTION_ENABLED_IF( a, !d_strips[0].d_spins.isNull() );
 	bool ok;
-	int v = QInputDialog::getInteger( "Set Label Offset", 
-		"Enter a value in TWIP (1/1440 Inch) or 0:", d_strips[0].d_spins->getOff(), 
-		0, 999999, 1, &ok, this );
+	int v = QInputDialog::getInt( this, "Set Label Offset", "Enter a value in TWIP (1/1440 Inch) or 0:", d_strips[0].d_spins->getOff(), 0, 999999, 1, &ok );
 	if( !ok )
 		return;
 	d_sup->d_spinOff = v;
@@ -1568,9 +1553,7 @@ void ReportViewer::handleSpinAngle(Action & a)
 {
 	ACTION_ENABLED_IF( a, !d_strips[0].d_spins.isNull() );
 	bool ok;
-	int v = QInputDialog::getInteger( "Set Spin Angle", 
-		"Enter a value between 0 and 359 degree:", d_strips[0].d_spins->getAngle(), 
-		0, 359, 1, &ok, this );
+	int v = QInputDialog::getInt( this, "Set Spin Angle", "Enter a value between 0 and 359 degree:", d_strips[0].d_spins->getAngle(), 0, 359, 1, &ok );
 	if( !ok )
 		return;
 	d_sup->d_spinAng = v;
@@ -1616,9 +1599,7 @@ void ReportViewer::handleRulerThick(Action & a)
 {
 	ACTION_ENABLED_IF( a, true );
 	bool ok;
-	int v = QInputDialog::getInteger( "Set Ruler Line Width", 
-		"Enter a value in TWIP (1/1440 Inch):", d_ruler->getThick(), 
-		1, 999999, 1, &ok, this );
+	int v = QInputDialog::getInt( this, "Set Ruler Line Width", "Enter a value in TWIP (1/1440 Inch):", d_ruler->getThick(), 1, 999999, 1, &ok );
 	if( !ok )
 		return;
 	d_sup->d_rulLw = v;
@@ -1651,10 +1632,8 @@ void ReportViewer::handleCenterColor(Action & a)
 void ReportViewer::handleLinkAdd(Action & a)
 {
 	ACTION_ENABLED_IF( a, d_legende );
-	bool ok	= FALSE;
-	QString res	= QInputDialog::getText( "Add Link for Label", 
-		"Please	enter a label:", QLineEdit::Normal, 
-		"", &ok, this );
+	bool ok	= false;
+	QString res	= QInputDialog::getText( this, "Add Link for Label", "Please	enter a label:", QLineEdit::Normal, "", &ok );
 	if( !ok )
 		return;
 	Root::SymbolString s = res.toLatin1();
@@ -1692,9 +1671,7 @@ void ReportViewer::handleLinkThick(Action & a)
 {
 	ACTION_ENABLED_IF( a, d_legende && d_strips[ 0 ].d_links );
 	bool ok;
-	int v = QInputDialog::getInteger( "Set Links Line Width", 
-		"Enter a value in TWIP (1/1440 Inch):", d_strips[ 0 ].d_links->getThick(), 
-		1, 999999, 1, &ok, this );
+	int v = QInputDialog::getInt( this, "Set Links Line Width", "Enter a value in TWIP (1/1440 Inch):", d_strips[ 0 ].d_links->getThick(), 1, 999999, 1, &ok );
 	if( !ok )
 		return;
 	d_sup->d_linkLw = v;
@@ -1773,7 +1750,7 @@ void ReportViewer::handleSaveSettings(Action & a)
 
 	QFileInfo info( fileName );
 
-	if( info.extension( false ).upper() != "INI" )
+	if( info.suffix().toUpper() != "INI" )
 		fileName += ".ini";
 	info.setFile( fileName );
 	if( info.exists() )
@@ -1783,11 +1760,11 @@ void ReportViewer::handleSaveSettings(Action & a)
 			"&OK", "&Cancel" ) != 0 )
 			return;
 	}
-	Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+	Root::AppAgent::setCurrentDir( info.absolutePath() );
 
 	try
 	{
-		d_sup->save2( fileName );
+		d_sup->save2( QFile::encodeName( fileName ).constData() );
 	}catch( Root::Exception& e )
 	{
 		QMessageBox::critical( this, "Save Settings", e.what(), "OK" ); 
@@ -1813,7 +1790,7 @@ void ReportViewer::handleLoadSettings(Action & a)
         if( fileName.toLower().endsWith( ".set" ) )
             d_sup->load( QFile::encodeName( fileName ).constData() );
         else
-            d_sup->load2( fileName );
+            d_sup->load2( QFile::encodeName( fileName ).constData() );
 		int i;
         for( i = 0; i < int(d_strips.size()); i++ )
 		{
@@ -1937,12 +1914,11 @@ void ReportViewer::handleTitleColor(Action & a)
 void ReportViewer::handleTitleText(Action & a)
 {
 	ACTION_ENABLED_IF( a, d_title );
-	bool ok	= FALSE;
-	QString res	= QInputDialog::getText( "Set Title", 
-		"Please	enter a text:", QLineEdit::Normal, d_titleText.data(), &ok, this );
+	bool ok	= false;
+	QString res	= QInputDialog::getText( this, "Set Title", "Please	enter a text:", QLineEdit::Normal, d_titleText.data(), &ok );
 	if( !ok )
 		return;
-	res = res.stripWhiteSpace();
+	res = res.trimmed();
 	d_sup->d_showTitle = !res.isEmpty();
 	d_titleText = res.toLatin1();
 	setTitle();
@@ -1980,11 +1956,10 @@ void ReportViewer::handleAutoGain(Action & a)
 {
 	ACTION_ENABLED_IF( a, true );
 
-	bool ok	= FALSE;
+	bool ok	= false;
 	QString res;
-	res.sprintf( "%0.2f", d_gain );
-	res	= QInputDialog::getText( "Set Auto Gain", 
-		"Please	enter a positive factor:", QLineEdit::Normal, res, &ok, this );
+	res = QString::asprintf(  "%0.2f", d_gain  );
+	res	= QInputDialog::getText( this, "Set Auto Gain", "Please	enter a positive factor:", QLineEdit::Normal, res, &ok );
 	if( !ok )
 		return;
 	float f = res.toFloat( &ok );
@@ -2054,7 +2029,7 @@ void ReportViewer::handleExportPdf(Action& a)
 	if( info.suffix().toUpper() != "PDF" )
 		fileName += ".pdf";
 	info.setFile( fileName );
-	Root::AppAgent::setCurrentDir( info.absolutePath().toLatin1() );
+	Root::AppAgent::setCurrentDir( info.absolutePath() );
 
 	Root::Ref<Glyph> tmp = d_focus->getBody();
 	d_focus->setBody( nil );
@@ -2064,11 +2039,11 @@ void ReportViewer::handleExportPdf(Action& a)
 
 	print.setPageSize( d_sup->d_pageSize );
 	if( d_sup->d_landscape )
-		print.setOrientation( QPrinter::Landscape );
+		print.setPageOrientation( QPageLayout::Landscape );
 	else
-		print.setOrientation( QPrinter::Portrait );
+		print.setPageOrientation( QPageLayout::Portrait );
 	QString str;
-	str.sprintf( "%s %s", AidaApplication::s_appName, AidaApplication::s_release );
+	str = QString::asprintf(  "%s %s", AidaApplication::s_appName, AidaApplication::s_release  );
 	print.setPrintProgram( str );
 	print.setCreator( str ); // RISK
 	print.setDocName( d_titleText.data() ); // RISK
@@ -2094,15 +2069,14 @@ void ReportViewer::handleExportSvg(Action& a)
 	if( info.suffix().toUpper() != "SVG" )
 		fileName += ".svg";
 	info.setFile( fileName );
-	Root::AppAgent::setCurrentDir( info.absolutePath().toLatin1() );
+	Root::AppAgent::setCurrentDir( info.absolutePath() );
 
 	Root::Ref<Glyph> tmp = d_focus->getBody();
 	d_focus->setBody( nil );
 	Picture print( tmp );
 	print.setPageSize( d_sup->d_pageSize );
 	print.setLandscape( d_sup->d_landscape );
-	print.print();
-	print.save( fileName, "svg" );
+	print.saveSvg( fileName );
 	d_focus->setBody( tmp );
 	d_widget->getViewport()->damageAll();
 }

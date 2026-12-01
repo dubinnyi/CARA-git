@@ -22,6 +22,7 @@
 #define SYNTAXHIGHLIGHTER_H
 
 #include <QSyntaxHighlighter>
+#include <QRegularExpression>
 
 namespace Lua
 {
@@ -40,7 +41,7 @@ namespace Lua
         enum { Idle, InComment, InLiteral };
         struct HighlightingRule
         {
-            QRegExp pattern;
+            QRegularExpression pattern;
             QTextCharFormat format;
             QByteArray name;
         };

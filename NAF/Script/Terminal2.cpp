@@ -335,14 +335,14 @@ void Terminal2::handlePrintStack()
 	QByteArray str;
 	QTextStream out( &str, QIODevice::WriteOnly );
 	const int top = lua_gettop( d_lua->getCtx() );
-	out << "*** Lua Internal Stack:" << endl;
+	out << "*** Lua Internal Stack:" << Qt::endl;
 	if( top == 0 )
-		out << "empty" << endl;
+		out << "empty" << Qt::endl;
 	else
 	{
 		for( int n = 1; n <= top; n++ )
 		{
-			out << "* Level " << n << ": (" << d_lua->getTypeName( n ) << ") " << d_lua->getValueString( n ) << endl;
+			out << "* Level " << n << ": (" << d_lua->getTypeName( n ) << ") " << d_lua->getValueString( n ) << Qt::endl;
 		}
 	}
 	qDebug() << str;

@@ -460,16 +460,16 @@ void FourDScopeAgent::createPopup()
 	Gui::Menu::item( menuPeaks, this, "&Label Peak...", LabelPlPeak, false );
 	Gui::Menu::item( menuPeaks, this, "&Delete Peaks", DeletePlPeaks, false );
 	Gui::Menu::item( menuPeaks, this, "&Edit Attributes...", EditPlPeakAtts, false );
-	menuPeaks->insertSeparator();
+	menuPeaks->addSeparator();
 	Gui::Menu::item( menuPeaks, this, "&Open Peaklist...", OpenPeakList, false );
 
 	Gui::Menu::item( d_popPlane, this, "Hold Reference", HoldReference, true );
 	Gui::Menu::item( d_popPlane, this, "Add Vertical Ruler", AddRulerHori, false );
 	Gui::Menu::item( d_popPlane, this, "Add Horizontal Ruler", AddRulerVerti, false );
 	Gui::Menu::item( d_popPlane, this, "Remove All Rulers", RemoveAllRulers, false );
-	d_popPlane->insertItem( "Select Spectrum", d_popSpec2D );
-	d_popPlane->insertItem( "Peaks", menuPeaks );
-	d_popPlane->insertSeparator();
+	{ d_popSpec2D->setTitle( "Select Spectrum" ); d_popPlane->addMenu( d_popSpec2D ); }
+	{ menuPeaks->setTitle( "Peaks" ); d_popPlane->addMenu( menuPeaks ); }
+	d_popPlane->addSeparator();
     Gui::Menu::item( d_popPlane, this, "&Pick New System", PickSystem, false );
     Gui::Menu::item( d_popPlane, this, "Propose System...", ProposePeak, false );
     Gui::Menu::item( d_popPlane, this, "Extend Horizontally...", PickHori, false );
@@ -489,15 +489,15 @@ void FourDScopeAgent::createPopup()
 	Gui::Menu::item( menuAtts, this, "Horizontal System...", EditAttsSysH, false );
 	Gui::Menu::item( menuAtts, this, "Vertical System...", EditAttsSysV, false );
 	Gui::Menu::item( menuAtts, this, "Spin Link...", EditAttsLink, false );
-	d_popPlane->insertItem( "&Edit Attributes", menuAtts );
+	{ menuAtts->setTitle( "&Edit Attributes" ); d_popPlane->addMenu( menuAtts ); }
 
-	d_popPlane->insertSeparator();
+	d_popPlane->addSeparator();
     Gui::Menu::item( d_popPlane, this, "Un-Alias Peaks", DeleteAliasPeak, false );
     Gui::Menu::item( d_popPlane, this, "Delete Peaks", DeletePeak, false );
     Gui::Menu::item( d_popPlane, this, "Delete Spin Links", DeleteLinks, false );
     Gui::Menu::item( d_popPlane, this, "Delete Horizontal Spin", DeleteSpinX, false );
 	Gui::Menu::item( d_popPlane, this, "Delete Vertical Spin", DeleteSpinY, false );
-	d_popPlane->insertSeparator();
+	d_popPlane->addSeparator();
 
     // Gui::Menu::item( d_popPlane, this, "Forward", Forward, false );
 	Gui::Menu::item( d_popPlane, this, "Set Peak Width...", SetWidth, false );
@@ -508,9 +508,9 @@ void FourDScopeAgent::createPopup()
 
 	d_popOrtho = new Gui::Menu();
 
-	d_popOrtho->insertItem( "Select Spectrum", d_popSpec4D );
-	d_popOrtho->insertItem( "Peaks", menuPeaks );
-	d_popOrtho->insertSeparator();
+	{ d_popSpec4D->setTitle( "Select Spectrum" ); d_popOrtho->addMenu( d_popSpec4D ); }
+	{ menuPeaks->setTitle( "Peaks" ); d_popOrtho->addMenu( menuPeaks ); }
+	d_popOrtho->addSeparator();
     Gui::Menu::item( d_popOrtho, this, "&Pick Spins", PickSpin4D, false );
     Gui::Menu::item( d_popOrtho, this, "Pick Labels...", PickLabel4D, false );
     Gui::Menu::item( d_popOrtho, this, "Extend Horizontally...", PickHori4D, false );
@@ -520,7 +520,7 @@ void FourDScopeAgent::createPopup()
     Gui::Menu::item( d_popOrtho, this, "&Move Spin Aliasses", MoveSpinAlias4D, false );
     Gui::Menu::item( d_popOrtho, this, "Label Spins...", LabelSpin4D, false );
     Gui::Menu::item( d_popOrtho, this, "Set Link Params...", SetLinkParams4D, false );
-    d_popOrtho->insertSeparator();
+    d_popOrtho->addSeparator();
     Gui::Menu::item( d_popOrtho, this, "&Delete Spins", DeleteSpins4D, false ); // TODO: Delete X und Y
     Gui::Menu::item( d_popOrtho, this, "Delete Horizontal Spin", DeleteSpinX4D, false );
 	Gui::Menu::item( d_popOrtho, this, "Delete Vertical Spin", DeleteSpinY4D, false );
@@ -531,8 +531,8 @@ void FourDScopeAgent::createPopup()
 	Gui::Menu::item( menuAtts, this, "Vertical Spin...", EditAttsSpinY4D, false );
 	Gui::Menu::item( menuAtts, this, "System...", EditAttsSys4D, false );
 	Gui::Menu::item( menuAtts, this, "Spin Link...", EditAttsLink4D, false );
-	d_popOrtho->insertItem( "&Edit Attributes", menuAtts );
-	d_popOrtho->insertSeparator();
+	{ menuAtts->setTitle( "&Edit Attributes" ); d_popOrtho->addMenu( menuAtts ); }
+	d_popOrtho->addSeparator();
 	Gui::Menu::item( d_popOrtho, this, "Set Peak Width...", SetWidth, false );
 	Gui::Menu::item( d_popOrtho, this, "Show 4D Plane", Show4dPlane, true );
     Gui::Menu::item( d_popOrtho, this, "Show Path Simulation...", ShowPathSim, false );
@@ -763,9 +763,9 @@ int FourDScopeAgent::selectLayer()
 	for( int i = 0; i < d_plane.d_ol.size(); i++ )
 	{
 		if( d_plane.d_ol[ i ].d_spec )
-			str.sprintf( "&%d %s", i, d_plane.d_ol[ i ].d_spec->getName() );
+			str = QString::asprintf(  "&%d %s", i, d_plane.d_ol[ i ].d_spec->getName()  );
 		else
-			str.sprintf( "&%d <empty>", i );
+			str = QString::asprintf(  "&%d <empty>", i  );
 		l[ i + 1 ] = str.toLatin1();
 	}
 	int c = Dlg::getOption( MW, l, 
@@ -1125,9 +1125,7 @@ bool FourDScopeAgent::askToClosePeaklist()
 bool FourDScopeAgent::savePeakList()
 {
 	bool ok;
-	QString res = QInputDialog::getText( "Name Peaklist", 
-		"Please enter a unique short name:", QLineEdit::Normal, 
-		d_pl->getName().data(), &ok, MW );
+	QString res = QInputDialog::getText( MW, "Name Peaklist", "Please enter a unique short name:", QLineEdit::Normal, d_pl->getName().data(), &ok );
 	if( !ok )
 		return false;
 	if( res.isEmpty() || d_pro->findPeakList( res.toLatin1() ) != 0 )	
@@ -1438,15 +1436,15 @@ void FourDScopeAgent::updatePlaneLabel()
 		spec = d_spec4D;
 	QString str;
     if( spec == 0 )
-        str.sprintf( " %d <empty>", d_aol );
+        str = QString::asprintf(  " %d <empty>", d_aol  );
 	else if( d_plane.d_ol.size() > 1 )
-        str.sprintf( " %d %s  %s / %s", d_aol, spec->getName(), spec->getDimName( DimX ),
-                     spec->getDimName( DimY ) );
+        str = QString::asprintf(  " %d %s  %s / %s", d_aol, spec->getName(), spec->getDimName( DimX ),
+                     spec->getDimName( DimY )  );
     else
-		str.sprintf( " %s  %s / %s", spec->getName(), spec->getDimName( DimX ),
-			spec->getDimName( DimY ) );
+		str = QString::asprintf(  " %s  %s / %s", spec->getName(), spec->getDimName( DimX ),
+			spec->getDimName( DimY )  );
 	d_plane.d_viewer->getViews()->replace( LABEL1,
-		new Lexi::Label( str, nil, 
+		new Lexi::Label( str.toLatin1().constData(), nil, 
 		(d_show4DPlane)?g_clrSlice4D:d_plane.d_tuples->getColor(),
 		Lexi::AlignLeft, Lexi::AlignTop ) );
 }
@@ -1622,9 +1620,9 @@ void FourDScopeAgent::setPeakList(PeakList * pl)
 		d_plane.d_pp->setPeakSpace( d_pl );
         d_ortho.d_pp->setPeakSpace( d_pl );
         QString str;
-		str.sprintf( "%dD %s", d_pl->getDimCount(), pl->getName().data() );
+		str = QString::asprintf(  "%dD %s", d_pl->getDimCount(), pl->getName().data()  );
 		d_plane.d_viewer->getViews()->replace( LABEL3,
-			new Lexi::Label( str, nil, 
+			new Lexi::Label( str.toLatin1().constData(), nil, 
 			d_plane.d_peaks->getColor(), 
 			Lexi::AlignLeft, Lexi::AlignBottom ) );
 	}else
@@ -1786,8 +1784,8 @@ void FourDScopeAgent::notifyCursor(bool plane)
 	QString str;
     QTextStream ts( &str, QIODevice::WriteOnly );
 
-	ts.setf( QTextStream::fixed );
-	ts.precision( 3 ); // drei Stellen
+	ts.setRealNumberNotation( QTextStream::FixedNotation );
+	ts.setRealNumberPrecision( 3  ); // drei Stellen
 
 	ts <<  "Cursor:  ";
 
@@ -1817,8 +1815,8 @@ void FourDScopeAgent::notifyCursor(bool plane)
 			val = getSpec()->getAt( p, d_folding, d_folding );
 		}else 
 			val = d_spec4D->getAt( d_cursor, d_folding, d_folding );
-		ts.setf( QTextStream::showpos );
-		ts.precision( 0 );
+		ts.setNumberFlags( ts.numberFlags() | QTextStream::ForceSign );
+		ts.setRealNumberPrecision( 0  );
 		ts << "Level=" << val;
 	}catch( ... )
 	{
@@ -1835,7 +1833,7 @@ void FourDScopeAgent::notifyCursor(bool plane)
 		str += ",  ";
 		str += tmp.data();
 	}
-	Lexi::ShowStatusMessage msg( str );
+	Lexi::ShowStatusMessage msg( str.toLatin1().constData() );
 	traverseUp( msg );
 }
 
@@ -1946,9 +1944,9 @@ void FourDScopeAgent::updateRef()
 		char buf[ 64 ];
 		d_plane.d_tuples->formatLabel( buf, sizeof( buf ), d_ref );
 		QString str;
-		str.sprintf( "Reference: %s", buf );
+		str = QString::asprintf(  "Reference: %s", buf  );
 		d_plane.d_viewer->getViews()->replace( LABEL2,
-			new Lexi::Label( str, nil, g_clrLabel, 
+			new Lexi::Label( str.toLatin1().constData(), nil, g_clrLabel, 
 				Lexi::AlignRight, Lexi::AlignTop ) );
 	}else
 		d_plane.d_viewer->getViews()->replace( LABEL2, 0 );
@@ -1975,14 +1973,14 @@ void FourDScopeAgent::selectCurSystem( bool force )
                                     SpinPointView::PairIdLabelSysOrResi, DimUndefined );
         str = buf;
         d_ortho.d_viewer->getViews()->replace( LABEL1,
-			new Lexi::Label( str, nil, g_clrSlice4D,
+			new Lexi::Label( str.toLatin1().constData(), nil, g_clrSlice4D,
 			Lexi::AlignLeft, Lexi::AlignTop ) );
 
-        str.sprintf( " %s/%s", d_spec4D->getDimName( DimW ),
-                     d_spec4D->getDimName( DimZ ) );
+        str = QString::asprintf(  " %s/%s", d_spec4D->getDimName( DimW ),
+                     d_spec4D->getDimName( DimZ )  );
 
 		d_ortho.d_viewer->getViews()->replace( LABEL2,
-			new Lexi::Label( str, nil, g_clrSlice4D,
+			new Lexi::Label( str.toLatin1().constData(), nil, g_clrSlice4D,
 			Lexi::AlignLeft, Lexi::AlignBottom ) );
 
 		d_ortho.d_mdl->setSys( d_cur[ DimX ]->getSystem() );
@@ -1999,10 +1997,8 @@ void FourDScopeAgent::handleSetResolution(Action & a)
 {
 	ACTION_ENABLED_IF( a, true );
 
-	bool ok	= FALSE;
-	int res	= QInputDialog::getInteger( "Set Resolution", 
-		"Please	enter the minimal number of pixels per sample:", 
-		d_resol, 1, 20, 1,	&ok, MW );
+	bool ok	= false;
+	int res	= QInputDialog::getInt( MW, "Set Resolution", "Please	enter the minimal number of pixels per sample:", d_resol, 1, 20, 1, &ok );
 	if( ok )
 	{
 		d_resol = res;
@@ -2542,10 +2538,8 @@ void FourDScopeAgent::handleAssign(Action & a)
 	SpinSystem* sys = tuple[ DimX ]->getSystem();
 	bool ok;
 	QString str;
-	str.sprintf( "Assignment for spin system %d:", sys->getId() );
-	int r = QInputDialog::getInteger( "Assign Strips", 
-		str, (sys->getAssig())?sys->getAssig()->getId():0, 
-		-999999, 999999, 1, &ok, MW );
+	str = QString::asprintf(  "Assignment for spin system %d:", sys->getId()  );
+	int r = QInputDialog::getInt( MW, "Assign Strips", str, (sys->getAssig())?sys->getAssig()->getId():0, -999999, 999999, 1, &ok );
 	if( !ok )
 		return;
 	Residue* res = d_pro->getSequence()->getResidue( r );
@@ -2602,8 +2596,7 @@ void FourDScopeAgent::handleSetSystemType(Action & a)
 			break;
 		}
 	bool ok;
-	QString res = QInputDialog::getItem( "Set System Type", "Select a spin system type:", 
-		l, cur, false, &ok, MW );
+	QString res = QInputDialog::getItem( MW, "Set System Type", "Select a spin system type:", l, cur, false, &ok );
 	if( !ok )
 		return;
 
@@ -3395,15 +3388,14 @@ void FourDScopeAgent::handleGotoSystem(Action & a)
 	QString id;
 	if( a.getParam( 0 ).isNull() )
 	{
-		bool ok	= FALSE;
-		id	= QInputDialog::getText( "Goto System", 
-			"Please	enter a spin system id:", QLineEdit::Normal, "", &ok, MW );
+		bool ok	= false;
+		id	= QInputDialog::getText( MW, "Goto System", "Please	enter a spin system id:", QLineEdit::Normal, "", &ok );
 		if( !ok )
 			return;
 	}else
 		id = a.getParam( 0 ).getCStr();
 
-	SpinSystem* sys = d_pro->getSpins()->findSystem( id );
+	SpinSystem* sys = d_pro->getSpins()->findSystem( id.toLatin1().constData() );
 	if( sys == 0 )
 	{
 		Lexi::ShowStatusMessage msg( "Goto System: unknown system" );
@@ -3816,15 +3808,14 @@ void FourDScopeAgent::handleGotoPeak(Action & a)
 	QString id;
 	if( a.getParam( 0 ).isNull() )
 	{
-		bool ok	= FALSE;
-		id	= QInputDialog::getText( "Goto Peak", 
-			"Please	enter a spin system id:",QLineEdit::Normal, "", &ok, MW );
+		bool ok	= false;
+		id	= QInputDialog::getText( MW, "Goto Peak", "Please	enter a spin system id:", QLineEdit::Normal, "", &ok );
 		if( !ok )
 			return;
 	}else
 		id = a.getParam( 0 ).getCStr();
 
-	SpinSystem* sys = d_pro->getSpins()->findSystem( id );
+	SpinSystem* sys = d_pro->getSpins()->findSystem( id.toLatin1().constData() );
 	if( sys == 0 )
 	{
 		Lexi::ShowStatusMessage msg( "Goto Peak: unknown system" );
@@ -3873,10 +3864,8 @@ void FourDScopeAgent::handleOverlayCount(Action & a)
 	Root::Index c;
 	if( a.getParam( 0 ).isNull() )
 	{
-		bool ok	= FALSE;
-		c = QInputDialog::getInteger( "Set Overlay Count", 
-			"Please	enter a positive number:", 
-			d_plane.d_ol.size(), 1, 9, 1, &ok, MW );
+		bool ok	= false;
+		c = QInputDialog::getInt( MW, "Set Overlay Count", "Please	enter a positive number:", d_plane.d_ol.size(), 1, 9, 1, &ok );
 		if( !ok )
 			return;
 	}else
@@ -3902,9 +3891,9 @@ void FourDScopeAgent::handleActiveOverlay(Action & a)
 		for( int i = 0; i < d_plane.d_ol.size(); i++ )
 		{
 			if( d_plane.d_ol[ i ].d_spec )
-				str.sprintf( "&%d %s", i, d_plane.d_ol[ i ].d_spec->getName() );
+				str = QString::asprintf(  "&%d %s", i, d_plane.d_ol[ i ].d_spec->getName()  );
 			else
-				str.sprintf( "&%d <empty>", i );
+				str = QString::asprintf(  "&%d <empty>", i  );
 			l[ i ] = str.toLatin1();
 		}
 		c = Dlg::getOption( MW, l, 
@@ -4136,7 +4125,7 @@ void FourDScopeAgent::handleComposeLayers(Action & a)
 			l.push_back( d_plane.d_ol[i].d_spec->getId() );
 	pl->setSpecs( l );
 	SpecBatchList dlg( MW, pl, d_pro );
-	dlg.setCaption( "Compose Layers" );
+	dlg.setWindowTitle( "Compose Layers" );
 	if( dlg.doit() && !pl->getSpecs().empty() )
 	{
 		const PeakList::SpecList& s = pl->getSpecs();
@@ -4379,9 +4368,8 @@ void FourDScopeAgent::handleLabelPlPeak(Action & a)
 	ACTION_ENABLED_IF( a, d_pl && d_plane.d_peaks->getSel().size() == 1 );
 
 	Root::Index peak = ( *d_plane.d_peaks->getSel().begin() );
-	bool ok	= FALSE;
-	QString res	= QInputDialog::getText( "Set Peak Label", 
-		"Please	enter a label:", QLineEdit::Normal, d_pl->getTag( peak ).data(), &ok, MW );
+	bool ok	= false;
+	QString res	= QInputDialog::getText( MW, "Set Peak Label", "Please	enter a label:", QLineEdit::Normal, d_pl->getTag( peak ).data(), &ok );
 	if( !ok )
 		return;
 	try
@@ -4503,10 +4491,8 @@ void FourDScopeAgent::handleGotoPlPeak(Action & a)
 	Root::Index id;
 	if( a.getParam( 0 ).isNull() )
 	{
-		bool ok	= FALSE;
-		id	= QInputDialog::getInteger( "Goto Peak", 
-			"Please	enter peak id:", 
-			0, -999999, 999999, 1, &ok, MW );
+		bool ok	= false;
+		id	= QInputDialog::getInt( MW, "Goto Peak", "Please	enter peak id:", 0, -999999, 999999, 1, &ok );
 		if( !ok )
 			return;
 	}else

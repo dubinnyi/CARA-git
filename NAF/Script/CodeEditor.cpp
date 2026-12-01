@@ -32,6 +32,8 @@
 #include <QClipboard>
 #include <QInputDialog>
 #include <QPrinter>
+#include <QMarginsF>
+#include <QPageLayout>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QPrintDialog>
@@ -123,7 +125,7 @@ CodeEditor::CodeEditor(QWidget *parent) :
 {
 	setFont( defaultFont() );
     setLineWrapMode( QPlainTextEdit::NoWrap );
-    setTabStopWidth( 30 );
+    setTabStopDistance( 30 );
     setTabChangesFocus(false);
 
     d_numberArea = new _HandleArea(this);
@@ -166,7 +168,7 @@ int CodeEditor::handleAreaWidth()
         ++digits;
     }
 
-    int space = 5 + fontMetrics().width(QLatin1Char('9')) * digits;
+    int space = 5 + fontMetrics().horizontalAdvance(QLatin1Char('9')) * digits;
 
     return space;
 }
@@ -204,7 +206,7 @@ int CodeEditor::getTokenTypeAtCursor() const
     const QTextCursor cur = textCursor();
     const QTextBlock block = cur.block();
     const int pos = cur.selectionStart() - block.position();
-    QList<QTextLayout::FormatRange> fmts = block.layout()->additionalFormats();
+    QList<QTextLayout::FormatRange> fmts = block.layout()->formats();
     foreach( const QTextLayout::FormatRange& f, fmts )
     {
         if( pos >= f.start && pos < f.start + f.length )
@@ -360,7 +362,7 @@ void CodeEditor::handleEditSelectAll()
 void CodeEditor::handleFind()
 {
 	ENABLED_IF( true );
-	bool ok	= FALSE;
+	bool ok	= false;
 	QString res = QInputDialog::getText( this, tr("Find Text"),
 		tr("Enter a string to look for:"), QLineEdit::Normal, "", &ok );
 	if( !ok )
@@ -385,8 +387,8 @@ void CodeEditor::handleGoto()
 	ENABLED_IF( true );
 	int line, col;
 	getCursorPosition( &line, &col );
-	bool ok	= FALSE;
-	line = QInputDialog::getInteger( this, tr("Goto Line"),
+	bool ok	= false;
+	line = QInputDialog::getInt( this, tr("Goto Line"),
 		tr("Please	enter a valid line number:"),
 		line + 1, 1, 999999, 1,	&ok );
 	if( !ok )
@@ -414,7 +416,7 @@ void CodeEditor::handleSetIndent()
 	ENABLED_IF( !isReadOnly() );
 
 	bool ok;
-	const int level = QInputDialog::getInteger( this, tr("Set Indentation Level"),
+	const int level = QInputDialog::getInt( this, tr("Set Indentation Level"),
 		tr("Enter the indentation level (0..20):"), 0, 0, 20, 1, &ok );
 	if( ok )
 		setIndentation( level );
@@ -457,7 +459,7 @@ void CodeEditor::handlePrint()
 	ENABLED_IF( true );
 
 	QPrinter p;
-	p.setPageMargins( 15, 10, 10, 10, QPrinter::Millimeter );
+	p.setPageMargins( QMarginsF( 15, 10, 10, 10 ), QPageLayout::Millimeter );
 
 	QPrintDialog dialog( &p, this );
 	if( dialog.exec() )
@@ -481,7 +483,7 @@ void CodeEditor::handleExportPdf()
 	info.setFile( fileName );
 
 	QPrinter p;
-	p.setPageMargins( 15, 10, 10, 10, QPrinter::Millimeter );
+	p.setPageMargins( QMarginsF( 15, 10, 10, 10 ), QPageLayout::Millimeter );
 	p.setOutputFormat(QPrinter::PdfFormat);
 	p.setOutputFileName(fileName);
 
@@ -610,7 +612,7 @@ void CodeEditor::paintIndents(QPaintEvent *e)
         const int indents = _indents( block );
         for( int i = 0; i <= indents; i++ )
         {
-            const int x0 = r.x() + ( i - 1 ) * tabStopWidth() + margin + 1; // + 1 damit Cursor nicht verdeckt wird
+            const int x0 = r.x() + ( i - 1 ) * int(tabStopDistance()) + margin + 1; // + 1 damit Cursor nicht verdeckt wird
             p.drawLine( x0, r.top(), x0, r.bottom() - 1 );
         }
         offset.ry() += r.height();
@@ -622,7 +624,7 @@ void CodeEditor::paintIndents(QPaintEvent *e)
 
 void CodeEditor::updateTabWidth()
 {
-    setTabStopWidth( fontMetrics().width( QLatin1Char('0') ) * s_charPerTab );
+    setTabStopDistance( fontMetrics().horizontalAdvance( QLatin1Char('0') ) * s_charPerTab );
 }
 
 void CodeEditor::highlightCurrentLine()
@@ -652,7 +654,7 @@ void CodeEditor::paintHandleArea(QPaintEvent *event)
     int top = (int) blockBoundingGeometry(block).translated(contentOffset()).top();
     int bottom = top + (int) blockBoundingRect(block).height();
 
-    const int w = fontMetrics().width('w') + 2;
+    const int w = fontMetrics().horizontalAdvance(QLatin1Char('w')) + 2;
     const int h = fontMetrics().height();
     while (block.isValid() && top <= event->rect().bottom())
     {

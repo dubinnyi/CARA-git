@@ -140,14 +140,14 @@ Gui::Menu* SystemTypeView::createPopup()
 	Gui::Menu::item( pop,  "New Type...", AddType, false );
 	Gui::Menu::item( pop,  "Rename Type...", RenameType, false );
 	Gui::Menu::item( pop,  "Delete Type...", RemoveType, false );
-	pop->insertSeparator();
+	pop->addSeparator();
 	Gui::Menu::item( pop,  "Set Model...", SetModel, false );
 	Gui::Menu::item( pop,  "Set Class...", SetClass, false );
 	Gui::Menu::item( pop,  "Set Candidates...", SetCands, false );
-	pop->insertSeparator();
+	pop->addSeparator();
 	Gui::Menu::item( pop,  "Set Terminals...", SetTerminals, false );
 	Gui::Menu::item( pop,  "Set Generic Neighbors...", SetGeneric, false );
-	pop->insertSeparator();
+	pop->addSeparator();
 	Gui::Menu::item( pop,  "Edit Attributes...", EditAtts, false );
 	Gui::Menu::item( pop,  "Open Object Table...", ShowTable, false );
 	return pop;
@@ -182,11 +182,10 @@ void SystemTypeView::handleNewType(Root::Action & a)
 	ACTION_ENABLED_IF( a, true );
 
 	bool ok;
-	QString res = QInputDialog::getText( "New Spin System Type", 
-		"Please select a unique name:", QLineEdit::Normal, "", &ok, this );
+	QString res = QInputDialog::getText( this, "New Spin System Type", "Please select a unique name:", QLineEdit::Normal, "", &ok );
 	if( !ok )
 		return;
-	res = res.stripWhiteSpace();
+	res = res.trimmed();
 	if( res.isEmpty() )
 	{
 		QMessageBox::critical( this, "New Spin System Type", 
@@ -229,18 +228,17 @@ void SystemTypeView::handleRenameType(Root::Action & a)
 
 	_SystemTypeItem* item = (_SystemTypeItem*) currentItem();
 	bool ok;
-	QString res = QInputDialog::getText( "Rename Spin System Type", 
-		"Please choose a new unique name:", QLineEdit::Normal, item->getSt()->getName().data(), &ok, this );
+	QString res = QInputDialog::getText( this, "Rename Spin System Type", "Please choose a new unique name:", QLineEdit::Normal, item->getSt()->getName().data(), &ok );
 	if( !ok )
 		return;
-	res = res.stripWhiteSpace();
+	res = res.trimmed();
 	if( res.isEmpty() )
 	{
 		QMessageBox::critical( this, "Rename Spin System Type", 
 			"System type must have a name!", "&Cancel" );
 		return;
 	}
-	if( !d_rep->rename( item->getSt(), res ) )
+	if( !d_rep->rename( item->getSt(), res.toLatin1().constData() ) )
 		QMessageBox::critical( this, "Rename Spin System Type", 
 			"Cannot rename since name is already in use!", "&Cancel" );
 }
@@ -286,11 +284,10 @@ void SystemTypeView::handleSetModel(Root::Action & a)
 	}
 	l.sort();
 	if( item->getSt()->getRt() )
-		cur = l.findIndex( item->getSt()->getRt()->getShort().data() );
+		cur = l.indexOf( item->getSt()->getRt()->getShort().data() );
 
 	bool ok;
-	QString res = QInputDialog::getItem( "Set Model", "Select a residue type:", 
-		l, cur, false, &ok, this );
+	QString res = QInputDialog::getItem( this, "Set Model", "Select a residue type:", l, cur, false, &ok );
 	if( !ok )
 		return;
 
@@ -321,11 +318,10 @@ void SystemTypeView::handleSetGeneric(Root::Action & a)
 	}
 	l.sort();
 	if( item->getSt()->getGenSys() )
-		cur = l.findIndex( item->getSt()->getGenSys()->getShort().data() );
+		cur = l.indexOf( item->getSt()->getGenSys()->getShort().data() );
 
 	bool ok;
-	QString res = QInputDialog::getItem( "Set Generic Neighbors", "Select a residue type:", 
-		l, cur, false, &ok, this );
+	QString res = QInputDialog::getItem( this, "Set Generic Neighbors", "Select a residue type:", l, cur, false, &ok );
 	if( !ok )
 		return;
 
@@ -366,11 +362,10 @@ void SystemTypeView::handleSetClass(Root::Action & a)
 	ACTION_ENABLED_IF( a, item );
 
 	bool ok;
-	QString res = QInputDialog::getText( "Set Type Classifier", 
-		"Please enter an arbitrary name:", QLineEdit::Normal, item->getSt()->getClass().data(), &ok, this );
+	QString res = QInputDialog::getText( this, "Set Type Classifier", "Please enter an arbitrary name:", QLineEdit::Normal, item->getSt()->getClass().data(), &ok );
 	if( !ok )
 		return;
-	res = res.stripWhiteSpace();
+	res = res.trimmed();
 	d_rep->getTypes()->setClass( item->getSt(), res.toLatin1() );
 }
 

@@ -102,7 +102,7 @@ int Icon::pixmap(lua_State * L) // ( int, Mode, State ) const : QPixmap
 	return 1;
 }
 
-int Icon::serialNumber(lua_State * L) { return QtValue<QIcon>::getInt( L, &QIcon::serialNumber ); }
+int Icon::serialNumber(lua_State * L) { Util::push( L, (long long)QtValue<QIcon>::check( L, 1 )->cacheKey() ); return 1; }
 int Icon::init(lua_State * L) 
 {
     QIcon* obj = QtValue<QIcon>::check( L, 1 );

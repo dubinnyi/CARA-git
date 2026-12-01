@@ -59,9 +59,9 @@ int ProgressDialog::init(lua_State *L)
 	QProgressDialog* dlg = 0;
 	if( QtValueBase::isString( L, 2 ) )
 	{
-		Qt::WindowFlags f = 0;
+		Qt::WindowFlags f;
 		if( Util::top(L) > 6 )
-			f &= Util::toInt( L, 7 );
+			f = Qt::WindowFlags( Util::toInt( L, 7 ) );
 		dlg = new QProgressDialog( QtValueBase::toString( L, 2 ), QtValueBase::toString( L, 3 ),
 								   Util::toInt( L, 4 ), Util::toInt( L, 5 ),
 								   QtObject<QWidget>::cast( L, 6 ), f );

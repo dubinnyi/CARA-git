@@ -29,7 +29,7 @@
 #include <QBitmap>
 #include <QImage>
 #include <QIcon>
-#include <QMatrix>
+#include <QTransform>
 #include <QBrush>
 #include <QPen>
 #include <QEvent>
@@ -89,206 +89,204 @@ const char* Variant::xoredAssign = "_xoredWith";
 
 void Variant::push(lua_State *L, const QVariant &v)
 {
-	switch( v.type() )
+	switch( v.typeId() )
 	{
-	case QVariant::Invalid:
+	case QMetaType::UnknownType:
 		lua_pushnil( L );
 		break;
-	case QVariant::Bool:
+	case QMetaType::Bool:
 		lua_pushboolean( L, v.toBool() );
 		break;
-	case QVariant::Int:
+	case QMetaType::Int:
 		lua_pushnumber( L, v.toInt() );
 		break;
-	case QVariant::Double:
+	case QMetaType::Double:
 		lua_pushnumber( L, v.toDouble() );
 		break;
-	case QVariant::LongLong:
+	case QMetaType::LongLong:
 		lua_pushnumber( L, v.toLongLong() );
 		break;
-	case QVariant::ULongLong:
+	case QMetaType::ULongLong:
 		lua_pushnumber( L, (double)(Root::UInt32)v.toULongLong() );
 		break;
-	case QVariant::UInt:
+	case QMetaType::UInt:
 		lua_pushnumber( L, v.toUInt() );
 		break;
-	case QVariant::Char:
+	case QMetaType::QChar:
         *QtValue<QChar>::create( L ) = v.toChar();
 		break;
-	case QVariant::ByteArray:
+	case QMetaType::QByteArray:
 		lua_pushstring( L, v.toByteArray() );
 		break;
-    case QVariant::Font:
+    case QMetaType::QFont:
         {
             QFont* f = QtValue<QFont>::create( L );
-            *f = qVariantValue<QFont>( v );
+            *f = v.value<QFont>();
             break;
         }
-    case QVariant::Color:
+    case QMetaType::QColor:
 		{
             QColor* c = QtValue<QColor>::create( L );
-			*c = qVariantValue<QColor>( v );
+			*c = v.value<QColor>();
 			break;
 		}
-    case QVariant::DateTime:
+    case QMetaType::QDateTime:
         {
             QDateTime* f = QtValue<QDateTime>::create( L );
-            *f = qVariantValue<QDateTime>( v );
+            *f = v.value<QDateTime>();
             break;
         }
-    case QVariant::Time:
+    case QMetaType::QTime:
         {
             QTime* f = QtValue<QTime>::create( L );
-            *f = qVariantValue<QTime>( v );
+            *f = v.value<QTime>();
             break;
         }
-    case QVariant::Date:
+    case QMetaType::QDate:
 		{
             QDate* f = QtValue<QDate>::create( L );
-			*f = qVariantValue<QDate>( v );
+			*f = v.value<QDate>();
 			break;
 		}
-    case QVariant::Pen:
+    case QMetaType::QPen:
         {
             QPen* f = QtValue<QPen>::create( L );
-            *f = qVariantValue<QPen>( v );
+            *f = v.value<QPen>();
             break;
         }
-    case QVariant::Brush:
+    case QMetaType::QBrush:
         {
             QBrush* f = QtValue<QBrush>::create( L );
-            *f = qVariantValue<QBrush>( v );
+            *f = v.value<QBrush>();
             break;
         }
-    case QVariant::BitArray:
+    case QMetaType::QBitArray:
         {
             QBitArray* f = QtValue<QBitArray>::create( L );
-            *f = qVariantValue<QBitArray>( v );
+            *f = v.value<QBitArray>();
             break;
         }
-	case QVariant::Point:
-	case QVariant::PointF:
+	case QMetaType::QPoint:
+	case QMetaType::QPointF:
 		{
             QPointF* f = QtValue<QPointF>::create( L );
-			*f = qVariantValue<QPointF>( v );
+			*f = v.value<QPointF>();
 			break;
 		}
-    case QVariant::Size:
-	case QVariant::SizeF:
+    case QMetaType::QSize:
+	case QMetaType::QSizeF:
         {
             QSizeF* f = QtValue<QSizeF>::create( L );
-			*f = qVariantValue<QSizeF>( v );
+			*f = v.value<QSizeF>();
             break;
         }
-    case QVariant::Rect:
-	case QVariant::RectF:
+    case QMetaType::QRect:
+	case QMetaType::QRectF:
 		{
             QRectF* f = QtValue<QRectF>::create( L );
-			*f = qVariantValue<QRectF>( v );
+			*f = v.value<QRectF>();
 			break;
 		}
-    case QVariant::LineF:
-    case QVariant::Line:
+    case QMetaType::QLineF:
+    case QMetaType::QLine:
         {
             QLineF* f = QtValue<QLineF>::create( L );
-            *f = qVariantValue<QLineF>( v );
+            *f = v.value<QLineF>();
             break;
         }
-    case QVariant::Polygon:
+    case QMetaType::QPolygon:
         {
             QPolygonF* f = QtValue<QPolygonF>::create( L );
-            *f = qVariantValue<QPolygon>( v );
+            *f = v.value<QPolygon>();
             break;
         }
-    case QVariant::Region:
+    case QMetaType::QRegion:
         {
             QRegion* f = QtValue<QRegion>::create( L );
-            *f = qVariantValue<QRegion>( v );
+            *f = v.value<QRegion>();
             break;
         }
-    case QVariant::SizePolicy:
+    case QMetaType::QSizePolicy:
         {
             QSizePolicy* f = QtValue<QSizePolicy>::create( L );
-            *f = qVariantValue<QSizePolicy>( v );
+            *f = v.value<QSizePolicy>();
             break;
         }
-    case QVariant::Pixmap:
+    case QMetaType::QPixmap:
         {
             QPixmap* f = QtValue<QPixmap>::create( L );
-            *f = qVariantValue<QPixmap>( v );
+            *f = v.value<QPixmap>();
             break;
         }
-    case QVariant::Bitmap:
+    case QMetaType::QBitmap:
 		{
             QBitmap* f = QtValue<QBitmap>::create( L );
-			*f = qVariantValue<QBitmap>( v );
+			*f = v.value<QBitmap>();
 			break;
 		}
-	case QVariant::Icon:
+	case QMetaType::QIcon:
 		{
             QIcon* f = QtValue<QIcon>::create( L );
-			*f = qVariantValue<QIcon>( v );
+			*f = v.value<QIcon>();
 			break;
 		}
-	case QVariant::Image:
+	case QMetaType::QImage:
 		{
             QImage* f = QtValue<QImage>::create( L );
-			*f = qVariantValue<QImage>( v );
+			*f = v.value<QImage>();
 			break;
 		}
-	case QVariant::Palette:
+	case QMetaType::QPalette:
 		{
             QPalette* f = QtValue<QPalette>::create( L );
-			*f = qVariantValue<QPalette>( v );
+			*f = v.value<QPalette>();
 			break;
 		}
-    case QVariant::KeySequence:
+    case QMetaType::QKeySequence:
         {
             QKeySequence* f = QtValue<QKeySequence>::create( L );
-            *f = qVariantValue<QKeySequence>( v );
+            *f = v.value<QKeySequence>();
             break;
         }
-    case QVariant::Url:
+    case QMetaType::QUrl:
         {
             QUrl* f = QtValue<QUrl>::create( L );
-            *f = qVariantValue<QUrl>( v );
+            *f = v.value<QUrl>();
             break;
         }
-    case QVariant::String:
+    case QMetaType::QString:
         {
             QString* str = QtValue<QString>::create( L );
             *str = v.toString();
             break;
         }
-    case QVariant::StringList:
+    case QMetaType::QStringList:
         {
             QStringList* str = QtValue<QStringList>::create( L );
             *str = v.toStringList();
             break;
         }
-	case QVariant::Matrix:
+	case QMetaType::QTransform:
 		{
-			QMatrix* m = QtValue<QMatrix>::create( L );
-			*m = qVariantValue<QMatrix>( v );
+			QTransform* m = QtValue<QTransform>::create( L );
+			*m = v.value<QTransform>();
 			break;
 		}
 		// Not supported:
-	case QVariant::Map:
-	case QVariant::List:
-	case QVariant::Locale:
-	case QVariant::UserType:
-	case QVariant::LastType:
+	case QMetaType::QVariantMap:
+	case QMetaType::QVariantList:
+	case QMetaType::QLocale:
+	case QMetaType::User:
 #ifdef QT3_SUPPORT
 	case QVariant::ColorGroup:
 #endif
 		lua_pushnil( L );
 		break;
 		// TODO:
-	case QVariant::RegExp:
-	case QVariant::Cursor:
-	case QVariant::TextLength:
-	case QVariant::TextFormat:
-	case QVariant::Transform:
+	case QMetaType::QCursor:
+	case QMetaType::QTextLength:
+	case QMetaType::QTextFormat:
+	default:
 		qWarning() << "Variant::push pending conversion for" << v.typeName();
 		lua_pushnil( L );
 		break;
@@ -358,7 +356,7 @@ QVariant Variant::toVariant(lua_State *L, int n)
             return *x;
         else if( QKeySequence* x = QtValue<QKeySequence>::cast( L, n ) )
             return *x;
-		else if( QMatrix* x = QtValue<QMatrix>::cast( L, n ) )
+		else if( QTransform* x = QtValue<QTransform>::cast( L, n ) )
 			return *x;
 //        else if( QFontInfo* x = QtValue<QFontInfo>::cast( L, n ) )
 //            return QVariant::fromValue(*x);

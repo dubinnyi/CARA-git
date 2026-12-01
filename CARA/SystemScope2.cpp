@@ -23,11 +23,12 @@ using namespace Spec;
 #include <qdir.h> 
 #include <qmenubar.h>
 #include <qsplitter.h> 
-#include <q3vbox.h>
+#include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <algorithm>
 #include <qcombobox.h> 
 #include <Gui/ListView.h> 
-#include <q3listbox.h>
-#include <Q3ComboBox>
+#include <QComboBox>
 #include <QHeaderView>
 
 #include <Root/ActionHandler.h>
@@ -263,50 +264,30 @@ struct _SpinItem3 : public Gui::ListViewItem
 
 //////////////////////////////////////////////////////////////////////
 
-struct _SysSelectorItem2 : public Q3ListBoxText
+static QString formatSysSelector( SpinSystem* sys, bool stripOrder )
 {
-	_SysSelectorItem2( Q3ListBox* p, SpinSystem* sys, bool stripOrder ):
-		Q3ListBoxText( p ), d_sys( sys ), d_stripOrder( stripOrder ) {}
-	Root::ExRef<SpinSystem> d_sys;
-	bool d_stripOrder;
-	QString text() const
+	if( sys == 0 )
+		return stripOrder ? "  (select spin system)" : "  (select residue)";
+	QString str;
+	Residue* ass = sys->getAssig();
+	if( ass != 0 )
 	{
-		if( d_sys.isNull() )
-		{
-			if( d_stripOrder )
-				return "  (select spin system)";
-			else
-				return "  (select residue)";
-		}
-		QString str;
-		Residue* ass;
-		ass = d_sys->getAssig();
-		if( ass != 0 )
-		{
-			d_sys->formatLabel( g_buffer, sizeof(g_buffer) );
-			if( d_stripOrder )
-				str.sprintf( "%03d -> %s %d", d_sys->getId(), g_buffer, ass->getId() );
-			else
-				str.sprintf( "%03d %s -> %d", ass->getId(), g_buffer, d_sys->getId() );
-		}else
-			str.sprintf( "%03d ", d_sys->getId() );	// Space wichtig
-		return str;
-	}
-};
-
-struct _TypeSelectorItem2 : public Q3ListBoxText
-{
-	_TypeSelectorItem2( Q3ListBox* p, ResidueType* rt ):
-		Q3ListBoxText( p ), d_rt( rt ) {}
-	Root::ExRef<ResidueType> d_rt;
-	QString text() const
-	{
-		if( d_rt.isNull() )
-			return "  (select residue type)";
+		sys->formatLabel( g_buffer, sizeof(g_buffer) );
+		if( stripOrder )
+			str = QString::asprintf( "%03d -> %s %d", sys->getId(), g_buffer, ass->getId() );
 		else
-			return d_rt->getShort().data();
-	}
-};
+			str = QString::asprintf( "%03d %s -> %d", ass->getId(), g_buffer, sys->getId() );
+	}else
+		str = QString::asprintf( "%03d ", sys->getId() );
+	return str;
+}
+
+static QString formatTypeSelector( ResidueType* rt )
+{
+	if( rt == 0 )
+		return "  (select residue type)";
+	return rt->getShort().data();
+}
 
 //////////////////////////////////////////////////////////////////////
 // Diese Klass ist ein Dirty-Trick um zu verhindern, dass BbSpinSystemScope
@@ -347,13 +328,23 @@ SystemScope2::SystemScope2(Root::Agent* a,Project* pro,Spectrum* spec):
 
 	QSplitter* splitH = new QSplitter( getQt() );
 	getQt()->setCentralWidget( splitH );
-	Q3VBox* vbox = new Q3VBox( splitH );
-	Q3HBox* hbox = new Q3HBox( vbox );
-	d_sysSelector = new Q3ComboBox( false, hbox );
-	d_typeSelector = new Q3ComboBox( false, hbox );
+	QWidget* vbox = new QWidget( splitH );
+	QVBoxLayout* vbl = new QVBoxLayout( vbox );
+	vbl->setContentsMargins( 0, 0, 0, 0 );
+	vbl->setSpacing( 0 );
+	QWidget* hbox = new QWidget( vbox );
+	QHBoxLayout* hbl = new QHBoxLayout( hbox );
+	hbl->setContentsMargins( 0, 0, 0, 0 );
+	hbl->setSpacing( 0 );
+	d_sysSelector = new QComboBox( hbox );
+	d_typeSelector = new QComboBox( hbox );
+	hbl->addWidget( d_sysSelector );
+	hbl->addWidget( d_typeSelector );
+	vbl->addWidget( hbox );
 
-	d_spins = new Gui::ListView( vbox );	
-	d_spins->header()->setResizeMode( QHeaderView::ResizeToContents );
+	d_spins = new Gui::ListView( vbox );
+	vbl->addWidget( d_spins );	
+	d_spins->header()->setSectionResizeMode( QHeaderView::ResizeToContents );
 	d_spins->setRootIsDecorated( false );
 	d_spins->setAllColumnsShowFocus( true );
 	d_spins->addColumn( "ID" );
@@ -361,7 +352,8 @@ SystemScope2::SystemScope2(Root::Agent* a,Project* pro,Spectrum* spec):
 	d_spins->addColumn( "Label" );
 
 	d_bonds = new Gui::ListView( vbox );
-	d_bonds->header()->setResizeMode( QHeaderView::ResizeToContents );
+	vbl->addWidget( d_bonds );
+	d_bonds->header()->setSectionResizeMode( QHeaderView::ResizeToContents );
 	d_bonds->setRootIsDecorated( false );
 	d_bonds->setAllColumnsShowFocus( true );
 	for( Dimension d = 0; d < d_agent->getModel()->getDimCount(); d++ )
@@ -461,25 +453,25 @@ void SystemScope2::buildMenus()
 {
 	Gui::Menu* menuFile = new Gui::Menu( menuBar() );
     Gui::Menu::item( menuFile, this, Root::Action::FileSave, Qt::CTRL+Qt::Key_S );
-	menuFile->insertSeparator();
+	menuFile->addSeparator();
     Gui::Menu::item( menuFile, this, Root::Action::WindowClose, Qt::CTRL+Qt::Key_W );
-	menuBar()->insertItem( "&File", menuFile );
+	{ menuFile->setTitle( "&File" ); menuBar()->addMenu( menuFile ); }
 
 	Gui::Menu* menuEdit = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuEdit, this, Root::Action::EditUndo, Qt::CTRL+Qt::Key_Z );
 	Gui::Menu::item( menuEdit, this, Root::Action::EditRedo, Qt::CTRL+Qt::Key_Y );
-	menuEdit->insertSeparator();
+	menuEdit->addSeparator();
 	Gui::Menu::item( menuEdit, d_agent, "Set System Attributes...", 
 		SystemScope2::EditSysAtts, false );
-	menuBar()->insertItem( "&Edit", menuEdit );
+	{ menuEdit->setTitle( "&Edit" ); menuBar()->addMenu( menuEdit ); }
 
 	Gui::Menu* menuView = new Gui::Menu( menuBar() );
-	menuView->insertItem( "Select Spectrum", d_agent->getPopSpec() );
+	{ d_agent->getPopSpec()->setTitle( "Select Spectrum" ); menuView->addMenu( d_agent->getPopSpec() ); }
 	Gui::Menu::item( menuView, d_agent, "Set Contour Parameters...", 
 		SystemScopeAgent2::ContourParams, false );
 	Gui::Menu::item( menuView, d_agent, "Auto Contour Level", 
 		SystemScopeAgent2::AutoContour, true );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, d_agent, "Order by Strip", 
 		SystemScope2::StripOrder, true );
 	Gui::Menu::item( menuView, this, "Show Rulers", 
@@ -488,7 +480,7 @@ void SystemScope2::buildMenus()
 		SystemScopeAgent2::SetResolution, false );
 	Gui::Menu::item( menuView, d_agent, "Show Low Resolution", 
 		SystemScopeAgent2::ShowLowRes, true );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, d_agent, "Resolve Projected Spins", 
 		SystemScopeAgent2::ShowWithOff, true );
 	Gui::Menu::item( menuView, d_agent, "Show Spin Links", 
@@ -507,7 +499,7 @@ void SystemScope2::buildMenus()
 		SystemScopeAgent2::GhostLabels, true );
 	Gui::Menu::item( menuView, d_agent, "Show Hidden Links", 
 		SystemScopeAgent2::ShowAllPeaks, true );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, d_agent, "Show Folded", 
 		SystemScopeAgent2::ShowFolded, true );
 	Gui::Menu::item( menuView, d_agent, "Show Vertical Cursor", 
@@ -518,12 +510,12 @@ void SystemScope2::buildMenus()
 		SystemScopeAgent2::CursorSync, true );
 	Gui::Menu::item( menuView, d_agent, "Fit Window", 
 		SystemScopeAgent2::FitWindow, false, Qt::Key_Home );
-	menuBar()->insertItem( "&View", menuView );
+	{ menuView->setTitle( "&View" ); menuBar()->addMenu( menuView ); }
 
 	Gui::Menu* menuStrip = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuStrip, d_agent, "Calibrate Strip", 
 		SystemScopeAgent2::StripCalibrate, false );
-	menuStrip->insertSeparator();
+	menuStrip->addSeparator();
 	Gui::Menu::item( menuStrip, d_agent, "&Pick Spin", 
 		SystemScopeAgent2::PickSpin, false );
 	Gui::Menu::item( menuStrip, d_agent, "Pick Label...", 
@@ -539,7 +531,7 @@ void SystemScope2::buildMenus()
 	Gui::Menu::item( menuStrip, d_agent, "&Move Spin Alias", 
 		SystemScopeAgent2::MoveSpinAlias, false );
 
-	menuStrip->insertItem( "Label Spin", d_agent->getPopLabel() );
+	{ d_agent->getPopLabel()->setTitle( "Label Spin" ); menuStrip->addMenu( d_agent->getPopLabel() ); }
 
 	Gui::Menu::item( menuStrip, d_agent, "&Force Spin Label", 
 		SystemScopeAgent2::ForceLabelSpin, false );
@@ -554,26 +546,26 @@ void SystemScope2::buildMenus()
 		SystemScopeAgent2::EditAttsSys, false );
 	Gui::Menu::item( menuAtts, d_agent, "Spin Link...", 
 		SystemScopeAgent2::EditAttsLink, false );
-	menuStrip->insertItem( "&Edit Attributes", menuAtts );
-	menuStrip->insertSeparator();
+	{ menuAtts->setTitle( "&Edit Attributes" ); menuStrip->addMenu( menuAtts ); }
+	menuStrip->addSeparator();
 	Gui::Menu::item( menuStrip, d_agent, "Show &Orthogonal", 
 		SystemScopeAgent2::ShowOrthogonal, false );
 	Gui::Menu::item( menuStrip, d_agent, "Show &Depth", 
 		SystemScopeAgent2::ShowDepth, false );
 	Gui::Menu* sub = new Gui::Menu( menuBar() );
-	menuStrip->insertItem( "Show Labels", sub );
+	{ sub->setTitle( "Show Labels" ); menuStrip->addMenu( sub ); }
 	short i;
 	for( i = SpinPointView::None; i < SpinPointView::End; i++ )
 	{
 		Gui::Menu::item( sub, d_agent, SpinPointView::menuText[ i ], 
 			SystemScopeAgent2::ViewLabels, true )->addParam( i );
 	}
-	menuBar()->insertItem( "&Strip", menuStrip );
+	{ menuStrip->setTitle( "&Strip" ); menuBar()->addMenu( menuStrip ); }
 
 	Gui::Menu* menuOrtho = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuOrtho, d_agent, "Calibrate Orthogonal", 
 		SystemScopeAgent2::OrthoCalibrate, false );
-	menuOrtho->insertSeparator();
+	menuOrtho->addSeparator();
 	Gui::Menu::item( menuOrtho, d_agent, "&Pick Spin", 
 		SystemScopeAgent2::PickOrtho, false );
 	Gui::Menu::item( menuOrtho, d_agent, "Pick Label...", 
@@ -587,7 +579,7 @@ void SystemScope2::buildMenus()
 	Gui::Menu::item( menuOrtho, d_agent, "&Move Spin Alias", 
 		SystemScopeAgent2::MoveOrthoAlias, false );
 
-	menuOrtho->insertItem( "Label Spin", d_agent->getPopLabelOrtho() );
+	{ d_agent->getPopLabelOrtho()->setTitle( "Label Spin" ); menuOrtho->addMenu( d_agent->getPopLabelOrtho() ); }
 
 	Gui::Menu::item( menuOrtho, d_agent, "&Force Spin Label", 
 		SystemScopeAgent2::ForceLabelOrtho, false );
@@ -595,9 +587,9 @@ void SystemScope2::buildMenus()
 		SystemScopeAgent2::DeleteOrthos, false );
 	Gui::Menu::item( menuOrtho, d_agent, "Edit Attributes...", 
 		SystemScopeAgent2::EditAttsOrtho, false );
-	menuOrtho->insertSeparator();
+	menuOrtho->addSeparator();
 	sub = new Gui::Menu( menuBar() );
-	menuOrtho->insertItem( "Show Labels", sub );
+	{ sub->setTitle( "Show Labels" ); menuOrtho->addMenu( sub ); }
 	for( i = SpinPointView::None; i < SpinPointView::End; i++ )
 	{
 		Gui::Menu::item( sub, d_agent, SpinPointView::menuText[ i ], 
@@ -605,7 +597,7 @@ void SystemScope2::buildMenus()
 	}
 	Gui::Menu::item( menuOrtho, d_agent, "Fit Window", 
 		SystemScopeAgent2::FitOrtho, false );
-	menuBar()->insertItem( "&Orthogonal", menuOrtho );
+	{ menuOrtho->setTitle( "&Orthogonal" ); menuBar()->addMenu( menuOrtho ); }
 
 	Gui::Menu* menuSlices = new Gui::Menu( menuBar() );
  	Gui::Menu::item( menuSlices, d_agent, "Set Bounds...", 
@@ -616,11 +608,11 @@ void SystemScope2::buildMenus()
 		SystemScopeAgent2::PickBoundsSym, false );
  	Gui::Menu::item( menuSlices, d_agent, "Auto Scale", 
 		SystemScopeAgent2::AutoSlice, true );
-	menuBar()->insertItem( "&Slices", menuSlices );
+	{ menuSlices->setTitle( "&Slices" ); menuBar()->addMenu( menuSlices ); }
 
 	Gui::Menu* menuHelp = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuHelp, this, Root::Action::HelpAbout );
-	menuBar()->insertItem( "&?", menuHelp );
+	{ menuHelp->setTitle( "&?" ); menuBar()->addMenu( menuHelp ); }
 
 }
 
@@ -639,52 +631,43 @@ void SystemScope2::buildPopups()
 	Gui::Menu* popBond = new Gui::Menu( d_bonds, true );
 	Gui::Menu::item( popBond, this, "Show Strip", ShowStrip, false );
 	Gui::Menu::item( popBond, this, "Show Spin Path...", ShowSpinPath, false );
-	//popBond->insertSeparator();
+	//popBond->addSeparator();
 
 }
 
 void SystemScope2::reloadSystemSelector()
 {
-	Q3ListBox* lb = d_typeSelector->listBox();
 	d_typeSelector->clear();
-	const Repository::ResidueTypeMap& rtm = 
+	const Repository::ResidueTypeMap& rtm =
 		d_agent->getProject()->getRepository()->getResidueTypes();
-	Repository::ResidueTypeMap::const_iterator p1;
-	new _TypeSelectorItem2( lb, 0 );
-	for( p1 = rtm.begin(); p1 != rtm.end(); ++p1 )
-	{
-		new _TypeSelectorItem2( lb, (*p1).second );
-	}
-	lb->sort();
+	QList<QPair<QString, void*> > types;
+	types.append( qMakePair( formatTypeSelector( 0 ), (void*)0 ) );
+	for( Repository::ResidueTypeMap::const_iterator p1 = rtm.begin(); p1 != rtm.end(); ++p1 )
+		types.append( qMakePair( formatTypeSelector( (*p1).second ), (void*)(*p1).second.deref() ) );
+	std::sort( types.begin(), types.end(), []( const QPair<QString, void*>& a, const QPair<QString, void*>& b ) { return a.first < b.first; } );
+	for( int i = 0; i < types.size(); ++i )
+		d_typeSelector->addItem( types[i].first, QVariant::fromValue<void*>( types[i].second ) );
 
 	d_sysSelector->clear();
-	lb = d_sysSelector->listBox();
-	new _SysSelectorItem2( lb, 0, d_stripOrder );
+	d_sysSelector->addItem( formatSysSelector( 0, d_stripOrder ), QVariant::fromValue<void*>( (void*)0 ) );
 	if( d_stripOrder )
 	{
-		const SpinBase::SpinSystemMap& sel = 
+		const SpinBase::SpinSystemMap& sel =
 			d_agent->getProject()->getSpins()->getSystems();
-		SpinBase::SpinSystemMap::const_iterator pos;
-		for( pos = sel.begin(); pos != sel.end(); ++pos )
-		{
-			new _SysSelectorItem2( lb, (*pos).second, d_stripOrder );
-		}
-		d_sysSelector->setCurrentItem( 0 );
+		for( SpinBase::SpinSystemMap::const_iterator pos = sel.begin(); pos != sel.end(); ++pos )
+			d_sysSelector->addItem( formatSysSelector( (*pos).second, d_stripOrder ), QVariant::fromValue<void*>( (void*)(*pos).second.deref() ) );
+		d_sysSelector->setCurrentIndex( 0 );
 	}else
 	{
-		const Sequence::ResidueMap& sel = 
+		const Sequence::ResidueMap& sel =
 			d_agent->getProject()->getSequence()->getResi();
-		Sequence::ResidueMap::const_iterator pos;
-		SpinSystem* ass;
-		for( pos = sel.begin(); pos != sel.end(); ++pos )
+		for( Sequence::ResidueMap::const_iterator pos = sel.begin(); pos != sel.end(); ++pos )
 		{
-			ass = (*pos).second->getSystem();
+			SpinSystem* ass = (*pos).second->getSystem();
 			if( ass != 0 )
-			{
-				new _SysSelectorItem2( lb, ass, d_stripOrder );
-			}
+				d_sysSelector->addItem( formatSysSelector( ass, d_stripOrder ), QVariant::fromValue<void*>( (void*)ass ) );
 		}
-		d_sysSelector->setCurrentItem( 0 );
+		d_sysSelector->setCurrentIndex( 0 );
 	}
 	d_curSystem = 0;
 	curSystemSet();
@@ -714,12 +697,12 @@ void SystemScope2::adjustTol( Dimension dim )
 	AtomType atom;
 	atom = d_agent->getSpec()->getColor( dim );
 
-	bool ok	= FALSE;
+	bool ok	= false;
 	QString res;
-	res.sprintf( "%0.3f", d_agent->getProject()->getMatcher()->getTol( atom ) );
+	res = QString::asprintf(  "%0.3f", d_agent->getProject()->getMatcher()->getTol( atom )  );
 	QString str;
-	str.sprintf( "Please enter atom positive PPM value for %s:", atom.getIsoLabel() );
-	res	= QInputDialog::getText( "Set Spin Tolerance", str, QLineEdit::Normal, res, &ok, getQt() );
+	str = QString::asprintf(  "Please enter atom positive PPM value for %s:", atom.getIsoLabel()  );
+	res	= QInputDialog::getText( getQt(), "Set Spin Tolerance", str, QLineEdit::Normal, res, &ok );
 	if( !ok )
 		return;
 	PPM w = res.toFloat( &ok );
@@ -769,14 +752,11 @@ void SystemScope2::curSystemSet()
 		d_curType = d_curSystem->getAssig()->getType();
 	d_agent->getModel()->setSystem( d_curSystem, d_curType );
 
-	Q3ListBox* lb = d_typeSelector->listBox();
-	_TypeSelectorItem2* item = 0;
-    for( int i = 0; i < int(lb->count()); i++ )
+	for( int i = 0; i < d_typeSelector->count(); i++ )
 	{
-		item = static_cast<_TypeSelectorItem2*>( lb->item( i ) );
-		if( item->d_rt == d_curType )
+		if( static_cast<ResidueType*>( d_typeSelector->itemData( i ).value<void*>() ) == d_curType.deref() )
 		{
-			d_typeSelector->setCurrentItem( i );
+			d_typeSelector->setCurrentIndex( i );
 			break;
 		}
 	}
@@ -791,16 +771,14 @@ void SystemScope2::curSystemSet()
 	reloadAnchors();
 }
 
-static _SysSelectorItem2* findItem( Q3ListBox* lb, SpinSystem* sys )
+static int findItemIndex( QComboBox* cb, SpinSystem* sys )
 {
-	_SysSelectorItem2* item = 0;
-    for( int i = 0; i < int(lb->count()); i++ )
+	for( int i = 0; i < cb->count(); i++ )
 	{
-		item = static_cast<_SysSelectorItem2*>( lb->item( i ) );
-		if( item->d_sys == sys )
-			return item;
+		if( static_cast<SpinSystem*>( cb->itemData( i ).value<void*>() ) == sys )
+			return i;
 	}
-	return 0;
+	return -1;
 }
 
 static _SpinItem3* findItem( Gui::ListView* lv, Spin* spin )
@@ -824,20 +802,16 @@ void SystemScope2::handle(Root::Message& msg)
 	MESSAGE( _Redirector2::SelectSystem, e, msg )
 	{
 		msg.consume();
-		Q3ListBox* lb = d_sysSelector->listBox();
-		_SysSelectorItem2* i = static_cast<_SysSelectorItem2*>( lb->item( e->d_sel ) );
-		if( i )
-			d_curSystem = i->d_sys;
+		if( e->d_sel >= 0 && e->d_sel < d_sysSelector->count() )
+			d_curSystem = static_cast<SpinSystem*>( d_sysSelector->itemData( e->d_sel ).value<void*>() );
 		curSystemSet();
 	}
 	MESSAGE( _Redirector2::SelectType, e, msg )
 	{
 		msg.consume();
-		Q3ListBox* lb = d_typeSelector->listBox();
-		_TypeSelectorItem2* i = static_cast<_TypeSelectorItem2*>( lb->item( e->d_sel ) );
-		if( i )
+		if( e->d_sel >= 0 && e->d_sel < d_typeSelector->count() )
 		{
-			d_curType = i->d_rt;
+			d_curType = static_cast<ResidueType*>( d_typeSelector->itemData( e->d_sel ).value<void*>() );
 			d_agent->getModel()->setSystem( d_curSystem, d_curType );
 			d_resiView->setType( d_curType, false );
 			d_agent->getStrip().d_viewer->redraw(); 
@@ -896,25 +870,25 @@ void SystemScope2::handle(Root::Message& msg)
 		else if( a->getType() == SpinSystem::Update::Create )
 		{
 			if( d_stripOrder || a->getSystem()->getAssig() )
-				new _SysSelectorItem2( d_sysSelector->listBox(), a->getSystem(), d_stripOrder );
+				d_sysSelector->addItem( formatSysSelector( a->getSystem(), d_stripOrder ), QVariant::fromValue<void*>( (void*)a->getSystem() ) );
 		}else if( a->getSystem() == d_curSystem )
 		{
 			switch( a->getType() )
 			{
 			case SpinSystem::Update::Delete:
 				{
-					_SysSelectorItem2* i = 
-						findItem( d_sysSelector->listBox(), a->getSystem() );
-					if( i && i->d_sys == d_curSystem )
+					int idx = findItemIndex( d_sysSelector, a->getSystem() );
+					if( a->getSystem() == d_curSystem.deref() )
 					{
 						d_curSystem = 0;
 						curSystemSet();
 					}
-					delete i;
+					if( idx >= 0 )
+						d_sysSelector->removeItem( idx );
 				}
 				break;
 			case SpinSystem::Update::Assig:
-				d_sysSelector->repaint();
+				{ int idx = findItemIndex( d_sysSelector, a->getSystem() ); if( idx >= 0 ) d_sysSelector->setItemText( idx, formatSysSelector( a->getSystem(), d_stripOrder ) ); }
 				break;
 			case SpinSystem::Update::Add:
 				new _SpinItem3( d_spins, a->getSpin() );
@@ -955,8 +929,8 @@ void SystemScope2::updatePopup()
 void SystemScope2::updateCaption()
 {
 	QString str;
-	str.sprintf( "SystemScope - %s", d_agent->getSpec()->getName() );
-	getQt()->setCaption( str );
+	str = QString::asprintf(  "SystemScope - %s", d_agent->getSpec()->getName()  );
+	getQt()->setWindowTitle( str );
 }
 
 void SystemScope2::handleStripOrder(Action & a)
@@ -1097,16 +1071,15 @@ void SystemScope2::handleForceLabelSpin(Action & a)
 
 	_SpinItem3* item = dynamic_cast<_SpinItem3*>( d_spins->currentItem() );
 	assert( item );
-	bool ok	= FALSE;
+	bool ok	= false;
 	QString res;
-	res.sprintf( "Please enter a valid label (%s):", SpinLabel::s_syntax );
-	res = QInputDialog::getText( "Force Spin Label", res, QLineEdit::Normal, 
-			item->d_tuple[ DimX ]->getLabel().data(), &ok, getQt() );
+	res = QString::asprintf(  "Please enter a valid label (%s):", SpinLabel::s_syntax  );
+	res = QInputDialog::getText( getQt(), "Force Spin Label", res, QLineEdit::Normal, item->d_tuple[ DimX ]->getLabel().data(), &ok );
 		if( !ok )
 			return;
 
 	SpinLabel l;
-	if( !SpinLabel::parse( res, l ) )
+	if( !SpinLabel::parse( res.toLatin1().constData(), l ) )
 	{
 		Root::ReportToUser::alert( this, "Force Spin Label", "Invalid spin label syntax!" );
 		return;
@@ -1145,10 +1118,8 @@ void SystemScope2::handleMoveSpin(Action & a)
 	assert( item );
 	bool ok;
 	QString res;
-	res.sprintf( "%f", item->d_tuple[ DimX ]->getShift() );
-	res = QInputDialog::getText( "Move Spin", 
-		"Please	enter a new ppm value for spin:", QLineEdit::Normal, 
-		res, &ok, d_widget );
+	res = QString::asprintf(  "%f", item->d_tuple[ DimX ]->getShift()  );
+	res = QInputDialog::getText( d_widget, "Move Spin", "Please	enter a new ppm value for spin:", QLineEdit::Normal, res, &ok );
 	if( !ok )
 		return;
 	PPM p = res.toFloat( &ok );
@@ -1172,10 +1143,8 @@ void SystemScope2::handleMoveSpinAlias(Action & a)
 	assert( item );
 	bool ok;
 	QString res;
-	res.sprintf( "%f", item->d_tuple[ DimX ]->getShift( d_agent->getSpec() ) );
-	res = QInputDialog::getText( "Move Spin Alias", 
-		"Please	enter a new ppm value for spin alias:", QLineEdit::Normal, 
-		res, &ok, d_widget );
+	res = QString::asprintf(  "%f", item->d_tuple[ DimX ]->getShift( d_agent->getSpec() )  );
+	res = QInputDialog::getText( d_widget, "Move Spin Alias", "Please	enter a new ppm value for spin alias:", QLineEdit::Normal, res, &ok );
 	if( !ok )
 		return;
 	PPM p = res.toFloat( &ok );
@@ -1244,15 +1213,14 @@ void SystemScope2::handleGotoSystem(Action & a)
 	QString id;
 	if( a.getParam( 0 ).isNull() )
 	{
-		bool ok	= FALSE;
-		id	= QInputDialog::getText( "Goto System", 
-			"Please	enter a spin system id:", QLineEdit::Normal, "", &ok, getQt() );
+		bool ok	= false;
+		id	= QInputDialog::getText( getQt(), "Goto System", "Please	enter a spin system id:", QLineEdit::Normal, "", &ok );
 		if( !ok )
 			return;
 	}else
 		id = a.getParam( 0 ).getCStr();
 
-	SpinSystem* sys = d_agent->getProject()->getSpins()->findSystem( id );
+	SpinSystem* sys = d_agent->getProject()->getSpins()->findSystem( id.toLatin1().constData() );
 	if( sys == 0 )
 	{
 		Lexi::ShowStatusMessage msg( "Goto System: unknown system" );
@@ -1260,18 +1228,12 @@ void SystemScope2::handleGotoSystem(Action & a)
 		return;
 	}
 
-	Q3ListBox* lb = d_sysSelector->listBox();
-	_SysSelectorItem2* item;
-    for( int i = 0; i < int(lb->count()); i++ )
+	int idx = findItemIndex( d_sysSelector, sys );
+	if( idx >= 0 )
 	{
-		item = (_SysSelectorItem2*) lb->item( i );
-		if( item && item->d_sys == sys )
-		{
-			d_sysSelector->setCurrentItem( i );
-			d_curSystem = sys;
-			curSystemSet();
-			break;
-		}
+		d_sysSelector->setCurrentIndex( idx );
+		d_curSystem = sys;
+		curSystemSet();
 	}
 }
 
@@ -1282,10 +1244,8 @@ void SystemScope2::handleGotoResidue(Action & a)
 	Root::Index id;
 	if( a.getParam( 0 ).isNull() )
 	{
-		bool ok	= FALSE;
-		id	= QInputDialog::getInteger( "Goto Residue", 
-			"Please	enter a residue number:", 
-			0, -999999, 999999, 1, &ok, getQt() );
+		bool ok	= false;
+		id	= QInputDialog::getInt( getQt(), "Goto Residue", "Please	enter a residue number:", 0, -999999, 999999, 1, &ok );
 		if( !ok )
 			return;
 	}else
@@ -1300,18 +1260,12 @@ void SystemScope2::handleGotoResidue(Action & a)
 	}
 	SpinSystem* sys = resi->getSystem();
 
-	Q3ListBox* lb = d_sysSelector->listBox();
-	_SysSelectorItem2* item;
-    for( int i = 0; i < int(lb->count()); i++ )
+	int idx = findItemIndex( d_sysSelector, sys );
+	if( idx >= 0 )
 	{
-		item = (_SysSelectorItem2*) lb->item( i );
-		if( item && item->d_sys == sys )
-		{
-			d_sysSelector->setCurrentItem( i );
-			d_curSystem = sys;
-			curSystemSet();
-			break;
-		}
+		d_sysSelector->setCurrentIndex( idx );
+		d_curSystem = sys;
+		curSystemSet();
 	}
 }
 
@@ -1322,11 +1276,10 @@ void SystemScope2::handleSetWidthFactor(Action & a)
 	float g;
 	if( a.getParam( 0 ).isNull() )
 	{
-		bool ok	= FALSE;
+		bool ok	= false;
 		QString res;
-		res.sprintf( "%0.2f", d_agent->getProject()->getWidthFactor() );
-		res	= QInputDialog::getText( "Set Strip Width Factor", 
-			"Please	enter a positive factor:", QLineEdit::Normal, res, &ok, getQt() );
+		res = QString::asprintf(  "%0.2f", d_agent->getProject()->getWidthFactor()  );
+		res	= QInputDialog::getText( getQt(), "Set Strip Width Factor", "Please	enter a positive factor:", QLineEdit::Normal, res, &ok );
 		if( !ok )
 			return;
 		g = res.toFloat( &ok );

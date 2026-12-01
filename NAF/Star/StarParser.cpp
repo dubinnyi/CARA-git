@@ -19,6 +19,7 @@
  */
 
 #include "StarParser.h"
+#include <QIODevice>
 #include <QDebug>
 using namespace Star;
 
@@ -215,7 +216,7 @@ bool StarParser::parseLoopTable(const Loop::Headers & headers, Loop::Table & tab
 				if( d_lex.isNewSyntax() )
 					table.last().append( t.d_text );
 				else
-					table.last().append( t.d_text.toAscii() );
+					table.last().append( t.d_text.toLatin1() );
 			}
 		}else if( t.d_type == StarLexer::Token::Stop )
 		{
@@ -269,7 +270,7 @@ bool StarParser::parseDataValue(QVariant & v)
 		if( d_lex.isNewSyntax() )
 			v = t.d_text;
 		else
-			v = t.d_text.toAscii();
+			v = t.d_text.toLatin1();
 		return true;
 	case StarLexer::Token::ListStart:
 		{
@@ -459,7 +460,7 @@ static QString _toString( const QVariant& v )
 
 void StarParser::dump(QTextStream & out)
 {
-	out << "******** Dumping Star File *******" << endl;
+	out << "******** Dumping Star File *******" << Qt::endl;
 
 	dumpBlock( out, d_global, "### Global Block", 0 );
 	QMap<QString,Block>::const_iterator i;
@@ -468,7 +469,7 @@ void StarParser::dump(QTextStream & out)
 		dumpBlock( out, i.value(), QString("### Block '%1'").arg(i.key()), 0 );
 	}
 
-	out << "*********** End of Dump **********" << endl;
+	out << "*********** End of Dump **********" << Qt::endl;
 }
 
 void StarParser::dump()
@@ -482,10 +483,10 @@ void StarParser::dump()
 void StarParser::dumpBlock(QTextStream& out, const StarParser::Block & b, const QString& title, int level)
 {
 	const QString indent( level * 4, QChar(' ') );
-	out << indent << title << endl;
+	out << indent << title << Qt::endl;
 	QMap<QString,QVariant>::const_iterator j;
 	for( j = b.d_items.begin(); j != b.d_items.end(); ++j )
-		out << indent << "    " << j.key() << " = " << _toString(j.value()) << endl;
+		out << indent << "    " << j.key() << " = " << _toString(j.value()) << Qt::endl;
 	for( int n = 0; n < b.d_loops.size(); n++ )
 	{
 		for( int h = 0; h < b.d_loops[n].d_headers.size(); h++ )
@@ -494,7 +495,7 @@ void StarParser::dumpBlock(QTextStream& out, const StarParser::Block & b, const 
 			out << indent << dbindent << "    ### Loop: ";
 			for( int k = 0; k < b.d_loops[n].d_headers[h].size(); k++ )
 				out << b.d_loops[n].d_headers[h][k] << " ";
-			out << endl;
+			out << Qt::endl;
 		}
 		dumpTable( out, b.d_loops[n].d_table, level + 1 );
 	}
@@ -518,7 +519,7 @@ void StarParser::dumpTable(QTextStream & out, const StarParser::Loop::Table & ta
 			if( v.canConvert<Loop::Table>() )
 			{
 				Q_ASSERT( k == table[m].size() - 1 );
-				out << endl;
+				out << Qt::endl;
 				Loop::Table t2 = v.value<Loop::Table>();
 				dumpTable( out, t2, level + 1 );
 				doEndl = false;
@@ -526,6 +527,6 @@ void StarParser::dumpTable(QTextStream & out, const StarParser::Loop::Table & ta
 				out << _toString( v ) << " ";
 		}
 		if( doEndl )
-			out << endl;
+			out << Qt::endl;
 	}
 }

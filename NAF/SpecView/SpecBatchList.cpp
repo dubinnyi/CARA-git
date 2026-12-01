@@ -125,10 +125,10 @@ SpecBatchList::SpecBatchList(QWidget * parent, PeakList* pl, Project* pro ):
 	Gui::Menu::item( pop, this, "Add All Spectra", AddAllAlpha, false );
 	Gui::Menu::item( pop, this, "Remove Spectrum", RemoveSpectrum, false );
 	Gui::Menu::item( pop, this, "Remove All Spectra", RemoveAll, false );
-	pop->insertSeparator();
+	pop->addSeparator();
 	Gui::Menu::item( pop, this, "Move Up", MoveUp, false );
 	Gui::Menu::item( pop, this, "Move Down", MoveDown, false );
-	pop->insertSeparator();
+	pop->addSeparator();
 	Gui::Menu::item( pop, this, "Edit Attributes...", EditFields, false );
 	Gui::Menu::item( pop, this, "Open Object Table...", ShowTable, false );
 }

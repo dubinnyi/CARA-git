@@ -41,7 +41,7 @@ namespace Lua
 		public:
 			View( QWidget* p ):QWidget(p) 
 			{
-				setBackgroundColor( Qt::white );
+				setAutoFillBackground( true ); QPalette pal = palette(); pal.setColor( QPalette::Window, Qt::white ); setPalette( pal );
 			}
 			QPicture d_pic;
 			QPainter d_p;	// use isActive, begin( &d_pic ), end

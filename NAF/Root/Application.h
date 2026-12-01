@@ -26,6 +26,7 @@
 #endif // _MSC_VER >= 1000
 
 #include <Root/Agent.h>
+#include <QFile>
 #include <Root/Sequence.h>
 #include <QStringList>
 #include <QApplication>
@@ -65,6 +66,7 @@ namespace Root
 		static QStringList arguments();
 		static const char* getCurrentDir() { return d_currentDir.data(); }
 		static void setCurrentDir( const char* s ) { d_currentDir = s; }
+		static void setCurrentDir( const QString& s ) { d_currentDir = QFile::encodeName( s ); }
 
 		//* Folgende für langdauernde Operationen
 		static bool begin( int id = 0 );	// true..continue

@@ -19,7 +19,6 @@
  */
 
 #include "ObjectListView.h"
-#include <q3multilineedit.h>
 #include <qcheckbox.h>
 #include <qlineedit.h>
 #include <qmessagebox.h>
@@ -28,8 +27,8 @@
 #include <qlabel.h>
 #include <qpushbutton.h>
 //Added by qt3to4:
-#include <Q3HBoxLayout>
-#include <Q3VBoxLayout>
+#include <QHBoxLayout>
+#include <QVBoxLayout>
 #include <QHeaderView>
 using namespace Root;
 using namespace Spec;
@@ -40,11 +39,11 @@ ObjectListView::ObjectListView(QWidget* par, Spec::ObjectDef* od, const ObjectLi
 	assert( od );
 	setAlternatingRowColors( true );
 	setSelectionMode( QAbstractItemView::NoSelection );
-    horizontalHeader()->setMovable(true);
-    verticalHeader()->setMovable(true);
-	verticalHeader()->setResizeMode ( QHeaderView::Interactive );
+    horizontalHeader()->setSectionsMovable(true);
+    verticalHeader()->setSectionsMovable(true);
+	verticalHeader()->setSectionResizeMode ( QHeaderView::Interactive );
 	setEditTriggers( QAbstractItemView::AllEditTriggers );
-	horizontalHeader()->setResizeMode ( QHeaderView::Interactive );
+	horizontalHeader()->setSectionResizeMode ( QHeaderView::Interactive );
     horizontalHeader()->setStretchLastSection(true);
 
 	connect( horizontalHeader(), SIGNAL( sectionClicked ( int ) ),
@@ -61,14 +60,14 @@ ObjectListView::~ObjectListView()
 
 bool ObjectListView::edit(QWidget * parent, Spec::ObjectDef * def, const ObjectList& objs)
 {
-	QDialog dlg( parent, "", true );
+	QDialog dlg( parent ); dlg.setModal( true );
 	QString str;
-	str.sprintf( "Edit Attributes of %s Objects", def->getClass().data() );
-	dlg.setCaption( str );
+	str = QString::asprintf( "Edit Attributes of %s Objects", def->getClass().data() );
+	dlg.setWindowTitle( str );
 
 
-	Q3VBoxLayout* top = new Q3VBoxLayout( &dlg, 5 );
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
+	QVBoxLayout* top = new QVBoxLayout( &dlg ); (void)(5 );
+	QHBoxLayout* buttons = new QHBoxLayout();
 
 	ObjectListView* tv = new ObjectListView( &dlg, def, objs );
 	top->addWidget( tv );
@@ -119,7 +118,7 @@ static void fillSorted( QTableWidget* tab, ObjectDef* od, const
 	{
 		j = 0;
 		str = (*p3).second->getInstanceName().data();
-		tmp = fm.width( str );
+		tmp = fm.horizontalAdvance( str );
 		if( tmp > w )
 			w = tmp;
 		labels << str;

@@ -123,33 +123,33 @@ SliceScope::~SliceScope()
 void SliceScope::updateCaption()
 {
 	QString str;
-	str.sprintf( "SliceScope - %s", ( *d_agent->getSpecs().begin() )->getName() );
-	getQt()->setCaption( str );
+	str = QString::asprintf(  "SliceScope - %s", ( *d_agent->getSpecs().begin() )->getName()  );
+	getQt()->setWindowTitle( str );
 }
 
 void SliceScope::buildMenus()
 {
 	Gui::Menu* menuFile = new Gui::Menu( menuBar() );
     Gui::Menu::item( menuFile, this, Root::Action::FileSave, Qt::CTRL+Qt::Key_S );
-	menuFile->insertSeparator();
+	menuFile->addSeparator();
     Gui::Menu::item( menuFile, this, Root::Action::WindowClose, Qt::CTRL+Qt::Key_W );
-	menuBar()->insertItem( "&File", menuFile );
+	{ menuFile->setTitle( "&File" ); menuBar()->addMenu( menuFile ); }
 
 	Gui::Menu* menuEdit = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuEdit, this, Root::Action::EditUndo, Qt::CTRL+Qt::Key_Z );
 	Gui::Menu::item( menuEdit, this, Root::Action::EditRedo, Qt::CTRL+Qt::Key_Y );
-	menuBar()->insertItem( "&Edit", menuEdit );
+	{ menuEdit->setTitle( "&Edit" ); menuBar()->addMenu( menuEdit ); }
 
 	Gui::Menu* menuView = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuView, d_agent, "Sync to Global Cursor X", 
 		SliceScopeAgent::CursorSyncX, true );
 	Gui::Menu::item( menuView, d_agent, "Sync to Global Cursor Y", 
 		SliceScopeAgent::CursorSyncY, true );
-	menuBar()->insertItem( "&View", menuView );
+	{ menuView->setTitle( "&View" ); menuBar()->addMenu( menuView ); }
 
 	Gui::Menu* menuHelp = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuHelp, this, Root::Action::HelpAbout );
-	menuBar()->insertItem( "&?", menuHelp );
+	{ menuHelp->setTitle( "&?" ); menuBar()->addMenu( menuHelp ); }
 }
 
 void SliceScope::buildViews()

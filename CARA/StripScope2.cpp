@@ -294,8 +294,8 @@ StripScope2::~StripScope2()
 void StripScope2::updateCaption()
 {
 	QString str;
-	str.sprintf( "StripScope - %s", d_agent->getSpec()->getName() );
-	getQt()->setCaption( str );
+	str = QString::asprintf(  "StripScope - %s", d_agent->getSpec()->getName()  );
+	getQt()->setWindowTitle( str );
 }
 
 void StripScope2::buildMenus()
@@ -307,32 +307,32 @@ void StripScope2::buildMenus()
 	Gui::Menu* sub = new Gui::Menu( menuFile );
 	Gui::Menu::item( sub, this, "&Anchor Peaklist...", ExportAnchorPeaks, false );
 	Gui::Menu::item( sub, this, "&Strip Peaklist...", ExportStripPeaks, false );
-	menuFile->insertItem( "Export", sub );
-	menuFile->insertSeparator();
+	{ sub->setTitle( "Export" ); menuFile->addMenu( sub ); }
+	menuFile->addSeparator();
     Gui::Menu::item( menuFile, this, Root::Action::WindowClose, Qt::CTRL+Qt::Key_W );
-	menuBar()->insertItem( "&File", menuFile );
+	{ menuFile->setTitle( "&File" ); menuBar()->addMenu( menuFile ); }
 
 	Gui::Menu* menuEdit = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuEdit, this, Root::Action::EditUndo, Qt::CTRL+Qt::Key_Z );
 	Gui::Menu::item( menuEdit, this, Root::Action::EditRedo, Qt::CTRL+Qt::Key_Y );
-	menuBar()->insertItem( "&Edit", menuEdit );
+	{ menuEdit->setTitle( "&Edit" ); menuBar()->addMenu( menuEdit ); }
 
 	Gui::Menu* menuView = new Gui::Menu( menuBar() );
-	menuView->insertItem( "Select Spectrum", d_agent->getPopSpec() );
+	{ d_agent->getPopSpec()->setTitle( "Select Spectrum" ); menuView->addMenu( d_agent->getPopSpec() ); }
 	Gui::Menu::item( menuView, d_agent, "Hold Reference Spectrum", 
 		StripScopeAgent2::KeepSpec, true );
 	Gui::Menu::item( menuView, d_agent, "Set Contour Parameters...", 
 		StripScopeAgent2::ContourParams, false );
 	Gui::Menu::item( menuView, d_agent, "Auto Contour Level", 
 		StripScopeAgent2::AutoContour, true );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, d_agent, "Set Resolution...", 
 		StripScopeAgent2::SetResolution, false );
 	Gui::Menu::item( menuView, d_agent, "Show Low Resolution", 
 		StripScopeAgent2::ShowLowRes, true );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	sub = new Gui::Menu( menuBar() );
-	menuView->insertItem( "Page", sub );
+	{ sub->setTitle( "Page" ); menuView->addMenu( sub ); }
 	Gui::Menu::item( sub, d_agent, "Next Page", 
 		StripScopeAgent2::ForwardStrip, false, Qt::CTRL+Qt::Key_R );
 	Gui::Menu::item( sub, d_agent, "Previous Page", 
@@ -343,12 +343,12 @@ void StripScope2::buildMenus()
 		StripScopeAgent2::PrevStrip, false, Qt::CTRL+Qt::Key_Left );
 
 	sub = new Gui::Menu( menuBar() );
-	menuView->insertItem( "Select Strips", sub );
+	{ sub->setTitle( "Select Strips" ); menuView->addMenu( sub ); }
 	Gui::Menu::item( sub, d_agent, "Strict Strip Matching", 
 		StripScopeAgent2::StrictStripMatch, true );
 	Gui::Menu::item( sub, d_agent, "Unlabeled Strip Matching", 
 		StripScopeAgent2::UnlabeledStripMatch, true );
-	sub->insertSeparator();
+	sub->addSeparator();
 
 	Gui::Menu::item( sub, d_agent, "Fit Selected Spins", StripScopeAgent2::SelectStrips, 
 		true, Qt::CTRL+Qt::Key_F )->addParam( short( StripQuery2::SpinFit ) );
@@ -389,7 +389,7 @@ void StripScope2::buildMenus()
 	Gui::Menu::item( sub, d_agent, "All best Predecessors", StripScopeAgent2::SelectStrips, 
 		true )->addParam( short( StripQuery2::AllBestPred ) );
 
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, d_agent, "Resolve Projected Spins", 
 		StripScopeAgent2::ShowWithOff, true );
 	Gui::Menu::item( menuView, d_agent, "Show Spin Links", 
@@ -401,7 +401,7 @@ void StripScope2::buildMenus()
 	Gui::Menu::item( menuView, d_agent, "Show Peaks with unknown Labels", 
 		StripScopeAgent2::ShowUnknown, true );
 	sub = new Gui::Menu( menuBar() );
-	menuView->insertItem( "Do Pathway Simulation", sub );
+	{ sub->setTitle( "Do Pathway Simulation" ); menuView->addMenu( sub ); }
 	Gui::Menu::item( sub, d_agent, "Strip Peaks", 
 		StripScopeAgent2::DoPathSim, true );
 	Gui::Menu::item( sub, d_agent, "Strip Anchors", 
@@ -412,7 +412,7 @@ void StripScope2::buildMenus()
 		StripScopeAgent2::GhostLabels, true );
 	Gui::Menu::item( menuView, d_agent, "Show Hidden Links", 
 		StripScopeAgent2::ShowAllPeaks, true );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, d_agent, "Hold Reference Strip", 
 		StripScopeAgent2::HoldStrip, true );
 	Gui::Menu::item( menuView, this, "Select Ruler Residue...", 
@@ -421,13 +421,13 @@ void StripScope2::buildMenus()
 		StripScope2::ShowRulers, true );
 	Gui::Menu::item( menuView, d_agent, "Set Lane Count...", 
 		StripScope2::SetLaneCount, false );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, d_agent, "Show Folded", 
 		StripScopeAgent2::ShowFolded, true );
 	Gui::Menu::item( menuView, d_agent, "Center to Peak", 
 		StripScopeAgent2::AutoCenter, true );
 	sub = new Gui::Menu( menuBar() );
-	menuView->insertItem( "Show Labels", sub );
+	{ sub->setTitle( "Show Labels" ); menuView->addMenu( sub ); }
 	short i;
 	for( i = SpinPointView::None; i < SpinPointView::End; i++ )
 	{
@@ -438,12 +438,12 @@ void StripScope2::buildMenus()
 		StripScopeAgent2::CursorSync, true );
 	Gui::Menu::item( menuView, d_agent, "Fit Window", 
 		StripScopeAgent2::FitWindow, false, Qt::Key_Home );
-	menuBar()->insertItem( "&View", menuView );
+	{ menuView->setTitle( "&View" ); menuBar()->addMenu( menuView ); }
 
 	Gui::Menu* menuStrip = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuStrip, d_agent, "Calibrate", 
 		StripScopeAgent2::Calibrate, false );
-	menuStrip->insertSeparator();
+	menuStrip->addSeparator();
 	Gui::Menu::item( menuStrip, d_agent, "&Pick Spin", 
 		StripScopeAgent2::PickSpin, false );
 	Gui::Menu::item( menuStrip, d_agent, "Pick Label...", 
@@ -457,7 +457,7 @@ void StripScope2::buildMenus()
 	Gui::Menu::item( menuStrip, d_agent, "&Move Spin Alias", 
 		StripScopeAgent2::MoveSpinAlias, false );
 
-	menuStrip->insertItem( "Label Spin", d_agent->getPopLabel() );
+	{ d_agent->getPopLabel()->setTitle( "Label Spin" ); menuStrip->addMenu( d_agent->getPopLabel() ); }
 	Gui::Menu::item( sub, d_agent, "?", 0, false );
 	Gui::Menu::item( sub, d_agent, "?-1", 0, false );
 
@@ -474,8 +474,8 @@ void StripScope2::buildMenus()
 		StripScopeAgent2::EditAttsSys, false );
 	Gui::Menu::item( menuAtts, d_agent, "Spin Link...", 
 		StripScopeAgent2::EditAttsLink, false );
-	menuStrip->insertItem( "&Edit Attributes", menuAtts );
-	menuStrip->insertSeparator();
+	{ menuAtts->setTitle( "&Edit Attributes" ); menuStrip->addMenu( menuAtts ); }
+	menuStrip->addSeparator();
 	Gui::Menu::item( menuStrip, d_agent, "&Link to Reference", 
 		StripScopeAgent2::LinkReference, false );
 	Gui::Menu::item( menuStrip, d_agent, "&Link Spin Systems...", 
@@ -484,19 +484,19 @@ void StripScope2::buildMenus()
 		StripScopeAgent2::UnlinkPred, false );
 	Gui::Menu::item( menuStrip, d_agent, "Unlink &Successor", 
 		StripScopeAgent2::UnlinkSucc, false );
-	menuStrip->insertSeparator();
+	menuStrip->addSeparator();
 	Gui::Menu::item( menuStrip, d_agent, "&Assign to Sequence...", 
 		StripScopeAgent2::AssignStrip, false );
 	Gui::Menu::item( menuStrip, d_agent, "&Unassign Spin Systems", 
 		StripScopeAgent2::UnassignStrip, false );
-	menuStrip->insertSeparator();
+	menuStrip->addSeparator();
 	Gui::Menu::item( menuStrip, d_agent, "Set Peak Width...", 
 		StripScopeAgent2::SetWidth, false );
 	Gui::Menu::item( menuStrip, d_agent, "Set Spin Tolerance...", 
 		StripScopeAgent2::SetTol, false );
 	Gui::Menu::item( menuStrip, d_agent, "Show Alignment...", 
 		StripScopeAgent2::ShowAlignment, false );
-	menuBar()->insertItem( "&Strips", menuStrip );
+	{ menuStrip->setTitle( "&Strips" ); menuBar()->addMenu( menuStrip ); }
 
 	Gui::Menu* menuSlices = new Gui::Menu( menuBar() );
  	Gui::Menu::item( menuSlices, d_agent, "Set Bounds...", 
@@ -507,24 +507,24 @@ void StripScope2::buildMenus()
 		StripScopeAgent2::PickBoundsSym, false );
  	Gui::Menu::item( menuSlices, d_agent, "Auto Scale", 
 		StripScopeAgent2::AutoSlice, true );
-	menuBar()->insertItem( "S&lices", menuSlices );
+	{ menuSlices->setTitle( "S&lices" ); menuBar()->addMenu( menuSlices ); }
 
 	Gui::Menu* menuSetup = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuSetup, this, "Run Automatic Strip Matcher", StripScope2::RunStripper, true );
 	Gui::Menu::item( menuSetup, this, "Strict Strip Matching", StripScope2::StrictStripMatch, true );
 	Gui::Menu::item( menuSetup, this, "Unlabeled Strip Matching", StripScope2::UnlabeledStripMatch, true );
-	menuSetup->insertSeparator();
+	menuSetup->addSeparator();
 	Gui::Menu::item( menuSetup, this, "Run Sequence Mapper", StripScope2::RunMapper, true );
 	Gui::Menu::item( menuSetup, this, "Geometric Mapping", StripScope2::MapGeometric, true );
 	Gui::Menu::item( menuSetup, this, "Exclude Assigneds", StripScope2::MapExclusive, true );
 	Gui::Menu::item( menuSetup, this, "Use Neighbours", StripScope2::MapExpand, true );
 	Gui::Menu::item( menuSetup, this, "Min. Frag. Length...", StripScope2::MinFragLen, false );
 	Gui::Menu::item( menuSetup, this, "Max. Match Count...", StripScope2::MapMatchCount, false );
-	menuBar()->insertItem( "&Auto Setup", menuSetup );
+	{ menuSetup->setTitle( "&Auto Setup" ); menuBar()->addMenu( menuSetup ); }
 
 	Gui::Menu* menuHelp = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuHelp, this, Root::Action::HelpAbout );
-	menuBar()->insertItem( "&?", menuHelp );
+	{ menuHelp->setTitle( "&?" ); menuBar()->addMenu( menuHelp ); }
 
 }
 
@@ -666,13 +666,11 @@ void StripScope2::handleSelectRuler(Action & a)
 {
 	ACTION_ENABLED_IF( a, true );
 
-	bool ok	= FALSE;
+	bool ok	= false;
 	Index res;
 	if( a.getParamCount() == 0 )
 	{
-		res	= QInputDialog::getInteger( "Select Ruler Residue", 
-			"Please	enter ID of the residue:", 
-			0, -99999, 99999, 1, &ok, d_widget );
+		res	= QInputDialog::getInt( d_widget, "Select Ruler Residue", "Please	enter ID of the residue:", 0, -99999, 99999, 1, &ok );
 		if( !ok )
 			return;
 	}else
@@ -694,10 +692,8 @@ void StripScope2::handleSetLaneCount(Action & a)
 {
 	ACTION_ENABLED_IF( a, true );
 
-	bool ok	= FALSE;
-	int res	= QInputDialog::getInteger( "Set strip count", 
-		"Please	enter the number of strips to display:", 
-		d_agent->getLaneCount(), 1, 10,	1, &ok,	d_widget );
+	bool ok	= false;
+	int res	= QInputDialog::getInt( d_widget, "Set strip count", "Please	enter the number of strips to display:", d_agent->getLaneCount(), 1, 10, 1, &ok );
 	if( !ok )
 		return;
 
@@ -854,7 +850,7 @@ void StripScope2::handleExportAnchorPeaks(Action & a)
 
 	QFileInfo info( fileName );
 
-	if( info.extension( false ).upper() != "PEAKS" )
+	if( info.suffix().toUpper() != "PEAKS" )
 		fileName += ".peaks";
 	info.setFile( fileName );
 	if( info.exists() )
@@ -864,7 +860,7 @@ void StripScope2::handleExportAnchorPeaks(Action & a)
 			"&OK", "&Cancel" ) != 0 )
 			return;
 	}
-	Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+	Root::AppAgent::setCurrentDir( info.absolutePath() );
 	try
 	{
 		Spectrum* spec = d_agent->getSpec();
@@ -891,7 +887,7 @@ void StripScope2::handleExportAnchorPeaks(Action & a)
 			ps->setPoint( id, p );
 			ps->setAssig( id, a );
 		}
-		ps->saveToFile( fileName.toAscii().data() );
+		ps->saveToFile( fileName.toLatin1().data() );
 	}catch( Root::Exception& e )
 	{
 		Root::ReportToUser::alert( this, "Error Exporting Peaklist", e.what() );
@@ -911,7 +907,7 @@ void StripScope2::handleExportStripPeaks(Action & a)
 
 	QFileInfo info( fileName );
 
-	if( info.extension( false ).upper() != "PEAKS" )
+	if( info.suffix().toUpper() != "PEAKS" )
 		fileName += ".peaks";
 	info.setFile( fileName );
 	if( info.exists() )
@@ -921,7 +917,7 @@ void StripScope2::handleExportStripPeaks(Action & a)
 			"&OK", "&Cancel" ) != 0 )
 			return;
 	}
-	Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+	Root::AppAgent::setCurrentDir( info.absolutePath() );
 	try
 	{
 		PpmPoint p( 0, 0, 0 );
@@ -951,7 +947,7 @@ void StripScope2::handleExportStripPeaks(Action & a)
 			SpinPointView::formatLabel( buf, sizeof(buf), e.d_point, l, DimY );
 			ps->setComment( id, buf );
 		}
-		ps->saveToFile( fileName.toAscii().data() );
+		ps->saveToFile( fileName.toLatin1().data() );
 	}catch( Root::Exception& e )
 	{
 		Root::ReportToUser::alert( this, "Error Exporting Peaklist", e.what() );
@@ -1001,10 +997,8 @@ void StripScope2::handleGotoResidue(Action & a)
 	Root::Index id;
 	if( a.getParam( 0 ).isNull() )
 	{
-		bool ok	= FALSE;
-		id	= QInputDialog::getInteger( "Goto Residue", 
-			"Please	enter a residue number:", 
-			0, -999999, 999999, 1, &ok, getQt() );
+		bool ok	= false;
+		id	= QInputDialog::getInt( getQt(), "Goto Residue", "Please	enter a residue number:", 0, -999999, 999999, 1, &ok );
 		if( !ok )
 			return;
 	}else
@@ -1031,11 +1025,10 @@ void StripScope2::handleSetWidthFactor(Action & a)
 	float g;
 	if( a.getParam( 0 ).isNull() )
 	{
-		bool ok	= FALSE;
+		bool ok	= false;
 		QString res;
-		res.sprintf( "%0.2f", d_agent->getProject()->getWidthFactor() );
-		res	= QInputDialog::getText( "Set Strip Width Factor", 
-			"Please	enter a positive factor:", QLineEdit::Normal, res, &ok, getQt() );
+		res = QString::asprintf(  "%0.2f", d_agent->getProject()->getWidthFactor()  );
+		res	= QInputDialog::getText( getQt(), "Set Strip Width Factor", "Please	enter a positive factor:", QLineEdit::Normal, res, &ok );
 		if( !ok )
 			return;
 		g = res.toFloat( &ok );
@@ -1056,12 +1049,11 @@ void StripScope2::handleSetDepth(Action & a)
 	float g;
 	if( a.getParam( 0 ).isNull() )
 	{
-		bool ok	= FALSE;
+		bool ok	= false;
 		QString res;
-		res.sprintf( "%f", d_agent->getProject()->inferPeakWidth( DimZ, 
-			d_agent->getSpec() ) );
-		res	= QInputDialog::getText( "Set Peak Depth", 
-			"Please	enter a positive ppm value:", QLineEdit::Normal, res, &ok, getQt() );
+		res = QString::asprintf(  "%f", d_agent->getProject()->inferPeakWidth( DimZ, 
+			d_agent->getSpec() )  );
+		res	= QInputDialog::getText( getQt(), "Set Peak Depth", "Please	enter a positive ppm value:", QLineEdit::Normal, res, &ok );
 		if( !ok )
 			return;
 		g = res.toFloat( &ok );

@@ -44,7 +44,6 @@
 #include <QSpinBox>
 #include <QToolButton>
 #include <QPluginLoader>
-#include <QInputContext>
 #include <QAbstractEventDispatcher>
 #include <QApplication>
 #include <QCoreApplication>
@@ -84,7 +83,6 @@
 #include <QToolTip>
 #include <QWhatsThis>
 
-#include <QDesktopWidget>
 
 #include <QTabBar>
 #include <QToolBox>
@@ -92,7 +90,7 @@
 #include <QDoubleValidator>
 #include <QIntValidator>
 #include <QProcess>
-#include <QRegExpValidator>
+#include <QRegularExpressionValidator>
 #include <QRubberBand>
 #include <QSettings>
 #include <QSplashScreen>
@@ -104,8 +102,8 @@
 #include <QTreeWidget>
 #include <QHeaderView>
 #include <QItemDelegate>
-#include <QDirModel>
-#include <QProxyModel>
+#include <QFileSystemModel>
+#include <QIdentityProxyModel>
 #include <QStandardItemModel>
 #include <QAbstractListModel>
 #include <QAbstractTableModel>
@@ -242,22 +240,21 @@ int Objects::install(lua_State * L)
     QtObject<QValidator,QObject,NotCreatable>::install( L,"QValidator"  );
     QtObject<QDoubleValidator,QValidator,HasCustomInit>::install( L, "QDoubleValidator" );
     QtObject<QIntValidator,QValidator,HasCustomInit>::install( L, "QIntValidator" );
-    QtObject<QRegExpValidator,QValidator,HasCustomInit>::install( L,"QRegExpValidator" );
+    QtObject<QRegularExpressionValidator,QValidator,HasCustomInit>::install( L,"QRegExpValidator" );
     QtObject<QIODevice,QObject,NotCreatable>::install( L, "QIODevice" );
     QtObject<QProcess,QIODevice>::install( L, "QProcess" );
     QtObject<QRubberBand,QWidget,HasCustomInit>::install( L, "QRubberBand" );
     QtObject<QSettings,QObject>::install( L, "QSettings" );
-    QtObject<QSplashScreen,QWidget>::install( L, "QSplashScreen" );
+    QtObject<QSplashScreen,QWidget,HasCustomInit>::install( L, "QSplashScreen" );
     QtObject<QAbstractItemDelegate,QObject,NotCreatable>::install( L, "QAbstractItemDelegate" );
     QtObject<QItemDelegate,QAbstractItemDelegate>::install( L, "QItemDelegate" );
     QtObject<QAbstractItemModel,QObject,NotCreatable>::install( L, "QAbstractItemModel" );
-    QtObject<QDirModel,QAbstractItemModel>::install( L, "QDirModel" );
-    QtObject<QProxyModel,QAbstractItemModel>::install( L, "QProxyModel" );
+    QtObject<QFileSystemModel,QAbstractItemModel>::install( L, "QDirModel" );
+    QtObject<QIdentityProxyModel,QAbstractItemModel>::install( L, "QProxyModel" );
     QtObject<QStandardItemModel,QAbstractItemModel>::install( L, "QStandardItemModel" );
     QtObject<QAbstractListModel, QAbstractItemModel,NotCreatable>::install( L, "QAbstractListModel" );
     QtObject<QAbstractTableModel, QAbstractItemModel,NotCreatable>::install( L, "QAbstractTableModel" );
 	TextEdit::install( L );
-    QtObject<QInputContext,QObject,HasCustomInit>::install( L, "QInputContext" );
     QtObject<QStyle,QObject,HasCustomInit>::install( L, "QStyle" );
     QtObject<QTextDocument,QObject>::install(L,"QTextDocument");
     QtObject<QCompleter,QObject>::install( L, "QCompleter" );

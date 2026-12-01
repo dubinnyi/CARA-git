@@ -254,13 +254,13 @@ void Buffer::smoothScale(const Buffer &src, Buffer &dst)
 
     const Amplitude* xelrow = 0;
     Amplitude* tempxelrow = 0;
-    const register Amplitude* xP;
-    register Amplitude* nxP;
+    const Amplitude* xP;
+    Amplitude* nxP;
     int rows, cols, rowsread, newrows, newcols;
-    register int row, col, needtoreadrow;
+    int row, col, needtoreadrow;
     double xscale, yscale;
     Amplitude sxscale, syscale;
-    register Amplitude fracrowtofill, fracrowleft;
+    Amplitude fracrowtofill, fracrowleft;
     Amplitude* rs;
     int rowswritten = 0;
 
@@ -317,7 +317,7 @@ void Buffer::smoothScale(const Buffer &src, Buffer &dst)
 			for ( col = 0, xP = xelrow, nxP = tempxelrow;
 			  col < cols; ++col, ++xP, ++nxP )
 			{
-				register Amplitude r;
+				Amplitude r;
 
 				r = rs[col] + fracrowtofill * ( *xP );
 
@@ -342,9 +342,9 @@ void Buffer::smoothScale(const Buffer &src, Buffer &dst)
 			::memcpy( &dst.d_cellString[ newcols * rowswritten++ ], tempxelrow, newcols*4 );
 		}else 
 		{
-			register Amplitude r;
-			register long fraccoltofill, fraccolleft = 0;
-			register int needcol;
+			Amplitude r;
+			long fraccoltofill, fraccolleft = 0;
+			int needcol;
 
 			nxP = &dst.d_cellString[ newcols * rowswritten++ ];
 			fraccoltofill = SCALE;

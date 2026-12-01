@@ -51,10 +51,10 @@ int Font::s_pixelSize(lua_State * L) { return QtValue<QFont>::setInt( L, &QFont:
 int Font::g_pixelSize(lua_State * L) { return QtValue<QFont>::getInt( L, &QFont::pixelSize ); }
 int Font::s_pointSize(lua_State * L) { return QtValue<QFont>::setDouble( L, &QFont::setPointSizeF ); }
 int Font::g_pointSize(lua_State * L) { return QtValue<QFont>::getDouble( L, &QFont::pointSizeF ); }
-int Font::s_rawMode(lua_State * L) { return QtValue<QFont>::setBool( L, &QFont::setRawMode ); }
-int Font::g_rawMode(lua_State * L) { return QtValue<QFont>::getBool( L, &QFont::rawMode ); }
-int Font::s_rawName(lua_State * L) { return QtValue<QFont>::setString( L, &QFont::setRawName ); }
-int Font::g_rawName(lua_State * L) { return QtValue<QFont>::getString( L, &QFont::rawName ); }
+int Font::s_rawMode(lua_State * L) { Q_UNUSED(L); return 0; }
+int Font::g_rawMode(lua_State * L) { lua_pushboolean( L, false ); return 1; }
+int Font::s_rawName(lua_State * L) { Q_UNUSED(L); return 0; }
+int Font::g_rawName(lua_State * L) { *QtValue<QString>::create( L ) = QString(); return 1; }
 int Font::s_stretch(lua_State * L) { return QtValue<QFont>::setInt( L, &QFont::setStretch ); }
 int Font::g_stretch(lua_State * L) { return QtValue<QFont>::getInt( L, &QFont::stretch ); }
 int Font::s_strikeOut(lua_State * L) { return QtValue<QFont>::setBool( L, &QFont::setStrikeOut ); }
@@ -76,8 +76,8 @@ int Font::s_styleStrategy(lua_State * L) { return QtValue<QFont>::setEnum( L, &Q
 int Font::g_styleStrategy(lua_State * L) { return QtValue<QFont>::getEnum( L, &QFont::styleStrategy ); }
 int Font::s_underline(lua_State * L) { return QtValue<QFont>::setBool( L, &QFont::setUnderline ); }
 int Font::g_underline(lua_State * L) { return QtValue<QFont>::getBool( L, &QFont::underline ); }
-int Font::s_weight(lua_State * L) { return QtValue<QFont>::setInt( L, &QFont::setWeight ); }
-int Font::g_weight(lua_State * L) { return QtValue<QFont>::getInt( L, &QFont::weight ); }
+int Font::s_weight(lua_State * L) { QtValue<QFont>::check( L, 1 )->setWeight( (QFont::Weight)Util::toInt( L, 2 ) ); return 0; }
+int Font::g_weight(lua_State * L) { lua_pushnumber( L, QtValue<QFont>::check( L, 1 )->weight() ); return 1; }
 int Font::__eq(lua_State * L)
 {
     QFont* lhs = QtValue<QFont>::check( L, 1 );

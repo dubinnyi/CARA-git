@@ -271,41 +271,41 @@ void SitarViewer::buildMenus()
 {
 	Gui::Menu* menuFile = new Gui::Menu( getQt()->menuBar() );
     Gui::Menu::item( menuFile, this, Root::Action::FileSave, Qt::CTRL+Qt::Key_S );
-	menuFile->insertSeparator();
+	menuFile->addSeparator();
     Gui::Menu::item( menuFile, this, Root::Action::WindowClose, Qt::CTRL+Qt::Key_W );
-	menuBar()->insertItem( "&File", menuFile );
+	{ menuFile->setTitle( "&File" ); menuBar()->addMenu( menuFile ); }
 
 	Gui::Menu* menuEdit = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuEdit, this, Root::Action::EditUndo, Qt::CTRL+Qt::Key_Z );
 	Gui::Menu::item( menuEdit, this, Root::Action::EditRedo, Qt::CTRL+Qt::Key_Y );
-	menuBar()->insertItem( "&Edit", menuEdit );
+	{ menuEdit->setTitle( "&Edit" ); menuBar()->addMenu( menuEdit ); }
 
 	Gui::Menu* menuView = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuView, this, "Sync to Global Zoom", RangeSync, true );
 	Gui::Menu::item( menuView, this, "Sync to Global Cursor", CursorSync, true );
 	Gui::Menu::item( menuView, this, "Sync to Depth", SyncDepth, true );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, this, "Show Sum Slice", ShowSumSlice, true );
 	Gui::Menu::item( menuView, this, "Show Line Slices", LineSlices, true );
-	menuBar()->insertItem( "&View", menuView );
+	{ menuView->setTitle( "&View" ); menuBar()->addMenu( menuView ); }
 
 	Gui::Menu* menuPlane = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuPlane, this, "Auto Contour Level", AutoContour, true );
 	Gui::Menu::item( menuPlane, this, "Set Contour Parameters...", ContourParams, false );
-	menuPlane->insertSeparator();
+	menuPlane->addSeparator();
 	Gui::Menu::item( menuPlane, this, "Show Curve", ShowCurve, true, Qt::CTRL+Qt::Key_U );
 	Gui::Menu::item( menuPlane, this, "Show Left Projection", ShowLhs, true, Qt::CTRL+Qt::Key_L );
 	Gui::Menu::item( menuPlane, this, "Show Right Projection", ShowRhs, true, Qt::CTRL+Qt::Key_R );
-	menuPlane->insertSeparator();
+	menuPlane->addSeparator();
 	Gui::Menu::item( menuPlane, this, "Fit Window", FitWindow, false );
-	menuBar()->insertItem( "&Plane", menuPlane );
+	{ menuPlane->setTitle( "&Plane" ); menuBar()->addMenu( menuPlane ); }
 
 	Gui::Menu* menuStrip = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuStrip, this, "Auto Contour Level", AutoContour2, true );
 	Gui::Menu::item( menuStrip, this, "Set Contour Parameters...", ContourParams2, false );
 	Gui::Menu::item( menuStrip, this, "Set Peak Width...", SetPeakWidht, false );
 	Gui::Menu::item( menuStrip, this, "Fit Window", FitWindow2, false, Qt::Key_Home );
-	menuBar()->insertItem( "&Strips", menuStrip );
+	{ menuStrip->setTitle( "&Strips" ); menuBar()->addMenu( menuStrip ); }
 
 	Gui::Menu* menuSitar = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuSitar, this, "Interpolate", Interpolate, true );
@@ -313,11 +313,11 @@ void SitarViewer::buildMenus()
 	Gui::Menu::item( menuSitar, this, "Clip Other Sign", Clip, true );
 	Gui::Menu::item( menuSitar, this, "Off By One", OneOff, true );
 	Gui::Menu::item( menuSitar, this, "Match Gradient", MatchGrad, true );
-	menuBar()->insertItem( "Si&tar", menuSitar );
+	{ menuSitar->setTitle( "Si&tar" ); menuBar()->addMenu( menuSitar ); }
 
 	Gui::Menu* menuHelp = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuHelp, this, Root::Action::HelpAbout );
-	menuBar()->insertItem( "&?", menuHelp );
+	{ menuHelp->setTitle( "&?" ); menuBar()->addMenu( menuHelp ); }
 }
 
 void SitarViewer::buildPopups()
@@ -440,8 +440,8 @@ void SitarViewer::buildViews()
 void SitarViewer::updateCaption()
 {
 	QString str;
-	str.sprintf( "SitarViewer - %s", d_spec->getName() );
-	getQt()->setCaption( str );
+	str = QString::asprintf(  "SitarViewer - %s", d_spec->getName()  );
+	getQt()->setWindowTitle( str );
 }
 
 void SitarViewer::handle(Root::Message& msg)
@@ -849,8 +849,8 @@ void SitarViewer::notifyCursor(bool plane)
 	QString str;
     QTextStream ts( &str, QIODevice::WriteOnly );
 
-	ts.setf( QTextStream::fixed );
-	ts.precision( 3 );
+	ts.setRealNumberNotation( QTextStream::FixedNotation );
+	ts.setRealNumberPrecision( 3  );
 
 	ts <<  "Cursor:  ";
 
@@ -871,8 +871,8 @@ void SitarViewer::notifyCursor(bool plane)
 
 	try
 	{
-		ts.setf( QTextStream::showpos );
-		ts.precision( 0 );
+		ts.setNumberFlags( ts.numberFlags() | QTextStream::ForceSign );
+		ts.setRealNumberPrecision( 0  );
 		if( plane )
 		{
 			PpmPoint p;
@@ -887,27 +887,27 @@ void SitarViewer::notifyCursor(bool plane)
 		ts << " Out of Spectrum";
 	}
 	QByteArray  tmp;
-	Lexi::ShowStatusMessage msg( str );
+	Lexi::ShowStatusMessage msg( str.toLatin1().constData() );
 	MainWindow::handle( msg );
 }
 
 void SitarViewer::adjustN()
 {
 	QString str;
-	str.sprintf( "N=%0.3f", d_cursor[DimZ] );
+	str = QString::asprintf(  "N=%0.3f", d_cursor[DimZ]  );
 	d_strips[ DimY ].d_viewer->getViews()->replace( LABEL1,
-		new Lexi::Label( str, nil, g_curClr, 
+		new Lexi::Label( str.toLatin1().constData(), nil, g_curClr, 
 		Lexi::AlignLeft, Lexi::AlignTop ) );
 
-	str.sprintf( " %s/%s", 
-		d_spec->getDimName( DimX ), d_spec->getDimName( DimY ) );
+	str = QString::asprintf(  " %s/%s", 
+		d_spec->getDimName( DimX ), d_spec->getDimName( DimY )  );
 	d_strips[ DimX ].d_viewer->getViews()->replace( LABEL2,
-		new Lexi::Label( str, nil, g_curClr, 
+		new Lexi::Label( str.toLatin1().constData(), nil, g_curClr, 
 		Lexi::AlignLeft, Lexi::AlignBottom ) );
-	str.sprintf( " %s/%s", 
-		d_spec->getDimName( DimZ ), d_spec->getDimName( DimY ) );
+	str = QString::asprintf(  " %s/%s", 
+		d_spec->getDimName( DimZ ), d_spec->getDimName( DimY )  );
 	d_strips[ DimY ].d_viewer->getViews()->replace( LABEL2,
-		new Lexi::Label( str, nil, g_curClr, 
+		new Lexi::Label( str.toLatin1().constData(), nil, g_curClr, 
 		Lexi::AlignLeft, Lexi::AlignBottom ) );
 	syncStripsToCur();
 	if( d_cursorSync )
@@ -1006,12 +1006,10 @@ void SitarViewer::handleSetPeakWidht(Action & a)
 	{
 		dim = DimY;
 	}
-	bool ok	= FALSE;
+	bool ok	= false;
 	QString res;
-	res.sprintf( "%0.3f", d_pw[dim] );
-	res	= QInputDialog::getText( "Set Peak Width", 
-		"Please	enter atom positive PPM value:", QLineEdit::Normal, 
-		res, &ok, getQt() );
+	res = QString::asprintf(  "%0.3f", d_pw[dim]  );
+	res	= QInputDialog::getText( getQt(), "Set Peak Width", "Please	enter atom positive PPM value:", QLineEdit::Normal, res, &ok );
 	if( !ok )
 		return;
 	PPM w = res.toFloat( &ok );

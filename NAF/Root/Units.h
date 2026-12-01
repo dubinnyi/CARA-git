@@ -220,7 +220,7 @@ namespace Root
 
 #define DONT_CREATE_ON_HEAP \
 	public: void* operator new( size_t, void* p ) { return p; } \
-    protected: void* operator new( size_t ) throw() { return 0; } void operator delete( void* ) {}
+    protected: void* operator new( size_t ) noexcept { return 0; } void operator delete( void* ) {}
 }
 
 #endif // !defined(AFX_UNITS_H__2D0B9A86_5436_11D5_8DB0_00D00918E99C__INCLUDED_)

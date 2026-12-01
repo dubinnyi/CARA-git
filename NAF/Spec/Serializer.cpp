@@ -189,7 +189,7 @@ namespace Spec
                 Root::Date d;
                 if( !d.parse( d_text, true ) )
                 {
-                    d_error.sprintf( "Invalid date: %s", d_text.data() );
+                    d_error = QString::asprintf( "Invalid date: %s", d_text.data() );
                     return false;
                 }
                 v.setDate( d );
@@ -198,13 +198,13 @@ namespace Spec
                 Root::DateTime d;
                 if( !d.parse( d_text, true ) )
                 {
-                    d_error.sprintf( "Invalid date/time: %s", d_text.data() );
+                    d_error = QString::asprintf( "Invalid date/time: %s", d_text.data() );
                     return false;
                 }
                 v.setDateTime( d );
             }else if( !v.parse( d_text, d_type ) )
             {
-                d_error.sprintf( "Invalid value: %s", d_text.data() );
+                d_error = QString::asprintf( "Invalid value: %s", d_text.data() );
                 return false;
             }
             obj->setFieldValue( d_field, v );
@@ -513,12 +513,12 @@ namespace Spec
 		int id = atts.value( "id" ).toInt( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid spectrum: %s", atts.value( "id" ).data() );
+			d_error = QString::asprintf( "Invalid spectrum: %s", atts.value( "id" ).data() );
 			return false;
 		}
 		if( d_pro->d_specs.count( id ) == 0 )
 		{
-			s_tmp.sprintf( "Referencing unknown spectrum %d in peak list %s",
+			s_tmp = QString::asprintf( "Referencing unknown spectrum %d in peak list %s",
 				id, d_currentPeakList->getName().data() );
 			Root::MessageLog::inst()->warning( "Repository", s_tmp );
 		}
@@ -535,14 +535,14 @@ namespace Spec
 		if( !ok )
 		{
 			// TODO: Gültigkeit prüfen.
-			d_error.sprintf( "Invalid model kind: %s", atts.value( "kind" ).data() );
+			d_error = QString::asprintf( "Invalid model kind: %s", atts.value( "kind" ).data() );
 			return false;
 		}
 		*/
 		int id = atts.value( "id" ).toInt( &ok );
 		if( !ok || ( id != 0 && d_currentPeakList->d_models.count( id ) != 0 ) )
 		{
-			d_error.sprintf( "Model already defined: %s", atts.value( "id" ).data() );
+			d_error = QString::asprintf( "Model already defined: %s", atts.value( "id" ).data() );
 			return false;
 		}
 		d_model = new PeakModel();
@@ -561,30 +561,30 @@ namespace Spec
 		PPM gain = atts.value( "gain" ).toFloat( &ok );
 		if( !ok || gain < 0.0 || gain > 1.0 )
 		{
-			d_error.sprintf( "Invalid gain: %s", atts.value( "gain" ).data() );
+			d_error = QString::asprintf( "Invalid gain: %s", atts.value( "gain" ).data() );
 			return false;
 		}
 		PPM bal = atts.value( "bal" ).toFloat( &ok );
 		if( !ok || bal < 0.0 || bal > 1.0 )
 		{
-			d_error.sprintf( "Invalid balance: %s", atts.value( "bal" ).data() );
+			d_error = QString::asprintf( "Invalid balance: %s", atts.value( "bal" ).data() );
 			return false;
 		}
 		PPM width = atts.value( "width" ).toFloat( &ok );
 		if( !ok || width < 0.0 )
 		{
-			d_error.sprintf( "Invalid width: %s", atts.value( "width" ).data() );
+			d_error = QString::asprintf( "Invalid width: %s", atts.value( "width" ).data() );
 			return false;
 		}
 		PPM tol = atts.value( "tol" ).toFloat( &ok );
 		if( !ok || tol < 0.0 || tol > 2.0 )
 		{
-			d_error.sprintf( "Invalid peak tolerance: %s", atts.value( "tol" ).data() );
+			d_error = QString::asprintf( "Invalid peak tolerance: %s", atts.value( "tol" ).data() );
 			return false;
 		}
 		if( d_dim >= PeakPos::MAX_DIM )
 		{
-			d_error.sprintf( "More dimensions specified than supported by CARA" );
+			d_error = QString::asprintf( "More dimensions specified than supported by CARA" );
 			return false;
 		}
 		d_model->d_par.d_tol[ d_dim ] = tol;
@@ -602,12 +602,12 @@ namespace Spec
 		PPM pos = atts.value( "pos" ).toFloat( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid position: %s", atts.value( "pos" ).data() );
+			d_error = QString::asprintf( "Invalid position: %s", atts.value( "pos" ).data() );
 			return false;
 		}
 		if( d_dim2 >= PeakPos::MAX_DIM )
 		{
-			d_error.sprintf( "More dimensions specified than supported by CARA" );
+			d_error = QString::asprintf( "More dimensions specified than supported by CARA" );
 			return false;
 		}
 		d_currentPeak->d_pos[ d_specId ].d_pos[ d_dim2++ ] = pos;
@@ -620,12 +620,12 @@ namespace Spec
 		Root::Index ass = atts.value( "id" ).toInt( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid assignment: %s", atts.value( "id" ).data() );
+			d_error = QString::asprintf( "Invalid assignment: %s", atts.value( "id" ).data() );
 			return false;
 		}
 		if( d_dim >= Peak::Assig::MAX_DIM )
 		{
-			d_error.sprintf( "More dimensions specified than supported by CARA" );
+			d_error = QString::asprintf( "More dimensions specified than supported by CARA" );
 			return false;
 		}
 		d_currentPeak->d_assig[ d_dim++ ] = ass; // TEST .push_back( ass );
@@ -639,19 +639,19 @@ namespace Spec
 		Amplitude amp = atts.value( "amp" ).toFloat( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid amplitude: %s", atts.value( "amp" ).data() );
+			d_error = QString::asprintf( "Invalid amplitude: %s", atts.value( "amp" ).data() );
 			return false;
 		}
 		Amplitude vol = atts.value( "vol" ).toFloat( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid volume: %s", atts.value( "vol" ).data() );
+			d_error = QString::asprintf( "Invalid volume: %s", atts.value( "vol" ).data() );
 			return false;
 		}
 		d_specId = atts.value( "spec" ).toInt( &ok );
 		if( !ok /* RISK || ( d_specId != 0 && d_pro->d_specs.count( d_specId ) == 0 ) */ )
 		{
-			d_error.sprintf( "Invalid spectrum: %s", atts.value( "spec" ).data() );
+			d_error = QString::asprintf( "Invalid spectrum: %s", atts.value( "spec" ).data() );
 			return false;
 		}
         if( d_currentPeakHome != d_currentPeakList->getHome() && d_specId == d_currentPeakHome )
@@ -660,7 +660,7 @@ namespace Spec
             // der PeakList abgebildet werden
 		if( d_specId != 0 && d_pro->d_specs.count( d_specId ) == 0 )
 		{
-			s_tmp.sprintf( "Referencing unknown spectrum %d in peak %d",
+			s_tmp = QString::asprintf( "Referencing unknown spectrum %d in peak %d",
 				d_specId, d_currentPeak->getId() );
 			Root::MessageLog::inst()->warning( "Repository", s_tmp );
 		}
@@ -669,9 +669,9 @@ namespace Spec
             // Seit 1.9.0b9: wir lassen zu, dass dies vorkommt. Das kann passieren, wenn
             // peak home=0 und peaklist home!=0. In diesem Fall wurde peak bereits auf home
             // der peaklist umgebogen, und ein weiteres pos ohne dim zum selben home kann existieren.
-			//d_error.sprintf( "Position for spectrum id %d already defined!", d_specId );
+			//d_error = QString::asprintf( "Position for spectrum id %d already defined!", d_specId );
 			//return false;
-            s_tmp.sprintf( "Position for spectrum id %d already defined in peak %d",
+            s_tmp = QString::asprintf( "Position for spectrum id %d already defined in peak %d",
                            d_specId, d_currentPeak->getId() );
 			Root::MessageLog::inst()->warning( "Repository", s_tmp );
 		}
@@ -681,7 +681,7 @@ namespace Spec
 			int id = atts.value( "mdl" ).toUShort( &ok );
 			if( !ok || id < 0 || d_currentPeakList->d_models[ id ] == 0 )
 			{
-				d_error.sprintf( "Invalid model reference: %s", atts.value( "mdl" ).data() );
+				d_error = QString::asprintf( "Invalid model reference: %s", atts.value( "mdl" ).data() );
 				return false;
 			}
 			mdl = d_currentPeakList->d_models[ id ];
@@ -700,12 +700,12 @@ namespace Spec
 		Root::Index ass = atts.value( "id" ).toInt( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid assignment: %s", atts.value( "id" ).data() );
+			d_error = QString::asprintf( "Invalid assignment: %s", atts.value( "id" ).data() );
 			return false;
 		}
 		if( d_dim3 >= Peak::Assig::MAX_DIM )
 		{
-			d_error.sprintf( "More dimensions specified than supported by CARA" );
+			d_error = QString::asprintf( "More dimensions specified than supported by CARA" );
 			return false;
 		}
 		d_guess->d_assig[ d_dim3++ ] = ass; 
@@ -718,18 +718,18 @@ namespace Spec
 		Root::Index id = atts.value( "id" ).toInt( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid guess id: %s", atts.value( "id" ).data() );
+			d_error = QString::asprintf( "Invalid guess id: %s", atts.value( "id" ).data() );
 			return false;
 		}
 		if( d_currentPeak->d_guesses.count( id ) != 0 )
 		{
-			d_error.sprintf( "Guess id not unique: %s", atts.value( "id" ).data() );
+			d_error = QString::asprintf( "Guess id not unique: %s", atts.value( "id" ).data() );
 			return false;
 		}
 		Root::Float p = atts.value( "prob" ).toFloat( &ok );
 		if( !ok || p < 0.0 || p > 1.0 )
 		{
-			d_error.sprintf( "Invalid probability: %s", atts.value( "prob" ).data() );
+			d_error = QString::asprintf( "Invalid probability: %s", atts.value( "prob" ).data() );
 			return false;
 		}
 		d_guess = new Peak::Guess();
@@ -748,12 +748,12 @@ namespace Spec
 		Root::Index id = atts.value( "id" ).toInt( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid peak id: %s", atts.value( "id" ).data() );
+			d_error = QString::asprintf( "Invalid peak id: %s", atts.value( "id" ).data() );
 			return false;
 		}
 		if( d_currentPeakList->d_peaks.count( id ) != 0 )
 		{
-			d_error.sprintf( "Peak id not unique: %s", atts.value( "id" ).data() );
+			d_error = QString::asprintf( "Peak id not unique: %s", atts.value( "id" ).data() );
 			return false;
 		}
 		const Root::SymbolString tag = atts.value( "tag" ).data();
@@ -764,12 +764,12 @@ namespace Spec
         // Auskommentiert, weil neu die Positionen an PeakList:getHome zugeordnet werden.
 //		if( !ok )
 //		{
-//			d_error.sprintf( "Invalid spectrum: %s", atts.value( "home" ).data() );
+//			d_error = QString::asprintf( "Invalid spectrum: %s", atts.value( "home" ).data() );
 //			return false;
 //		}
 //		if( home != 0 && d_pro->d_specs.count( home ) == 0 )
 //		{
-//			s_tmp.sprintf( "Referencing unknown spectrum %d in peak %d",
+//			s_tmp = QString::asprintf( "Referencing unknown spectrum %d in peak %d",
 //				home, id );
 //			Root::MessageLog::inst()->warning( "Repository", s_tmp );
 //		}
@@ -779,7 +779,7 @@ namespace Spec
 			clr = atts.value( "color" ).toUShort( &ok );
 			if( !ok || clr > 255 )
 			{
-				d_error.sprintf( "Invalid peak color: %s", atts.value( "color" ).data() );
+				d_error = QString::asprintf( "Invalid peak color: %s", atts.value( "color" ).data() );
 				return false;
 			}
 		}
@@ -800,7 +800,7 @@ namespace Spec
 		AtomType a = AtomType::parseLabel( atts.value( "atom" ).data() );
 		if( a.isNone() )
 		{
-			d_error.sprintf( "Invalid atom type: %s", atts.value( "atom" ).data() );
+			d_error = QString::asprintf( "Invalid atom type: %s", atts.value( "atom" ).data() );
 			return false;
 		}
 		d_currentPeakList->d_colors.push_back( a );
@@ -817,7 +817,7 @@ namespace Spec
 		{
 			if( (*p3).second->getDimCount() != dim )
 			{
-				d_error.sprintf( "Invalid peak model %d for peaklist %d", 
+				d_error = QString::asprintf( "Invalid peak model %d for peaklist %d", 
 					(*p3).first, d_currentPeakList->getId() );
 				return false;
 			}		
@@ -830,13 +830,13 @@ namespace Spec
 			Peak::PositionMap& pos = (*pi).second->d_pos;
 			if( pos.empty() )
 			{
-				d_error.sprintf( "Peak %d of peaklist %d has no positions", 
+				d_error = QString::asprintf( "Peak %d of peaklist %d has no positions", 
 					(*pi).first, d_currentPeakList->getId() );
 				return false;
 			}
             if( pos.count( (*pi).second->getHome() ) == 0 )
 			{
-				d_error.sprintf( "Peak %d has no position for spectrum id %d", 
+				d_error = QString::asprintf( "Peak %d has no position for spectrum id %d", 
 					d_currentPeakList->getId(), d_currentPeakList->getHome() );
 				return false;
 			}
@@ -853,7 +853,7 @@ namespace Spec
 					// NOTE: mind. Home-Alias muss Position enthalten. Ansonsten
 					// sind leere Positionen zulässig.
 				{
-					d_error.sprintf( "Peak alias %d of peaklist %d has wrong number of dimensions", 
+					d_error = QString::asprintf( "Peak alias %d of peaklist %d has wrong number of dimensions", 
 						(*pi).first, d_peaks->getId() );
 					return false;
 				}*/
@@ -862,7 +862,7 @@ namespace Spec
 			if( !(*pi).second->d_assig.empty() &&
 				(*pi).second->d_assig.size() != dim )
 			{
-				d_error.sprintf( 
+				d_error = QString::asprintf( 
 					"Assignment of peak %d of peaklist %d has wrong number of dimensions", 
 					(*pi).first, d_peaks->getId() );
 				return false;
@@ -883,18 +883,18 @@ namespace Spec
         /* Auf Wunsch von Fred in 1.9.0 Beta 10
 		if( d_pro->findPeakList( atts.value( "name" ).data() ) != 0 )
 		{
-			d_error.sprintf( "Peaklist name not unique: %s", atts.value( "name" ).data() );
+			d_error = QString::asprintf( "Peaklist name not unique: %s", atts.value( "name" ).data() );
 			return false;
 		}*/
 		Root::Index id = atts.value( "id" ).toInt( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid peaklist id: %s", atts.value( "id" ).data() );
+			d_error = QString::asprintf( "Invalid peaklist id: %s", atts.value( "id" ).data() );
 			return false;
 		}
 		if( d_pro->d_peaks.count( id ) != 0 )
 		{
-			d_error.sprintf( "Peaklist id not unique: %s", atts.value( "id" ).data() );
+			d_error = QString::asprintf( "Peaklist id not unique: %s", atts.value( "id" ).data() );
 			return false;
 		}
 		Root::Index home = 0;
@@ -904,12 +904,12 @@ namespace Spec
 			
 			if( !ok )
 			{
-				d_error.sprintf( "Invalid spectrum: %s", atts.value( "home" ).data() );
+				d_error = QString::asprintf( "Invalid spectrum: %s", atts.value( "home" ).data() );
 				return false;
 			}
 			if( home != 0 && d_pro->d_specs.count( home ) == 0 )
 			{
-				s_tmp.sprintf( "Referencing unknown spectrum %d in peak list %s",
+				s_tmp = QString::asprintf( "Referencing unknown spectrum %d in peak list %s",
 					id, atts.value( "name" ).data() );
 				Root::MessageLog::inst()->warning( "Repository", s_tmp );
 			}
@@ -929,22 +929,22 @@ namespace Spec
 		Spin* lhs = d_pro->d_spins->d_spins[ atts.value( "lhs" ).toInt( &ok ) ];
 		if( !ok || lhs == 0 )
 		{
-			d_error.sprintf( "Invalid spin id: %s", atts.value( "lhs" ).data() );
+			d_error = QString::asprintf( "Invalid spin id: %s", atts.value( "lhs" ).data() );
 			return false;
 		}
 		Spin* rhs = d_pro->d_spins->d_spins[ atts.value( "rhs" ).toInt( &ok ) ];
 		if( !ok || rhs == 0 )
 		{
-			d_error.sprintf( "Invalid spin id: %s", atts.value( "rhs" ).data() );
+			d_error = QString::asprintf( "Invalid spin id: %s", atts.value( "rhs" ).data() );
 			return false;
 		}
 		if( lhs->findLink( rhs ) != 0 )
 		{
-			s_tmp.sprintf( "Duplicate pair lhs=%d rhs=%d",
+			s_tmp = QString::asprintf( "Duplicate pair lhs=%d rhs=%d",
 				lhs->getId(), rhs->getId() );
 			Root::MessageLog::inst()->warning( "Repository", s_tmp );
 			return true; // Ignorieren.
-			/*d_error.sprintf( "Spin pair %d - %d already defined!", 
+			/*d_error = QString::asprintf( "Spin pair %d - %d already defined!", 
 				lhs->getId(), rhs->getId() );
 			return false;
 			*/
@@ -963,12 +963,12 @@ namespace Spec
 		int home = atts.value( "spec" ).toInt( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid spectrum: %s", atts.value( "spec" ).data() );
+			d_error = QString::asprintf( "Invalid spectrum: %s", atts.value( "spec" ).data() );
 			return false;
 		}
 		if( home != 0 && d_pro->d_specs.count( home ) == 0 )
 		{
-			s_tmp.sprintf( "Referencing unknown spectrum %d in spin pair %d/%d",
+			s_tmp = QString::asprintf( "Referencing unknown spectrum %d in spin pair %d/%d",
 				home, d_link->getLhs(), d_link->getRhs() );
 			Root::MessageLog::inst()->warning( "Repository", s_tmp );
 		}
@@ -978,7 +978,7 @@ namespace Spec
 			visi = ( atts.value( "amp" ).toFloat( &ok ) != 0.0 );
 			if( !ok )
 			{
-				d_error.sprintf( "Invalid amplitude: %s", atts.value( "amp" ).data() );
+				d_error = QString::asprintf( "Invalid amplitude: %s", atts.value( "amp" ).data() );
 				return false;
 			}
 		}
@@ -988,7 +988,7 @@ namespace Spec
 			rate = atts.value( "rate" ).toFloat( &ok );
 			if( !ok )
 			{
-				d_error.sprintf( "Invalid rating: %s", atts.value( "rate" ).data() );
+				d_error = QString::asprintf( "Invalid rating: %s", atts.value( "rate" ).data() );
 				return false;
 			}
 		}
@@ -998,7 +998,7 @@ namespace Spec
 			code = atts.value( "code" ).toShort( &ok );
 			if( !ok || code < 0 || code > 255 )
 			{
-				d_error.sprintf( "Invalid code: %s", atts.value( "code" ).data() );
+				d_error = QString::asprintf( "Invalid code: %s", atts.value( "code" ).data() );
 				return false;
 			}
 		}
@@ -1007,7 +1007,7 @@ namespace Spec
 			visi = atts.value( "visi" ).toShort( &ok );
 			if( !ok || visi < 0 || visi > 1 )
 			{
-				d_error.sprintf( "Invalid flag: %s", atts.value( "visi" ).data() );
+				d_error = QString::asprintf( "Invalid flag: %s", atts.value( "visi" ).data() );
 				return false;
 			}
 		}
@@ -1024,24 +1024,24 @@ namespace Spec
 		int home = atts.value( "spec" ).toInt( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid spectrum: %s", atts.value( "spec" ).data() );
+			d_error = QString::asprintf( "Invalid spectrum: %s", atts.value( "spec" ).data() );
 			return false;
 		}
 		if( home != 0 && d_pro->d_specs.count( home ) == 0 )
 		{
-			s_tmp.sprintf( "Referencing unknown spectrum %d in spin %d",
+			s_tmp = QString::asprintf( "Referencing unknown spectrum %d in spin %d",
 				home, d_spin->getId() );
 			Root::MessageLog::inst()->warning( "Repository", s_tmp );
 		}
 		PPM shift = atts.value( "shift" ).toFloat( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid spin shift: %s", atts.value( "shift" ).data() );
+			d_error = QString::asprintf( "Invalid spin shift: %s", atts.value( "shift" ).data() );
 			return false;
 		}
 		if( d_spin->d_shifts.count( home ) != 0 )
 		{
-			d_error.sprintf( "Alias for spectrum id %d already defined.", home );
+			d_error = QString::asprintf( "Alias for spectrum id %d already defined.", home );
 			return false;
 		}
 
@@ -1054,12 +1054,12 @@ namespace Spec
 		const Spin::Shifts& sh = d_spin->getShifts();
 		if( sh.empty() )
 		{
-			d_error.sprintf( "Spin %d has no shifts", d_spin->getId() );
+			d_error = QString::asprintf( "Spin %d has no shifts", d_spin->getId() );
 			return false;
 		}
 		if( sh.count( d_spin->getHome() ) == 0 )
 		{
-			d_error.sprintf( "Spin %d has no shift for spectrum id %d", 
+			d_error = QString::asprintf( "Spin %d has no shift for spectrum id %d", 
 				d_spin->getId(), d_spin->getHome() );
 			return false;
 		}
@@ -1072,29 +1072,29 @@ namespace Spec
 		Root::Index id = atts.value( "id" ).toInt( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid spin id: %s", atts.value( "id" ).data() );
+			d_error = QString::asprintf( "Invalid spin id: %s", atts.value( "id" ).data() );
 			return false;
 		}
 		if( d_pro->d_spins->d_spins.count( id ) != 0 )
 		{
-			d_error.sprintf( "Spin id not unique within project: %s", atts.value( "id" ).data() );
+			d_error = QString::asprintf( "Spin id not unique within project: %s", atts.value( "id" ).data() );
 			return false;
 		}
 		AtomType a = AtomType::parseLabel( atts.value( "atom" ).data() );
 		if( a.isNone() )
 		{
-			d_error.sprintf( "Invalid atom type: %s", atts.value( "atom" ).data() );
+			d_error = QString::asprintf( "Invalid atom type: %s", atts.value( "atom" ).data() );
 			return false;
 		}
 		int home = atts.value( "home" ).toInt( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid spectrum: %s", atts.value( "home" ).data() );
+			d_error = QString::asprintf( "Invalid spectrum: %s", atts.value( "home" ).data() );
 			return false;
 		}
 		if( home != 0 && d_pro->d_specs.count( home ) == 0 )
 		{
-			s_tmp.sprintf( "Referencing unknown spectrum %d in spin %d",
+			s_tmp = QString::asprintf( "Referencing unknown spectrum %d in spin %d",
 				home, d_spin->getId() );
 			Root::MessageLog::inst()->warning( "Repository", s_tmp );
 		}
@@ -1104,20 +1104,20 @@ namespace Spec
 			l.setTag( atts.value( "tag" ).data() );
 			if( l.getTag().isNull() )
 			{
-				d_error.sprintf( "Invalid label tag: %s", atts.value( "tag" ).data() );
+				d_error = QString::asprintf( "Invalid label tag: %s", atts.value( "tag" ).data() );
 				return false;
 			}
 			bool ok;
 			l.setOffset( atts.value( "off" ).toShort( &ok ) );
 			if( !ok )
 			{
-				d_error.sprintf( "Invalid offset value: %s", atts.value( "off" ).data() );
+				d_error = QString::asprintf( "Invalid offset value: %s", atts.value( "off" ).data() );
 				return false;
 			}
 			int s = atts.value( "final" ).toUShort( &ok );
 			if( !ok || s > 2 )
 			{
-				d_error.sprintf( "Invalid final flag: %s", atts.value( "final" ).data() );
+				d_error = QString::asprintf( "Invalid final flag: %s", atts.value( "final" ).data() );
 				return false;
 			}
 			l.setState( (SpinLabel::State)s );
@@ -1128,7 +1128,7 @@ namespace Spec
 			sys = d_pro->d_spins->d_systems[ atts.value( "sys" ).toInt( &ok ) ];
 			if( !ok || sys == 0 )
 			{
-				d_error.sprintf( "Invalid spin system id: %s", atts.value( "sys" ).data() );
+				d_error = QString::asprintf( "Invalid spin system id: %s", atts.value( "sys" ).data() );
 				return false;
 			}
 		}
@@ -1142,25 +1142,25 @@ namespace Spec
 			loc.d_pos[DimX] = atts.value( "x" ).toFloat( &ok );
 			if( !ok )
 			{
-				d_error.sprintf( "Invalid x position: %s", atts.value( "x" ).data() );
+				d_error = QString::asprintf( "Invalid x position: %s", atts.value( "x" ).data() );
 				return false;
 			}
 			loc.d_pos[DimY] = atts.value( "y" ).toFloat( &ok );
 			if( !ok )
 			{
-				d_error.sprintf( "Invalid y position: %s", atts.value( "y" ).data() );
+				d_error = QString::asprintf( "Invalid y position: %s", atts.value( "y" ).data() );
 				return false;
 			}
 			loc.d_pos[DimZ] = atts.value( "z" ).toFloat( &ok );
 			if( !ok )
 			{
-				d_error.sprintf( "Invalid z position: %s", atts.value( "z" ).data() );
+				d_error = QString::asprintf( "Invalid z position: %s", atts.value( "z" ).data() );
 				return false;
 			}
 			loc.d_dev = atts.value( "r" ).toFloat( &ok );
 			if( !ok )
 			{
-				d_error.sprintf( "Invalid r value: %s", atts.value( "r" ).data() );
+				d_error = QString::asprintf( "Invalid r value: %s", atts.value( "r" ).data() );
 				return false;
 			}
 
@@ -1180,7 +1180,7 @@ namespace Spec
 		{
 			if( !sys->isAcceptable( l ) )
 			{
-				d_error.sprintf( "Spin %d doesn't meet conditions to be added to system %d", 
+				d_error = QString::asprintf( "Spin %d doesn't meet conditions to be added to system %d", 
 					id, sys->getId() );
 				return false;
 			}
@@ -1200,20 +1200,20 @@ namespace Spec
 		i = d_pro->d_spins->d_systems.find( atts.value( "pred" ).toInt( &ok ) );
 		if( !ok || i == d_pro->d_spins->d_systems.end() )
 		{
-			d_error.sprintf( "Invalid spin system id: %s", atts.value( "pred" ).data() );
+			d_error = QString::asprintf( "Invalid spin system id: %s", atts.value( "pred" ).data() );
 			return false;
 		}
 		SpinSystem* pred = (*i).second;
 		i = d_pro->d_spins->d_systems.find( atts.value( "succ" ).toInt( &ok ) );
 		if( !ok || i == d_pro->d_spins->d_systems.end() )
 		{
-			d_error.sprintf( "Invalid spin system id: %s", atts.value( "succ" ).data() );
+			d_error = QString::asprintf( "Invalid spin system id: %s", atts.value( "succ" ).data() );
 			return false;
 		}
 		SpinSystem* succ = (*i).second;
 		if( pred->d_succ != 0 || succ->d_pred != 0 )
 		{
-			d_error.sprintf( "System pair %d - %d already engaged in other fragment!", 
+			d_error = QString::asprintf( "System pair %d - %d already engaged in other fragment!", 
 				pred->getId(), succ->getId() );
 			return false;
 		}
@@ -1227,7 +1227,7 @@ namespace Spec
 		ResidueType* t = d_rep->findResidueType( atts.value( "type" ).data() );
 		if( t == 0 )
 		{
-			d_error.sprintf( "Unknown residue type: %s", atts.value( "type" ).data() );
+			d_error = QString::asprintf( "Unknown residue type: %s", atts.value( "type" ).data() );
 			return false;
 		}
 		d_sys->d_cands.insert( t );
@@ -1240,12 +1240,12 @@ namespace Spec
 		Root::Index id = atts.value( "id" ).toInt( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid spin system id: %s", atts.value( "id" ).data() );
+			d_error = QString::asprintf( "Invalid spin system id: %s", atts.value( "id" ).data() );
 			return false;
 		}
 		if( d_pro->d_spins->d_systems.count( id ) != 0 )
 		{
-			d_error.sprintf( "Spin system id not unique within project: %s", atts.value( "id" ).data() );
+			d_error = QString::asprintf( "Spin system id not unique within project: %s", atts.value( "id" ).data() );
 			return false;
 		}
 		Residue* ass = 0;
@@ -1254,14 +1254,14 @@ namespace Spec
 			Root::Index assId = atts.value( "ass" ).toInt( &ok );
 			if( !ok )
 			{
-				d_error.sprintf( "Invalid residue number format: %s", 
+				d_error = QString::asprintf( "Invalid residue number format: %s", 
 					atts.value( "ass" ).data() );
 				return false;
 			}
 			Sequence::ResidueMap::const_iterator a = d_pro->d_seq->d_resi.find( assId );
 			if( a == d_pro->d_seq->d_resi.end() )
 			{
-				d_error.sprintf( "Cannot find residue with number %s!", atts.value( "ass" ).data() );
+				d_error = QString::asprintf( "Cannot find residue with number %s!", atts.value( "ass" ).data() );
 				return false;
 			}
 			ass = (*a).second;
@@ -1273,7 +1273,7 @@ namespace Spec
 				d_rep->getSystemTypes().find( atts.value( "systype" ).toUShort( &ok ) );
 			if( !ok || p == d_rep->getSystemTypes().end() )
 			{
-				d_error.sprintf( "Invalid spin system type reference: %s", 
+				d_error = QString::asprintf( "Invalid spin system type reference: %s", 
 					atts.value( "systype" ).data() );
 				return false;
 			}
@@ -1302,13 +1302,13 @@ namespace Spec
 		Dimension view = atts.value( "view" ).toUShort( &ok );
 		if( !ok || view >= dim )
 		{
-			d_error.sprintf( "Invalid mapping: view=%s", atts.value( "view" ).data() );
+			d_error = QString::asprintf( "Invalid mapping: view=%s", atts.value( "view" ).data() );
 			return false;
 		}
 		Dimension spec = atts.value( "spec" ).toUShort( &ok );
 		if( !ok || spec >= dim )
 		{
-			d_error.sprintf( "Invalid mapping: spec=%s", atts.value( "spec" ).data() );
+			d_error = QString::asprintf( "Invalid mapping: spec=%s", atts.value( "spec" ).data() );
 			return false;
 		}
 		d_specPeer->setRotation( view, spec );
@@ -1323,13 +1323,13 @@ namespace Spec
 		PPM off = atts.value( "off" ).toFloat( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid calibration offset: %s", atts.value( "off" ).data() );
+			d_error = QString::asprintf( "Invalid calibration offset: %s", atts.value( "off" ).data() );
 			return false;
 		}
 		Dimension dim = atts.value( "dim" ).toUShort( &ok );
 		if( !ok || dim >= d_specPeer->getDimCount() )
 		{
-			d_error.sprintf( "Invalid calibration dimension: %s", atts.value( "dim" ).data() );
+			d_error = QString::asprintf( "Invalid calibration dimension: %s", atts.value( "dim" ).data() );
 			return false;
 		}
 		PPM w = 0.0;
@@ -1338,7 +1338,7 @@ namespace Spec
 			w = atts.value( "width" ).toFloat( &ok );
 			if( !ok || w < 0.0 )
 			{
-				d_error.sprintf( "Invalid peak width: %s", atts.value( "width" ).data() );
+				d_error = QString::asprintf( "Invalid peak width: %s", atts.value( "width" ).data() );
 				return false;
 			}
 		}
@@ -1354,7 +1354,7 @@ namespace Spec
 				f = Scale::TPPI;
 			else
 			{
-				d_error.sprintf( "Invalid folding code: %s", atts.value( "fold" ).data() );
+				d_error = QString::asprintf( "Invalid folding code: %s", atts.value( "fold" ).data() );
 				return false;
 			}
 			d_specPeer->getSpectrum()->setFolding( dim, f );
@@ -1387,25 +1387,25 @@ namespace Spec
 		l.d_pMax = atts.value( "pmax" ).toFloat( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid positive maximum: %s", atts.value( "pmax" ).data() );
+			d_error = QString::asprintf( "Invalid positive maximum: %s", atts.value( "pmax" ).data() );
 			return false;
 		}
 		l.d_nMax = atts.value( "nmax" ).toFloat( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid negative maximum: %s", atts.value( "nmax" ).data() );
+			d_error = QString::asprintf( "Invalid negative maximum: %s", atts.value( "nmax" ).data() );
 			return false;
 		}
 		l.d_pNoise = atts.value( "pnoise" ).toFloat( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid positive noise floor: %s", atts.value( "pnoise" ).data() );
+			d_error = QString::asprintf( "Invalid positive noise floor: %s", atts.value( "pnoise" ).data() );
 			return false;
 		}
 		l.d_nNoise = atts.value( "nnoise" ).toFloat( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid negative noise floor: %s", atts.value( "nnoise" ).data() );
+			d_error = QString::asprintf( "Invalid negative noise floor: %s", atts.value( "nnoise" ).data() );
 			return false;
 		}
 		d_specPeer->setRawLevels( l );
@@ -1414,7 +1414,7 @@ namespace Spec
 			Amplitude t = atts.value( "thres" ).toFloat( &ok );
 			if( !ok || t < 0.0 )
 			{
-				d_error.sprintf( "Invalid contour threshold: %s", atts.value( "thres" ).data() );
+				d_error = QString::asprintf( "Invalid contour threshold: %s", atts.value( "thres" ).data() );
 				return false;
 			}
 			d_specPeer->setThreshold( t );
@@ -1424,7 +1424,7 @@ namespace Spec
 			Amplitude t = atts.value( "factor" ).toFloat( &ok );
 			if( !ok )
 			{
-				d_error.sprintf( "Invalid amplitude factor: %s", atts.value( "factor" ).data() );
+				d_error = QString::asprintf( "Invalid amplitude factor: %s", atts.value( "factor" ).data() );
 				return false;
 			}
 			if( t == 0.0 )
@@ -1441,29 +1441,29 @@ namespace Spec
 		Root::Index start = atts.value( "start" ).toInt( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid start: %s", atts.value( "start" ).data() );
+			d_error = QString::asprintf( "Invalid start: %s", atts.value( "start" ).data() );
 			return false;
 		}
 		Root::Index end = atts.value( "end" ).toInt( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid end: %s", atts.value( "end" ).data() );
+			d_error = QString::asprintf( "Invalid end: %s", atts.value( "end" ).data() );
 			return false;
 		}
 		if( end < start )
 		{
-			d_error.sprintf( "Invalid range: end < start" );
+			d_error = QString::asprintf( "Invalid range: end < start" );
 			return false;
 		}
 		Root::Index scheme = atts.value( "scheme" ).toInt( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid scheme: %s", atts.value( "scheme" ).data() );
+			d_error = QString::asprintf( "Invalid scheme: %s", atts.value( "scheme" ).data() );
 			return false;
 		}
 		if( !d_sample->addRange( start, end, scheme, true ) )
 		{
-			d_error.sprintf( "Cannot add range to sample, probably due to range overlap" );
+			d_error = QString::asprintf( "Cannot add range to sample, probably due to range overlap" );
 			return false;
 		}
 		return true;
@@ -1475,7 +1475,7 @@ namespace Spec
 		Root::Index id = atts.value( "id" ).toInt( &ok );
 		if( !ok || id == 0 )
 		{
-			d_error.sprintf( "Invalid sample id: %s", atts.value( "id" ).data() );
+			d_error = QString::asprintf( "Invalid sample id: %s", atts.value( "id" ).data() );
 			return false;
 		}
 		d_sample = new BioSample();
@@ -1492,13 +1492,13 @@ namespace Spec
 			return true;
 		if( !d_specPeer->checkRotation() )
 		{
-			d_error.sprintf( "Invalid spectrum rotation: %s", d_specPeer->getName() );
+			d_error = QString::asprintf( "Invalid spectrum rotation: %s", d_specPeer->getName() );
 			return false;
 		}
 		/* Weggenommen aufgrund von Wunsch von Fred, 29.5.05
 		if( !d_spec->getType()->isCompatible( d_spec ) )
 			MessageLog::inst()->warning( "Load Spectrum",
-				s_tmp.sprintf( "Incompatible dimension atom types in spectrum %s", 
+				s_tmp = QString::asprintf( "Incompatible dimension atom types in spectrum %s", 
 				d_spec->getName() ) );
 		*/
         /* Weggenommen 10.8.14; User soll calcLevels explizit wählen
@@ -1524,12 +1524,12 @@ namespace Spec
 		Root::Index id = atts.value( "id" ).toInt( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid spectrum id: %s", atts.value( "id" ).data() );
+			d_error = QString::asprintf( "Invalid spectrum id: %s", atts.value( "id" ).data() );
 			return false;
 		}
 		if( d_pro->d_specs.find( id ) != d_pro->d_specs.end() )
 		{
-			d_error.sprintf( "Spectrum id not unique: %s", atts.value( "id" ).data() );
+			d_error = QString::asprintf( "Spectrum id not unique: %s", atts.value( "id" ).data() );
 			return false;
 		}
 		Root::Index sample = 0;
@@ -1538,7 +1538,7 @@ namespace Spec
 			sample = atts.value( "sample" ).toInt( &ok );
 			if( !ok )
 			{
-				d_error.sprintf( "Invalid sample id: %s", atts.value( "sample" ).data() );
+				d_error = QString::asprintf( "Invalid sample id: %s", atts.value( "sample" ).data() );
 				return false;
 			}
 		}
@@ -1549,7 +1549,7 @@ namespace Spec
             Repository::SpectrumTypeMap::const_iterator typeIter = specTypeMap.find( typeName );
             if( typeName.empty() || typeIter == specTypeMap.end() )
             {
-                d_error.sprintf( "Invalid spectrum type: %s", atts.value( "type" ).data() );
+                d_error = QString::asprintf( "Invalid spectrum type: %s", atts.value( "type" ).data() );
                 return false;
             }
             specType = (*typeIter).second;
@@ -1574,7 +1574,7 @@ namespace Spec
                 // Datei existiert, versuche sie zu öffnen
                 try
                 {
-                    spec = Spec::Factory::createSpectrum( QFile::encodeName( fileCheck.absFilePath() ).constData() );
+                    spec = Spec::Factory::createSpectrum( QFile::encodeName( fileCheck.absoluteFilePath() ).constData() );
                     if( spec.isNull() )
                         throw Root::Exception( "Unknown spectrum format" );
                     if( spec->getDimCount() != specType->getDimCount() )
@@ -1588,7 +1588,7 @@ namespace Spec
                     fileCheck = QFileInfo();
                     if( !d_interactive )
                     {
-                        s_tmp.sprintf( "Opening '%s' at '%s' gives the following error: %s",
+                        s_tmp = QString::asprintf( "Opening '%s' at '%s' gives the following error: %s",
                                        atts.value( "name" ).data(), filePath.toLatin1().data(), e.what() );
                         Root::MessageLog::inst()->warning( "Repository", s_tmp );
                     }
@@ -1612,7 +1612,7 @@ namespace Spec
                 foreach( QString path, d_filePaths )
                 {
                     QDir dir( path );
-                    fileCheck.setFile( dir.absFilePath( fileCheck.fileName() ) );
+                    fileCheck.setFile( dir.absoluteFilePath( fileCheck.fileName() ) );
                     if( fileCheck.exists() )
                     {
                         filePath = fileCheck.filePath();
@@ -1624,7 +1624,7 @@ namespace Spec
             {
 				if( d_interactive )
 				{
-                    errorString.sprintf( "Opening spectrum '%s' at '%s' \n"
+                    errorString = QString::asprintf( "Opening spectrum '%s' at '%s' \n"
                         "gives the following error:\n"
 						"'%s'\nDo you want to select another spectrum file and try again?",
                         atts.value( "name" ).data(), filePath.toLatin1().data(), errorString.toLatin1().data() );
@@ -1636,13 +1636,13 @@ namespace Spec
 						{
                             QDir dir( AppAgent::getCurrentDir() );
 							QString path = Gui::getOpenFileName( 0, "Select Spectrum",
-                                                               dir.absFilePath( fileCheck.fileName() ),
+                                                               dir.absoluteFilePath( fileCheck.fileName() ),
                                                                "Spectrum (* *.*)" );
 							if( !path.isNull() )
                             {
                                 fileCheck.setFile( path );
                                 filePath = path;
-                                AppAgent::setCurrentDir( fileCheck.dirPath( true ) );
+                                AppAgent::setCurrentDir( fileCheck.absolutePath() );
                                 d_filePaths.insert( AppAgent::getCurrentDir() );
                             }
 						}
@@ -1661,7 +1661,7 @@ namespace Spec
                         break;
 					default: // Abort; gibt es nicht mehr
                         QApplication::restoreOverrideCursor();
-                        d_error.sprintf( "Error opening spectrum: %s",
+                        d_error = QString::asprintf( "Error opening spectrum: %s",
                             filePath.toLatin1().data() );
 						return false;
 					}
@@ -1678,19 +1678,19 @@ namespace Spec
             // Offensichtlich konnte das Spektrum nicht geöffnet werden.
             // Stelle sicher, dass hier dummy wieder den gespeicherten Pfad hat.
             filePath = atts.value( "path" );
-            s_tmp.sprintf( "Could not open spectrum '%s' at '%s'; using dummy instead",
+            s_tmp = QString::asprintf( "Could not open spectrum '%s' at '%s'; using dummy instead",
                            atts.value( "name" ).data(), filePath.toLatin1().data() );
             Root::MessageLog::inst()->warning( "Repository", s_tmp );
         }else if( filePath != atts.value( "path" ) )
         {
             // Ansonsten konnte Spektrum zwar geöffnet werden, aber unter anderem Pfad.
-            s_tmp.sprintf( "Changed path of spectrum '%s' to '%s'", atts.value( "name" ).data(),
+            s_tmp = QString::asprintf( "Changed path of spectrum '%s' to '%s'", atts.value( "name" ).data(),
                            filePath.toLatin1().data() );
             Root::MessageLog::inst()->warning( "Repository", s_tmp );
             d_pathChanged = true;
         }
 
-		d_specPeer = new SpectrumPeer( spec, filePath, id );
+		d_specPeer = new SpectrumPeer( spec, QFile::encodeName( filePath ).constData(), id );
 		d_specPeer->d_owner = d_pro;
 		d_specPeer->setType( specType ); // Hier Farben nicht prüfen. Dim bereits ok.
 		if( sample != 0 )
@@ -1698,7 +1698,7 @@ namespace Spec
 			Project::SampleMap::const_iterator si = d_pro->d_samples.find( sample );
 			if( si == d_pro->d_samples.end() )
 			{
-				d_error.sprintf( "Unknown sample: %d", sample );
+				d_error = QString::asprintf( "Unknown sample: %d", sample );
 				return false;
 			}
 			d_specPeer->d_sample = (*si).second;
@@ -1719,7 +1719,7 @@ namespace Spec
 			TODO: ev. Warnung
 		if( d_res->getType()->d_atoms[ atom ] == 0 )
 		{
-			d_error.sprintf( "Atom not known in residue: %s", atom.data() );
+			d_error = QString::asprintf( "Atom not known in residue: %s", atom.data() );
 			return false;
 		}
 		*/
@@ -1727,18 +1727,18 @@ namespace Spec
 		dp.d_mean = atts.value( "mean" ).toFloat( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid mean value: %s", atts.value( "mean" ).data() );
+			d_error = QString::asprintf( "Invalid mean value: %s", atts.value( "mean" ).data() );
 			return false;
 		}
 		dp.d_dev = atts.value( "dev" ).toFloat( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid deviation value: %s", atts.value( "dev" ).data() );
+			d_error = QString::asprintf( "Invalid deviation value: %s", atts.value( "dev" ).data() );
 			return false;
 		}
 		if( d_res->d_params.find( atom ) != d_res->d_params.end() )
 		{
-			d_error.sprintf( "Parameter for atom already defined: %s", atom.data() );
+			d_error = QString::asprintf( "Parameter for atom already defined: %s", atom.data() );
 			return false;
 		}
 		d_res->d_params[ atom ] = dp;
@@ -1751,18 +1751,18 @@ namespace Spec
 		Root::Index id = atts.value( "id" ).toInt( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid residue id: %s", atts.value( "id" ).data() );
+			d_error = QString::asprintf( "Invalid residue id: %s", atts.value( "id" ).data() );
 			return false;
 		}
 		if( d_pro->d_seq->d_resi.find( id ) != d_pro->d_seq->d_resi.end() )
 		{
-			d_error.sprintf( "Residue id not unique within project: %s", atts.value( "id" ).data() );
+			d_error = QString::asprintf( "Residue id not unique within project: %s", atts.value( "id" ).data() );
 			return false;
 		}
 		ResidueType* t = d_rep->findResidueType( atts.value( "type" ).data() );
 		if( t == 0 )
 		{
-			d_error.sprintf( "Unknown residue type: %s", atts.value( "type" ).data() );
+			d_error = QString::asprintf( "Unknown residue type: %s", atts.value( "type" ).data() );
 			return false;
 		}
 		d_res = new Residue( id, t );
@@ -1773,7 +1773,7 @@ namespace Spec
 			id = atts.value( "nr" ).toInt( &ok );
 			if( !ok )
 			{
-				d_error.sprintf( "Invalid residue number: %s", atts.value( "nr" ).data() );
+				d_error = QString::asprintf( "Invalid residue number: %s", atts.value( "nr" ).data() );
 				return false;
 			}
 			d_res->d_nr = id;
@@ -1791,31 +1791,31 @@ namespace Spec
 		Root::Index id = atts.value( "id" ).toInt( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid location id: %s", atts.value( "id" ).data() );
+			d_error = QString::asprintf( "Invalid location id: %s", atts.value( "id" ).data() );
 			return false;
 		}
 		if( d_conf->d_coords.count( id ) != 0 )
 		{
-			d_error.sprintf( "Location id not unique within conformer: %s", atts.value( "id" ).data() );
+			d_error = QString::asprintf( "Location id not unique within conformer: %s", atts.value( "id" ).data() );
 			return false;
 		}
 		Location loc;
 		loc.d_pos[DimX] = atts.value( "x" ).toFloat( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid x position: %s", atts.value( "x" ).data() );
+			d_error = QString::asprintf( "Invalid x position: %s", atts.value( "x" ).data() );
 			return false;
 		}
 		loc.d_pos[DimY] = atts.value( "y" ).toFloat( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid y position: %s", atts.value( "y" ).data() );
+			d_error = QString::asprintf( "Invalid y position: %s", atts.value( "y" ).data() );
 			return false;
 		}
 		loc.d_pos[DimZ] = atts.value( "z" ).toFloat( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid z position: %s", atts.value( "z" ).data() );
+			d_error = QString::asprintf( "Invalid z position: %s", atts.value( "z" ).data() );
 			return false;
 		}
 		d_conf->d_coords[ id ] = loc.d_pos;
@@ -1828,18 +1828,18 @@ namespace Spec
 		Root::Index id = atts.value( "id" ).toInt( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid conformer id: %s", atts.value( "id" ).data() );
+			d_error = QString::asprintf( "Invalid conformer id: %s", atts.value( "id" ).data() );
 			return false;
 		}
 		if( d_struct->d_confs.count( id ) != 0 )
 		{
-			d_error.sprintf( "Conformer id not unique within structure: %s", atts.value( "id" ).data() );
+			d_error = QString::asprintf( "Conformer id not unique within structure: %s", atts.value( "id" ).data() );
 			return false;
 		}
 		Root::Index nr = atts.value( "nr" ).toInt( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid conformer nr: %s", atts.value( "nr" ).data() );
+			d_error = QString::asprintf( "Invalid conformer nr: %s", atts.value( "nr" ).data() );
 			return false;
 		}
 		d_conf = new Conformer();
@@ -1856,37 +1856,37 @@ namespace Spec
 		Root::Index id = atts.value( "id" ).toInt( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid location id: %s", atts.value( "id" ).data() );
+			d_error = QString::asprintf( "Invalid location id: %s", atts.value( "id" ).data() );
 			return false;
 		}
 		if( d_struct->d_locs.count( id ) != 0 )
 		{
-			d_error.sprintf( "Location id not unique within structure: %s", atts.value( "id" ).data() );
+			d_error = QString::asprintf( "Location id not unique within structure: %s", atts.value( "id" ).data() );
 			return false;
 		}
 		Location loc;
 		loc.d_pos[DimX] = atts.value( "x" ).toFloat( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid x position: %s", atts.value( "x" ).data() );
+			d_error = QString::asprintf( "Invalid x position: %s", atts.value( "x" ).data() );
 			return false;
 		}
 		loc.d_pos[DimY] = atts.value( "y" ).toFloat( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid y position: %s", atts.value( "y" ).data() );
+			d_error = QString::asprintf( "Invalid y position: %s", atts.value( "y" ).data() );
 			return false;
 		}
 		loc.d_pos[DimZ] = atts.value( "z" ).toFloat( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid z position: %s", atts.value( "z" ).data() );
+			d_error = QString::asprintf( "Invalid z position: %s", atts.value( "z" ).data() );
 			return false;
 		}
 		loc.d_dev = atts.value( "r" ).toFloat( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid r value: %s", atts.value( "r" ).data() );
+			d_error = QString::asprintf( "Invalid r value: %s", atts.value( "r" ).data() );
 			return false;
 		}
 		d_struct->d_locs[ id ] = loc;
@@ -1899,12 +1899,12 @@ namespace Spec
 		Root::Index id = atts.value( "id" ).toInt( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid structure id: %s", atts.value( "id" ).data() );
+			d_error = QString::asprintf( "Invalid structure id: %s", atts.value( "id" ).data() );
 			return false;
 		}
 		if( d_pro->d_structs.count( id ) != 0 )
 		{
-			d_error.sprintf( "Structure id not unique within project: %s", atts.value( "id" ).data() );
+			d_error = QString::asprintf( "Structure id not unique within project: %s", atts.value( "id" ).data() );
 			return false;
 		}
 		QByteArray  name = atts.value( "name" ).data();
@@ -1912,19 +1912,19 @@ namespace Spec
 		o[DimX] = atts.value( "x" ).toFloat( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid x origin: %s", atts.value( "x" ).data() );
+			d_error = QString::asprintf( "Invalid x origin: %s", atts.value( "x" ).data() );
 			return false;
 		}
 		o[DimY] = atts.value( "y" ).toFloat( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid y origin: %s", atts.value( "y" ).data() );
+			d_error = QString::asprintf( "Invalid y origin: %s", atts.value( "y" ).data() );
 			return false;
 		}
 		o[DimZ] = atts.value( "z" ).toFloat( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid z origin: %s", atts.value( "z" ).data() );
+			d_error = QString::asprintf( "Invalid z origin: %s", atts.value( "z" ).data() );
 			return false;
 		}
 		d_struct = new Structure();
@@ -1953,13 +1953,13 @@ namespace Spec
 		AtomType a = AtomType::parseLabel( atts.value( "atom" ).data() );
 		if( a.isNone() )
 		{
-			d_error.sprintf( "Invalid atom type: %s", atts.value( "atom" ).data() );
+			d_error = QString::asprintf( "Invalid atom type: %s", atts.value( "atom" ).data() );
 			return false;
 		}
 		PPM ppm = atts.value( "ppm" ).toFloat( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid width: %s", atts.value( "ppm" ).data() );
+			d_error = QString::asprintf( "Invalid width: %s", atts.value( "ppm" ).data() );
 			return false;
 		}
 		d_pro->d_matcher->d_tol[ a ] = ppm;
@@ -1972,13 +1972,13 @@ namespace Spec
 		AtomType a = AtomType::parseLabel( atts.value( "atom" ).data() );
 		if( a.isNone() )
 		{
-			d_error.sprintf( "Invalid atom type: %s", atts.value( "atom" ).data() );
+			d_error = QString::asprintf( "Invalid atom type: %s", atts.value( "atom" ).data() );
 			return false;
 		}
 		PPM ppm = atts.value( "ppm" ).toFloat( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid width: %s", atts.value( "ppm" ).data() );
+			d_error = QString::asprintf( "Invalid width: %s", atts.value( "ppm" ).data() );
 			return false;
 		}
 		d_pro->d_stripWidth[ a ] = ppm;
@@ -1995,7 +1995,7 @@ namespace Spec
 		}
 		if( d_rep->d_projects.count( id ) != 0 )
 		{
-			d_error.sprintf( "Project name not unique: %s", id.data() );
+			d_error = QString::asprintf( "Project name not unique: %s", id.data() );
 			return false;
 		}
 		d_pro = new Project( d_rep, id );
@@ -2007,7 +2007,7 @@ namespace Spec
 			float f = atts.value( "swf" ).toFloat( &ok );
 			if( !ok || f <= 0.0 )
 			{
-				d_error.sprintf( "Invalid width factor: %s", atts.value( "swf" ).data() );
+				d_error = QString::asprintf( "Invalid width factor: %s", atts.value( "swf" ).data() );
 				return false;
 			}
 			d_pro->d_swf = f;
@@ -2020,19 +2020,19 @@ namespace Spec
 			orig[DimX] = atts.value( "x" ).toFloat( &ok );
 			if( !ok )
 			{
-				d_error.sprintf( "Invalid x origin: %s", atts.value( "x" ).data() );
+				d_error = QString::asprintf( "Invalid x origin: %s", atts.value( "x" ).data() );
 				return false;
 			}
 			orig[DimY] = atts.value( "y" ).toFloat( &ok );
 			if( !ok )
 			{
-				d_error.sprintf( "Invalid y origin: %s", atts.value( "y" ).data() );
+				d_error = QString::asprintf( "Invalid y origin: %s", atts.value( "y" ).data() );
 				return false;
 			}
 			orig[DimZ] = atts.value( "z" ).toFloat( &ok );
 			if( !ok )
 			{
-				d_error.sprintf( "Invalid z origin: %s", atts.value( "z" ).data() );
+				d_error = QString::asprintf( "Invalid z origin: %s", atts.value( "z" ).data() );
 				return false;
 			}
 			d_pro->getSpins()->setOrig( orig );
@@ -2048,26 +2048,26 @@ namespace Spec
 		l.setTag( atts.value( "tag" ).data() );
 		if( l.getTag().isNull() )
 		{
-			d_error.sprintf( "Invalid label tag: %s", atts.value( "tag" ).data() );
+			d_error = QString::asprintf( "Invalid label tag: %s", atts.value( "tag" ).data() );
 			return false;
 		}
 		bool ok;
 		l.setOffset( atts.value( "off" ).toShort( &ok ) );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid offset value: %s", atts.value( "off" ).data() );
+			d_error = QString::asprintf( "Invalid offset value: %s", atts.value( "off" ).data() );
 			return false;
 		}
 		int s = atts.value( "final" ).toUShort( &ok );
 		if( !ok || s > 2 )
 		{
-			d_error.sprintf( "Invalid final flag: %s", atts.value( "final" ).data() );
+			d_error = QString::asprintf( "Invalid final flag: %s", atts.value( "final" ).data() );
 			return false;
 		}
 		l.setState( (SpinLabel::State)s );
 		if( d_st->d_dims.back().d_labels.count( l ) != 0 )
 		{
-			d_error.sprintf( "Label already defined: %s %s", 
+			d_error = QString::asprintf( "Label already defined: %s %s", 
 				atts.value( "tag" ).data(), atts.value( "off" ).data() );
 			return false;
 		}
@@ -2080,7 +2080,7 @@ namespace Spec
 		AtomType a = AtomType::parseLabel( atts.value( "atom" ).data() );
 		if( a.isNone() )
 		{
-			d_error.sprintf( "Invalid atom type: %s", atts.value( "atom" ).data() );
+			d_error = QString::asprintf( "Invalid atom type: %s", atts.value( "atom" ).data() );
 			return false;
 		}
 		XmlHandler::Atts::const_iterator index = atts.find( "width" );
@@ -2091,7 +2091,7 @@ namespace Spec
 			w = index.value().toFloat( &ok );
 			if( !ok || w < 0.0 )
 			{
-				d_error.sprintf( "Invalid width value: %s", index.value().data() );
+				d_error = QString::asprintf( "Invalid width value: %s", index.value().data() );
 				return false;
 			}
 		}
@@ -2110,7 +2110,7 @@ namespace Spec
 		AtomType a = AtomType::parseLabel( atts.value( "atom" ).data() );
 		if( a.isNone() )
 		{
-			d_error.sprintf( "Invalid atom type: %s", atts.value( "atom" ).data() );
+			d_error = QString::asprintf( "Invalid atom type: %s", atts.value( "atom" ).data() );
 			return false;
 		}
 		d_st->d_proc.push_back( SpectrumType::Step() );
@@ -2121,19 +2121,19 @@ namespace Spec
 		tmp->d_dim = atts.value( "dim" ).toShort( &ok );
 		if( !ok || tmp->d_dim < DimUndefined )
 		{
-			d_error.sprintf( "Invalid dimension: %s", atts.value( "dim" ).data() );
+			d_error = QString::asprintf( "Invalid dimension: %s", atts.value( "dim" ).data() );
 			return false;
 		}
 		tmp->d_hops = atts.value( "hops" ).toShort( &ok );
 		if( !ok || tmp->d_hops < -1 )
 		{
-			d_error.sprintf( "Invalid hop count: %s", atts.value( "hops" ).data() );
+			d_error = QString::asprintf( "Invalid hop count: %s", atts.value( "hops" ).data() );
 			return false;
 		}
 		tmp->d_repeat = atts.value( "rep" ).toUShort( &ok ) > 0;
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid repeat flag: %s", atts.value( "rep" ).data() );
+			d_error = QString::asprintf( "Invalid repeat flag: %s", atts.value( "rep" ).data() );
 			return false;
 		}
 		XmlHandler::Atts::const_iterator index = atts.find( "mean" );	// mean, num und dev sind optional
@@ -2142,13 +2142,13 @@ namespace Spec
 			tmp->d_range.d_mean = index.value().toFloat( &ok );
 			if( !ok )
 			{
-				d_error.sprintf( "Invalid mean value: %s", index.value().data() );
+				d_error = QString::asprintf( "Invalid mean value: %s", index.value().data() );
 				return false;
 			}
 			tmp->d_range.d_dev = atts.value( "dev" ).toFloat( &ok );
 			if( !ok )
 			{
-				d_error.sprintf( "Invalid deviation value: %s", atts.value( "dev" ).data() );
+				d_error = QString::asprintf( "Invalid deviation value: %s", atts.value( "dev" ).data() );
 				return false;
 			}
 		}
@@ -2160,7 +2160,7 @@ namespace Spec
         QByteArray name = atts.value( "name" ).data();
 		if( name.isNull() || d_rep->d_scripts.find( name ) != d_rep->d_scripts.end() )
 		{
-			d_error.sprintf( "Invalid or non-unique name: %s", atts.value( "name" ).data() );
+			d_error = QString::asprintf( "Invalid or non-unique name: %s", atts.value( "name" ).data() );
 			return false;
 		}
 		d_script = new Script( name ); // Immer Lua
@@ -2173,7 +2173,7 @@ namespace Spec
 	{
 		if( atts.value( "lang" ) != "Lua" )
 		{
-			d_error.sprintf( "Language not supported: %s", atts.value( "lang" ).data() );
+			d_error = QString::asprintf( "Language not supported: %s", atts.value( "lang" ).data() );
 			return false;
 		}
 		return true;
@@ -2191,7 +2191,7 @@ namespace Spec
 		if( d_version < 18 )
 		{
 			MessageLog::inst()->warning( "Load Repository",
-				s_tmp.sprintf( "Old file version. Please set step sequence of spectrum type %s", 
+				s_tmp = QString::asprintf( "Old file version. Please set step sequence of spectrum type %s", 
 				d_st->getName().data() ) );
 		}
 		if( !d_st->d_proc.empty() )
@@ -2201,7 +2201,7 @@ namespace Spec
 				d_st->checkValid( d_st->d_proc );
 			}catch( Root::Exception& e )
 			{
-				d_error.sprintf( "Step sequence of %s is not valid: %s", 
+				d_error = QString::asprintf( "Step sequence of %s is not valid: %s", 
 					d_st->getName().data(), e.what() );
 				return false;
 			}
@@ -2220,7 +2220,7 @@ namespace Spec
 		}
 		if( d_rep->d_types->d_specTypes.count( id ) != 0 )
 		{
-			d_error.sprintf( "Spectrum type not unique: %s", id.data() );
+			d_error = QString::asprintf( "Spectrum type not unique: %s", id.data() );
 			return false;
 		}
 		d_st = new SpectrumType();
@@ -2237,7 +2237,7 @@ namespace Spec
 			d_rep->d_types->d_gensys = d_rep->d_types->findResidueType( d_gensys.data() );
 			if( d_rep->d_types->d_gensys.isNull() )
 				MessageLog::inst()->warning( "Load Repository",
-					s_tmp.sprintf( "Default spin system type %s not found", d_gensys.data() ) );
+					s_tmp = QString::asprintf( "Default spin system type %s not found", d_gensys.data() ) );
 		}
 		d_rep->d_types->updateSysTypes();
 		return true;
@@ -2249,21 +2249,21 @@ namespace Spec
 		str = atts.value( "nterm" );
 		if( !str.isEmpty() && !Atom::validAtomName( str ) )
 		{
-			d_error.sprintf( "Invalid atom name: %s", atts.value( "nterm" ).data() );
+			d_error = QString::asprintf( "Invalid atom name: %s", atts.value( "nterm" ).data() );
 			return false;
 		}
 		d_rep->d_types->d_nterm = str.data();
 		str = atts.value( "cterm" );
 		if( !str.isEmpty() && !Atom::validAtomName( str ) )
 		{
-			d_error.sprintf( "Invalid atom name: %s", atts.value( "cterm" ).data() );
+			d_error = QString::asprintf( "Invalid atom name: %s", atts.value( "cterm" ).data() );
 			return false;
 		}
 		d_rep->d_types->d_cterm = str.data();
 		if( d_rep->d_types->d_nterm == d_rep->d_types->d_cterm && 
 			!d_rep->d_types->d_nterm.isNull() )
 		{
-			d_error.sprintf( "Left and right terminal must be different: %s %s", 
+			d_error = QString::asprintf( "Left and right terminal must be different: %s %s", 
 				atts.value( "nterm" ).data(), atts.value( "cterm" ).data() );
 			return false;
 		}
@@ -2277,7 +2277,7 @@ namespace Spec
 		Root::SymbolString to = atts.value( "to" ).data();
 		if( from.empty() || to.empty() || from == to )
 		{
-			d_error.sprintf( "Invalid bond specification: %s - %s", 
+			d_error = QString::asprintf( "Invalid bond specification: %s - %s", 
 				atts.value( "from" ).data(), atts.value( "to" ).data() );
 			return false;
 		}
@@ -2285,12 +2285,12 @@ namespace Spec
 		Atom* b = d_restp->d_atoms[ to ];
 		if( a == 0 )
 		{
-			d_error.sprintf( "Cannot find atom %s in residue", from.data() );
+			d_error = QString::asprintf( "Cannot find atom %s in residue", from.data() );
 			return false;
 		}
 		if( b == 0 )
 		{
-			d_error.sprintf( "Cannot find atom %s in residue", to.data() );
+			d_error = QString::asprintf( "Cannot find atom %s in residue", to.data() );
 			return false;
 		}
 		// Immer beide Seiten. Redundante Bonds stören nicht.
@@ -2305,13 +2305,13 @@ namespace Spec
 		AtomType a = AtomType::parseLabel( atts.value( "type" ).data() );
 		if( a.isNone() )
 		{
-			d_error.sprintf( "Invalid atom type: %s", atts.value( "type" ).data() );
+			d_error = QString::asprintf( "Invalid atom type: %s", atts.value( "type" ).data() );
 			return false;
 		}
 		Root::Index i = atts.value( "id" ).toInt( &ok );
 		if( !ok || i == 0 )
 		{
-			d_error.sprintf( "Invalid schema id: %s", atts.value( "id" ).data() );
+			d_error = QString::asprintf( "Invalid schema id: %s", atts.value( "id" ).data() );
 			return false;
 		}
 		static_cast<Atom*>( d_atom.deref() )->d_types[ i ] = a; // RISK
@@ -2324,20 +2324,20 @@ namespace Spec
 		AtomType a = AtomType::parseLabel( atts.value( "type" ).data() );
 		if( a.isNone() )
 		{
-			d_error.sprintf( "Invalid atom type: %s", atts.value( "type" ).data() );
+			d_error = QString::asprintf( "Invalid atom type: %s", atts.value( "type" ).data() );
 			return false;
 		}
 		QByteArray n = atts.value( "name" ).data();
 		if( n.isEmpty() || !Atom::validAtomName( n ) )
 		{
-			d_error.sprintf( "Atom must have a valid name: %s", atts.value( "name" ).data() );
+			d_error = QString::asprintf( "Atom must have a valid name: %s", atts.value( "name" ).data() );
 			return false;
 
 		}
 		Root::SymbolString name = n.data();
 		if( d_restp->d_atoms.count( name ) != 0 )
 		{
-			d_error.sprintf( "Atom not unique in residue: %s", name.data() );
+			d_error = QString::asprintf( "Atom not unique in residue: %s", name.data() );
 			return false;
 		}
 		Root::Ref<Atom> tmp = new Atom();
@@ -2349,13 +2349,13 @@ namespace Spec
 			tmp->d_dp.d_mean = index.value().toFloat( &ok );
 			if( !ok )
 			{
-				d_error.sprintf( "Invalid mean value: %s", index.value().data() );
+				d_error = QString::asprintf( "Invalid mean value: %s", index.value().data() );
 				return false;
 			}
 			tmp->d_dp.d_dev = atts.value( "dev" ).toFloat( &ok );
 			if( !ok )
 			{
-				d_error.sprintf( "Invalid deviation value: %s", atts.value( "dev" ).data() );
+				d_error = QString::asprintf( "Invalid deviation value: %s", atts.value( "dev" ).data() );
 				return false;
 			}
 		}
@@ -2365,7 +2365,7 @@ namespace Spec
 			tmp->d_num = index.value().toUShort( &ok );
 			if( !ok )
 			{
-				d_error.sprintf( "Invalid number of atoms: %s", index.value().data() );
+				d_error = QString::asprintf( "Invalid number of atoms: %s", index.value().data() );
 				return false;
 			}
 		}
@@ -2375,7 +2375,7 @@ namespace Spec
 			short i = index.value().toUShort( &ok );
 			if( !ok || i < 0 || i > 255 )
 			{
-				d_error.sprintf( "Invalid x position: %s", index.value().data() );
+				d_error = QString::asprintf( "Invalid x position: %s", index.value().data() );
 				return false;
 			}
 			tmp->d_x = (Root::UInt8)i;
@@ -2386,7 +2386,7 @@ namespace Spec
 			short i = index.value().toUShort( &ok );
 			if( !ok || i < 0 || i > 255 )
 			{
-				d_error.sprintf( "Invalid y position: %s", index.value().data() );
+				d_error = QString::asprintf( "Invalid y position: %s", index.value().data() );
 				return false;
 			}
 			tmp->d_y = (Root::UInt8)i;
@@ -2397,7 +2397,7 @@ namespace Spec
 			tmp->d_group = d_restp->getGroup( index.value().data() );
 			if( tmp->d_group == 0 )
 			{
-				d_error.sprintf( "Invalid group reference: %s", index.value().data() );
+				d_error = QString::asprintf( "Invalid group reference: %s", index.value().data() );
 				return false;
 			}
 			tmp->d_group->d_atoms.insert( tmp );
@@ -2415,13 +2415,13 @@ namespace Spec
 		QByteArray n = atts.value( "name" ).data();
 		if( n.isEmpty() || !Atom::validAtomName( n ) )
 		{
-			d_error.sprintf( "AtomGroup must have a valid name: %s", atts.value( "name" ).data() );
+			d_error = QString::asprintf( "AtomGroup must have a valid name: %s", atts.value( "name" ).data() );
 			return false;
 		}
 		Root::SymbolString name = n.data();
 		if( d_restp->d_groups.count( name ) != 0 )
 		{
-			d_error.sprintf( "AtomGroup not unique in residue: %s", name.data() );
+			d_error = QString::asprintf( "AtomGroup not unique in residue: %s", name.data() );
 			return false;
 		}
 		Root::Ref<AtomGroup> tmp = new AtomGroup();
@@ -2432,7 +2432,7 @@ namespace Spec
 			short i = index.value().toUShort( &ok );
 			if( !ok || i < 0 || i > 255 )
 			{
-				d_error.sprintf( "Invalid x position: %s", index.value().data() );
+				d_error = QString::asprintf( "Invalid x position: %s", index.value().data() );
 				return false;
 			}
 			tmp->d_x = (Root::UInt8)i;
@@ -2443,7 +2443,7 @@ namespace Spec
 			short i = index.value().toUShort( &ok );
 			if( !ok || i < 0 || i > 255 )
 			{
-				d_error.sprintf( "Invalid y position: %s", index.value().data() );
+				d_error = QString::asprintf( "Invalid y position: %s", index.value().data() );
 				return false;
 			}
 			tmp->d_y = (Root::UInt8)i;
@@ -2460,7 +2460,7 @@ namespace Spec
 		Root::Index i = atts.value( "id" ).toInt( &ok );
 		if( !ok || i == 0 )
 		{
-			d_error.sprintf( "Invalid schema id: %s", atts.value( "id" ).data() );
+			d_error = QString::asprintf( "Invalid schema id: %s", atts.value( "id" ).data() );
 			return false;
 		}
 		d_scheme = new LabelingScheme( i, atts.value( "name" ).data() );
@@ -2482,13 +2482,13 @@ namespace Spec
 		if( name.empty() )
 		{
 			// TODO: Check for uniqueness
-			d_error.sprintf( "Spin system type must have a name: %s", atts.value( "name" ).data() );
+			d_error = QString::asprintf( "Spin system type must have a name: %s", atts.value( "name" ).data() );
 			return false;
 		}
 		Root::Index id = atts.value( "id" ).toUShort( &ok );
 		if( !ok || id == 0 || d_rep->d_types->d_sysTypes.count( id ) != 0 )
 		{
-			d_error.sprintf( "Invalid spin system type id: %s", atts.value( "id" ).data() );
+			d_error = QString::asprintf( "Invalid spin system type id: %s", atts.value( "id" ).data() );
 			return false;
 		}
 		QByteArray tmp;
@@ -2498,7 +2498,7 @@ namespace Spec
 			const char* tmp = atts.value( "nterm" );
 			if( !Atom::validAtomName( tmp ) )
 			{
-				d_error.sprintf( "Invalid atom name: %s", tmp );
+				d_error = QString::asprintf( "Invalid atom name: %s", tmp );
 				return false;
 			}
 			nterm = tmp;
@@ -2509,7 +2509,7 @@ namespace Spec
 			tmp = atts.value( "cterm" );
 			if( !Atom::validAtomName( tmp ) )
 			{
-				d_error.sprintf( "Invalid atom name: %s", atts.value( "cterm" ).data() );
+				d_error = QString::asprintf( "Invalid atom name: %s", atts.value( "cterm" ).data() );
 				return false;
 			}
 			cterm = tmp.data();
@@ -2541,7 +2541,7 @@ namespace Spec
 	bool _XmlParser::readResidueType( const XmlHandler::Atts & atts )
 	{
 		Root::SymbolString id = atts.value( "short" ).data();
-		if( id.empty() || atts.value( "short" ).find( ' ' ) != -1 )
+		if( id.empty() || atts.value( "short" ).indexOf( ' ' ) != -1 )
 		{
 			// NOTE: keine Spaces im Namen erlaubt.
 			d_error = "Invalid residue short name!";
@@ -2549,7 +2549,7 @@ namespace Spec
 		}
 		if( d_rep->d_types->d_residueTypes.count( id ) != 0 )
 		{
-			d_error.sprintf( "Residue type not unique: %s", id.data() );
+			d_error = QString::asprintf( "Residue type not unique: %s", id.data() );
 			return false;
 		}
 		SystemType* sst = 0;
@@ -2560,7 +2560,7 @@ namespace Spec
 				d_rep->getSystemTypes().find( atts.value( "systype" ).toUShort( &ok ) );
 			if( !ok || p == d_rep->getSystemTypes().end() )
 			{
-				d_error.sprintf( "Invalid spin system type reference: %s", 
+				d_error = QString::asprintf( "Invalid spin system type reference: %s", 
 					atts.value( "systype" ).data() );
 				return false;
 			}
@@ -2574,7 +2574,7 @@ namespace Spec
 		d_restp->d_sysType = sst;
 		if( d_restp->d_name.empty() || d_restp->d_letter.empty() )
 			MessageLog::inst()->warning( "Load Repository",
-				s_tmp.sprintf( "name or letter of residue type %s empty", id.data() ) );
+				s_tmp = QString::asprintf( "name or letter of residue type %s empty", id.data() ) );
 		d_rep->d_types->d_residueTypes[ id ] = d_restp;
 		return true;
 	}
@@ -2585,13 +2585,13 @@ namespace Spec
 		int id = atts.value( "code" ).toUShort( &ok );
 		if( !ok || id > 255 )
 		{
-			d_error.sprintf( "Invalid color code: %s", atts.value( "code" ).data() );
+			d_error = QString::asprintf( "Invalid color code: %s", atts.value( "code" ).data() );
 			return false;
 		}
 		QColor clr( atts.value( "name" ).data() );
 		if( !clr.isValid() )
 		{
-			d_error.sprintf( "Invalid color name: %s", atts.value( "name" ).data() );
+			d_error = QString::asprintf( "Invalid color name: %s", atts.value( "name" ).data() );
 			return false;
 		}
 		d_rep->getColors()->setColor( id, ( clr ) );
@@ -2606,13 +2606,13 @@ namespace Spec
 		QColor pos( atts.value( "pos" ).data() );
 		if( !pos.isValid() )
 		{
-			d_error.sprintf( "Invalid color name: %s", atts.value( "pos" ).data() );
+			d_error = QString::asprintf( "Invalid color name: %s", atts.value( "pos" ).data() );
 			return false;
 		}
 		QColor neg( atts.value( "neg" ).data() );
 		if( !neg.isValid() )
 		{
-			d_error.sprintf( "Invalid color name: %s", atts.value( "neg" ).data() );
+			d_error = QString::asprintf( "Invalid color name: %s", atts.value( "neg" ).data() );
 			return false;
 		}
 		Repository::SpecColor sc;
@@ -2631,12 +2631,12 @@ namespace Spec
 		Root::UInt32 id = atts.value( "oid" ).toULong( &ok );
 		if( !ok || id < 1 )
 		{
-			d_error.sprintf( "Invalid object id: %s", atts.value( "oid" ).data() );
+			d_error = QString::asprintf( "Invalid object id: %s", atts.value( "oid" ).data() );
 			return false;
 		}
 		if( d_rep->d_base->d_base.find( id ) != d_rep->d_base->d_base.end() )
 		{
-			d_error.sprintf( "Object with id=%d already seen", id );
+			d_error = QString::asprintf( "Object with id=%d already seen", id );
 			return false;
 		}
 		d_obj = new Record( id, d_rep->d_base );
@@ -2658,7 +2658,7 @@ namespace Spec
 		Root::Any::Type t;
 		if( !Root::Any::parseTypeName( atts.value( "type" ), t ) )
 		{
-			d_error.sprintf( "Invalid data type '%s' of field '%s'", 
+			d_error = QString::asprintf( "Invalid data type '%s' of field '%s'", 
 				atts.value( "type" ).data(), atts.value( "name" ).data() );
 			return false;
 		}
@@ -2675,7 +2675,7 @@ namespace Spec
 		d_odef = d_rep->findObjectDef( cls );
 		if( d_odef.isNull() )
 			MessageLog::inst()->warning( "Load Repository",
-				s_tmp.sprintf( "Unknown class '%s'. Attributes ignored.", cls.data() ) );
+				s_tmp = QString::asprintf( "Unknown class '%s'. Attributes ignored.", cls.data() ) );
 		return true;
 	}
 
@@ -2685,7 +2685,7 @@ namespace Spec
 		d_version = atts.value( "version" ).toUInt( &ok );
 		if( !ok )
 		{
-			d_error.sprintf( "Invalid version: %s", atts.value( "version" ).data() );
+			d_error = QString::asprintf( "Invalid version: %s", atts.value( "version" ).data() );
 			return false;
 		}
 		d_subversion = 0;
@@ -2694,7 +2694,7 @@ namespace Spec
 			d_subversion = atts.value( "sub" ).toUInt( &ok );
 			if( !ok )
 			{
-				d_error.sprintf( "Invalid sub-version: %s", atts.value( "sub" ).data() );
+				d_error = QString::asprintf( "Invalid sub-version: %s", atts.value( "sub" ).data() );
 				return false;
 			}
 		}
@@ -2719,7 +2719,7 @@ namespace Spec
 		}
 		if( !Root::Any::parseTypeName( atts.value( "type" ), d_type ) )
 		{
-			d_error.sprintf( "Invalid data type '%s' of field '%s'", 
+			d_error = QString::asprintf( "Invalid data type '%s' of field '%s'", 
 				atts.value( "type" ).data(), atts.value( "name" ).data() );
 			return false;
 		}
@@ -2793,7 +2793,7 @@ static void writeScript_1_obsolete( QTextStream& out, const QString& script )
 {
 	const QChar* str = script.constData();
 	int i = 0, j = 0;
-	out << "<![CDATA" << endl;
+	out << "<![CDATA" << Qt::endl;
 	while( !str[ j ].isNull() )
 	{
 		if( j >= 2 && str[j] == '>' && str[j-1]==']' && str[j-2]==']' ) 
@@ -2806,8 +2806,8 @@ static void writeScript_1_obsolete( QTextStream& out, const QString& script )
 	}
 	if( j > i )
 		out << QString( str + i, j - i );
-	out << endl;
-	out << "]]>" << endl;
+	out << Qt::endl;
+	out << "]]>" << Qt::endl;
 }
 
 static void writeScript_2_obsolete( QTextStream& out, const QString& script )
@@ -2836,7 +2836,7 @@ static void writeScript_2_obsolete( QTextStream& out, const QString& script )
 	}
 	if( j > i )
 		out << QString( str + i, j - i );
-	out << endl;
+	out << Qt::endl;
 }
 #endif
 
@@ -2982,7 +2982,7 @@ void Serializer::deserialize(const char *path, bool asTemplate )
 	if( !info.exists() )
 		throw Root::Exception( "Cannot find repository file ", path );
 
-	QDir::setCurrent( info.dirPath( true ) );
+	QDir::setCurrent( info.absolutePath() );
 	_XmlParser handler( d_rep, asTemplate );
     bool ok = handler.parse( path );
     if( !ok ) 
@@ -3003,7 +3003,7 @@ void Serializer::serialize(const char *path, const char* creator)
 		throw Root::Exception( "Cannot open file for writing" );
     
 	QTextStream out(&data);
-	out << "<?xml version='1.0' encoding='ISO-8859-1'?>" << endl;	// RISK
+	out << "<?xml version='1.0' encoding='ISO-8859-1'?>" << Qt::endl;	// RISK
 
 	s_tmp = QString( "<%1 version='%2' sub='%3' creator='%4' modified='%5' author='%6' "
 		"\ntemplate-by='%7' orig-template-by='%8' template-name='%9'>" ).
@@ -3013,7 +3013,7 @@ void Serializer::serialize(const char *path, const char* creator)
 		arg( encode( d_rep->getTplAuthor() ) ).
 		arg( encode( d_rep->getOrigTplAuthor() ) ).
 		arg( encode( d_rep->getTplName() ) );
-	out << s_tmp << endl;
+	out << s_tmp << Qt::endl;
 	Repository::ObjectDefs::const_iterator p5;
 	for( p5 = d_rep->getClasses().begin(); p5 != d_rep->getClasses().end(); ++p5 )
 		writeObjectDef( out, (*p5).second );
@@ -3024,7 +3024,7 @@ void Serializer::serialize(const char *path, const char* creator)
 		arg( encode( d_rep->getTypes()->getCTerm( 0 ) ) ).
 		arg( ( d_rep->getTypes()->getGenFromType( 0 ) )?
 			encode( d_rep->getTypes()->getGenFromType( 0 )->getId() ):"" );
-	out << s_tmp << endl;
+	out << s_tmp << Qt::endl;
 	Repository::SpectrumTypeMap::const_iterator p1;
 	for( p1 = d_rep->getSpecTypes().begin(); p1 != d_rep->getSpecTypes().end(); ++p1 )
 		writeSpecType( out, (*p1).second );
@@ -3038,7 +3038,7 @@ void Serializer::serialize(const char *path, const char* creator)
 	Repository::ResidueTypeMap::const_iterator p2;
 	for( p2 = d_rep->getResidueTypes().begin(); p2 != d_rep->getResidueTypes().end(); ++p2 )
 		writeResiType( out, (*p2).second );
-	out << "</" << LIBRARY << ">" << endl;
+	out << "</" << LIBRARY << ">" << Qt::endl;
 
 	Repository::ProjectMap::const_iterator p3;
 	for( p3 = d_rep->getProjects().begin(); p3 != d_rep->getProjects().end(); ++p3 )
@@ -3047,58 +3047,58 @@ void Serializer::serialize(const char *path, const char* creator)
 	for( p6 = d_rep->getScripts().begin(); p6 != d_rep->getScripts().end(); ++p6 )
 	{
 		s_tmp = QString( "<%1 name='%2'>" ).arg( SCRIPT ).arg( encode( (*p6).first ) );
-		out << s_tmp << endl;
-		s_tmp.sprintf( "<%s lang='%s'>", CODE, Script::s_lang[ (*p6).second->getLang() ] );
+		out << s_tmp << Qt::endl;
+		s_tmp = QString::asprintf( "<%s lang='%s'>", CODE, Script::s_lang[ (*p6).second->getLang() ] );
 		out << s_tmp;
 		writeScript( out, (*p6).second->getCode() );
-		out << "</" << CODE << ">" << endl;
+		out << "</" << CODE << ">" << Qt::endl;
 		writeObject( out, (*p6).second );
-		out << "</" << SCRIPT << ">" << endl;
+		out << "</" << SCRIPT << ">" << Qt::endl;
 	}
 	PeakColorList::Colors::const_iterator p7;
 	PeakColorList* pcl = d_rep->getColors();
 	for( p7 = pcl->getColors().begin(); p7 != pcl->getColors().end(); ++p7 )
 	{
-		s_tmp.sprintf( "<%s code='%d' name='%s'/>", COLOR, int( (*p7).first ), 
+		s_tmp = QString::asprintf( "<%s code='%d' name='%s'/>", COLOR, int( (*p7).first ), 
 			(*p7).second.name().toLatin1().data() );
-		out << s_tmp << endl;
+		out << s_tmp << Qt::endl;
 	}
 	const Repository::SlotColors& sclr = d_rep->getScreenClr();
 	int i;
 	for( i = 0; i < sclr.size(); i++ )
 	{
-		s_tmp.sprintf( "<%s t='s' pos='%s' neg='%s'/>", OVCLR, 
+		s_tmp = QString::asprintf( "<%s t='s' pos='%s' neg='%s'/>", OVCLR, 
 			sclr[ i ].d_pos.name().toLatin1().data(),
 			sclr[ i ].d_neg.name().toLatin1().data() );
-		out << s_tmp << endl;
+		out << s_tmp << Qt::endl;
 	}
 	const Repository::SlotColors& pclr = d_rep->getPrintClr();
 	for( i = 0; i < pclr.size(); i++ )
 	{
-		s_tmp.sprintf( "<%s t='p' pos='%s' neg='%s'/>", OVCLR, 
+		s_tmp = QString::asprintf( "<%s t='p' pos='%s' neg='%s'/>", OVCLR, 
 			pclr[ i ].d_pos.name().toLatin1().data(),
 			pclr[ i ].d_neg.name().toLatin1().data() );
-		out << s_tmp << endl;
+		out << s_tmp << Qt::endl;
 	}
 	ObjectBase::Base::const_iterator p8;
-	out << "<" << DATABASE << ">" << endl;
+	out << "<" << DATABASE << ">" << Qt::endl;
 	for( p8 = d_rep->getBase()->getBase().begin(); 
 		p8 != d_rep->getBase()->getBase().end(); ++p8 )
 	{
-		s_tmp.sprintf( "<%s oid='%d'", OBJECT, (*p8).first );
+		s_tmp = QString::asprintf( "<%s oid='%d'", OBJECT, (*p8).first );
 		out << s_tmp;
 		if( (*p8).second->getFieldValues().empty() )
-			out << "/>" << endl;
+			out << "/>" << Qt::endl;
 		else
 		{
-			out << ">" << endl;
+			out << ">" << Qt::endl;
 			writeObject( out, (*p8).second );
-			out << "</" << OBJECT << ">" << endl;
+			out << "</" << OBJECT << ">" << Qt::endl;
 		}
 	}
-	out << "</" << DATABASE << ">" << endl;
+	out << "</" << DATABASE << ">" << Qt::endl;
 	writeObject( out, d_rep );
-	out << "</" << REPOSITORY << ">" << endl;
+	out << "</" << REPOSITORY << ">" << Qt::endl;
 }
 
 void Serializer::writeObjectDef(QTextStream & out, ObjectDef * f)
@@ -3106,22 +3106,22 @@ void Serializer::writeObjectDef(QTextStream & out, ObjectDef * f)
 	if( f->getAttributes().empty() )
 		return;
 	s_tmp = QString( "<%1 class='%2'>" ).arg( ODEF ).arg( encode( f->getClass() ) );
-	out << s_tmp << endl;
+	out << s_tmp << Qt::endl;
 	ObjectDef::Attributes::const_iterator p;
 	for( p = f->getAttributes().begin(); p != f->getAttributes().end(); ++p )
 	{
 		s_tmp = QString( "<%1 name='%2' type='%3' desc='%4'/>" ).arg( FIELD ). 
 			arg( encode( (*p).first ) ).arg( Root::Any::getTypeName( (*p).second.d_type ) ).
 			arg( encode( (*p).second.d_description.data() ) );
-		out << s_tmp << endl;
+		out << s_tmp << Qt::endl;
 		// RISK: ev. <!CDATA[
 	}
-	out << "</" << ODEF << ">" << endl;
+	out << "</" << ODEF << ">" << Qt::endl;
 }
 
 void Serializer::writeSpinSystemType(QTextStream & out, SystemType * t)
 {
-	s_tmp.sprintf( "<%s id='%d' name='%s' mdl='%s' nterm='%s' cterm='%s' gensys='%s' class='%s'", 
+	s_tmp = QString::asprintf( "<%s id='%d' name='%s' mdl='%s' nterm='%s' cterm='%s' gensys='%s' class='%s'", 
 		SYSTYPE, t->getId(), encode( t->getName() ).toLatin1().constData(), 
 		encode( t->getResiType() ).toLatin1().constData(),
 		encode( t->getNTerm() ).toLatin1().constData(),
@@ -3131,105 +3131,105 @@ void Serializer::writeSpinSystemType(QTextStream & out, SystemType * t)
 	out << s_tmp;
 	if( t->getMatches().empty() && t->getFieldValues().empty() )
 	{
-		out << "/>" << endl;
+		out << "/>" << Qt::endl;
 	}else
 	{
-		out << ">" << endl;
+		out << ">" << Qt::endl;
 		SystemType::ResiTypeMatches::const_iterator p;
 		for( p = t->getMatches().begin(); p != t->getMatches().end(); ++p )
-			out << "<" << CAND << " type='" << encode( (*p) ) << "'/>" << endl;
+			out << "<" << CAND << " type='" << encode( (*p) ) << "'/>" << Qt::endl;
 		writeObject( out, t );
-		out << "</" << SYSTYPE << ">" << endl;
+		out << "</" << SYSTYPE << ">" << Qt::endl;
 	}
 }
 
 void Serializer::writeSpecType(QTextStream & out, SpectrumType * t)
 {
-	s_tmp.sprintf( "<%s name='%s'>", SPECTRUM_TYPE, encode( t->getName() ).toLatin1().constData() );
-	out << s_tmp << endl;
+	s_tmp = QString::asprintf( "<%s name='%s'>", SPECTRUM_TYPE, encode( t->getName() ).toLatin1().constData() );
+	out << s_tmp << Qt::endl;
 	Dimension d;
 	for( d = 0; d < t->getDimCount(); d++ )
 	{
 		//  order='%d' hops='%d' rep='%d'
 		// t->getOrder( d ), t->getHops( d ), t->isRepeat( d )
-		s_tmp.sprintf( "<%s name='%s' atom='%s' width='%f'", 
+		s_tmp = QString::asprintf( "<%s name='%s' atom='%s' width='%f'", 
 			DIMENSION, encode( t->getName( d ) ).toLatin1().constData(), 
 			t->getColor( d ).getIsoLabel(), t->getPeakWidth( d ) );
 		out << s_tmp;
 		const SpinLabelSet& s = t->getLabels( d );
 		if( !s.empty() )
 		{
-			out << ">" << endl;
+			out << ">" << Qt::endl;
 			SpinLabelSet::const_iterator p;
 			for( p = s.begin(); p != s.end(); ++p )
 			{
-				s_tmp.sprintf( "<%s tag='%s' off='%d' final='%d'/>",
+				s_tmp = QString::asprintf( "<%s tag='%s' off='%d' final='%d'/>",
 					LABEL, encode( (*p).getTag() ).toLatin1().constData(), 
 					(*p).getOffset(), (*p).getState() );
-				out << s_tmp << endl;
+				out << s_tmp << Qt::endl;
 			}
-			out << "</" << DIMENSION << ">" << endl;
+			out << "</" << DIMENSION << ">" << Qt::endl;
 		}else
-			out << "/>" << endl;
+			out << "/>" << Qt::endl;
 	}
 	const SpectrumType::Procedure& proc = t->getProc();
 	for( d = 0; d < proc.size(); d++ )
 	{
-		s_tmp.sprintf( "<%s text='%s' atom='%s' dim='%d' hops='%d' rep='%d'", 
+		s_tmp = QString::asprintf( "<%s text='%s' atom='%s' dim='%d' hops='%d' rep='%d'", 
 			STEP, encode( proc[d].d_text.data() ).toLatin1().constData(), proc[d].d_atom.getIsoLabel(),
 			proc[d].d_dim, proc[d].d_hops, proc[d].d_repeat );
 		out << s_tmp;
 		if( proc[d].d_range.isValid() )
 		{
-			s_tmp.sprintf( " mean='%f' dev='%f'/>", proc[d].d_range.d_mean,
+			s_tmp = QString::asprintf( " mean='%f' dev='%f'/>", proc[d].d_range.d_mean,
 				proc[d].d_range.d_dev );
-			out << s_tmp << endl;
+			out << s_tmp << Qt::endl;
 		}else
-			out << "/>" << endl;
+			out << "/>" << Qt::endl;
 	}
 	writeObject( out, t );
-	out << "</" << SPECTRUM_TYPE << ">" << endl;
+	out << "</" << SPECTRUM_TYPE << ">" << Qt::endl;
 }
 
 void Serializer::writeLabelingScheme( QTextStream & out, LabelingScheme * t)
 {
-	s_tmp.sprintf( "<%s id='%d' name='%s' ", SCHEME, t->getId(),
+	s_tmp = QString::asprintf( "<%s id='%d' name='%s' ", SCHEME, t->getId(),
 		encode( t->getName() ).toLatin1().constData() );
 	out << s_tmp;
 	if( !t->getFieldValues().empty() )
 	{
-		out << ">" << endl;
+		out << ">" << Qt::endl;
 		writeObject( out, t );
-		out << "</" << SCHEME << ">" << endl;
+		out << "</" << SCHEME << ">" << Qt::endl;
 	}else
-		out << "/>" << endl;
+		out << "/>" << Qt::endl;
 }
 
 void Serializer::writeResiType(QTextStream & out, ResidueType * t)
 {
-	s_tmp.sprintf( "<%s name='%s' short='%s' letter='%s' ", RESIDUE_TYPE,
+	s_tmp = QString::asprintf( "<%s name='%s' short='%s' letter='%s' ", RESIDUE_TYPE,
 		encode( t->getName() ).toLatin1().constData(), encode( t->getShort() ).toLatin1().constData(), 
 		encode( t->getLetter() ).toLatin1().constData() );
 	out << s_tmp;
 	if( t->getSysType() )
 		out << "systype='" << t->getSysType()->getId() << "' ";
-	out << ">" << endl;
+	out << ">" << Qt::endl;
 	ResidueType::GroupMap::const_iterator p3;
 	// Schreibe zuerst alle Gruppen
 	for( p3 = t->getGroups().begin(); p3 != t->getGroups().end(); ++p3 )
 	{
 		AtomGroup* g = (*p3).second;
-			s_tmp.sprintf( 
+			s_tmp = QString::asprintf( 
 			"<%s name='%s' x='%d' y='%d'", 
 				GROUP, encode( g->getName() ).toLatin1().constData(), g->getX(), g->getY() );
 		out << s_tmp;
 		if( !g->getFieldValues().empty() )
 		{
-			out << ">" << endl;
+			out << ">" << Qt::endl;
 			writeObject( out, g );
-			out << "</" << GROUP << ">" << endl;
+			out << "</" << GROUP << ">" << Qt::endl;
 		}else
-			out << "/>" << endl;
+			out << "/>" << Qt::endl;
 	}
 	ResidueType::AtomMap::const_iterator p;
 	DisPar dp;
@@ -3239,12 +3239,12 @@ void Serializer::writeResiType(QTextStream & out, ResidueType * t)
 		Atom* a = (*p).second;
 		dp = a->getDisPar();
 		if( dp.isValid() )
-			s_tmp.sprintf( 
+			s_tmp = QString::asprintf( 
 			"<%s name='%s' type='%s' num='%d' mean='%.3f' dev='%.3f' x='%d' y='%d' ", 
 				_ATOM, encode( a->getName() ).toLatin1().constData(), a->getType().getIsoLabel(),
 				a->getNum(), dp.d_mean, dp.d_dev, a->getX(), a->getY() );
 		else
-			s_tmp.sprintf( "<%s name='%s' type='%s' num='%d' x='%d' y='%d' ", 
+			s_tmp = QString::asprintf( "<%s name='%s' type='%s' num='%d' x='%d' y='%d' ", 
 				_ATOM, encode( a->getName() ).toLatin1().constData(), a->getType().getIsoLabel(), 
 				a->getNum(), a->getX(), a->getY() );
 		out << s_tmp;
@@ -3252,19 +3252,19 @@ void Serializer::writeResiType(QTextStream & out, ResidueType * t)
 			out << "group='" << a->getGroup()->getName().data() << "'";
 		const Atom::Types& at = a->getTypes();
 		if( at.empty() && a->getFieldValues().empty() )
-			out << "/>" << endl;
+			out << "/>" << Qt::endl;
 		else
 		{
-			out << ">" << endl;
+			out << ">" << Qt::endl;
 			Atom::Types::const_iterator i;
 			for( i = at.begin(); i != at.end(); ++i )
 			{
-				s_tmp.sprintf( "<%s id='%d' type='%s'/>", 
+				s_tmp = QString::asprintf( "<%s id='%d' type='%s'/>", 
 					SCHEME, (*i).first, (*i).second.getIsoLabel() );
-				out << s_tmp << endl;
+				out << s_tmp << Qt::endl;
 			}
 			writeObject( out, a );
-			out << "</" << _ATOM << ">" << endl;
+			out << "</" << _ATOM << ">" << Qt::endl;
 		}
 	}
 	// Schreibe dann alle Bonds zwischen den Atomen...
@@ -3274,49 +3274,49 @@ void Serializer::writeResiType(QTextStream & out, ResidueType * t)
 		Atom* a = (*p).second;
 		for( p2 = a->getNeighbours().begin(); p2 != a->getNeighbours().end(); ++p2 )
 		{
-			s_tmp.sprintf( "<%s from='%s' to='%s'/>", BOND, 
+			s_tmp = QString::asprintf( "<%s from='%s' to='%s'/>", BOND, 
 				encode( a->getName() ).toLatin1().constData(), 
 				encode( (*p2)->getName() ).toLatin1().constData() );
-			out << s_tmp << endl;
+			out << s_tmp << Qt::endl;
 		}
 	}
 	writeObject( out, t );
-	out << "</" << RESIDUE_TYPE << ">" << endl;
+	out << "</" << RESIDUE_TYPE << ">" << Qt::endl;
 }
 
 void Serializer::writeProject(QTextStream & out, Project * pro)
 {
     Location::Position orig = pro->getSpins()->getOrig();
-	s_tmp.sprintf( "<%s name='%s' next='%d' swf='%f' x='%f' y='%f' z='%f'>", PROJECT, 
+	s_tmp = QString::asprintf( "<%s name='%s' next='%d' swf='%f' x='%f' y='%f' z='%f'>", PROJECT, 
 		encode( pro->getName() ).toLatin1().constData(), pro->getNextSpecId(),
 		pro->getWidthFactor(), orig[DimX], orig[DimY], orig[DimZ] );
-	out << s_tmp << endl;
+	out << s_tmp << Qt::endl;
 
 	const Project::StripWidth& sw = pro->getStripWidth();
 	Project::StripWidth::const_iterator p6;
 	for( p6 = sw.begin(); p6 != sw.end(); ++p6 )
 	{
-		s_tmp.sprintf( "<%s atom='%s' ppm='%f'/>", WIDTH, 
+		s_tmp = QString::asprintf( "<%s atom='%s' ppm='%f'/>", WIDTH, 
 			(*p6).first.getIsoLabel(), (*p6).second );
-		out << s_tmp << endl;
+		out << s_tmp << Qt::endl;
 	}
 
 	const SpinMatcher::Tolerance& tol = pro->getMatcher()->getTol();
 	SpinMatcher::Tolerance::const_iterator p7;
 	for( p7 = tol.begin(); p7 != tol.end(); ++p7 )
 	{
-		s_tmp.sprintf( "<%s atom='%s' ppm='%f'/>", TOL, 
+		s_tmp = QString::asprintf( "<%s atom='%s' ppm='%f'/>", TOL, 
 			(*p7).first.getIsoLabel(), (*p7).second );
-		out << s_tmp << endl;
+		out << s_tmp << Qt::endl;
 	}
 
-	s_tmp.sprintf( "<%s >", SEQUENCE );
-	out << s_tmp << endl;
+	s_tmp = QString::asprintf( "<%s >", SEQUENCE );
+	out << s_tmp << Qt::endl;
 	const Sequence::ResidueMap& seq = pro->getSequence()->getResi();
 	Sequence::ResidueMap::const_iterator p;
 	for( p = seq.begin(); p != seq.end(); ++p )
 		writeResidue( out, (*p).second );
-	out << "</" << SEQUENCE << ">" << endl;
+	out << "</" << SEQUENCE << ">" << Qt::endl;
 
 	const Project::SampleMap& samp = pro->getSamples();
 	Project::SampleMap::const_iterator p2b;
@@ -3334,7 +3334,7 @@ void Serializer::writeProject(QTextStream & out, Project * pro)
 		writeStruct( out, (*p9).second );
 
 
-	out << "<" << SPINBASE << ">" << endl;
+	out << "<" << SPINBASE << ">" << Qt::endl;
 	const SpinBase::SpinSystemMap& ss = pro->getSpins()->getSystems();
 	SpinBase::SpinSystemMap::const_iterator p3;
 	for( p3 = ss.begin(); p3 != ss.end(); ++p3 )
@@ -3354,7 +3354,7 @@ void Serializer::writeProject(QTextStream & out, Project * pro)
 	for( p8 = ls.begin(); p8 != ls.end(); ++p8 )
 		writePair( out, pro->getSpins(), (*p8) );
 
-	out << "</" << SPINBASE << ">" << endl;
+	out << "</" << SPINBASE << ">" << Qt::endl;
 
 	const Project::PeakListMap& pl = pro->getPeakLists();
 	Project::PeakListMap::const_iterator p5;
@@ -3362,42 +3362,42 @@ void Serializer::writeProject(QTextStream & out, Project * pro)
 		writePeakList( out, (*p5).second );
 
 	writeObject( out, pro );
-	out << "</" << PROJECT << ">" << endl;
+	out << "</" << PROJECT << ">" << Qt::endl;
 }
 
 void Serializer::writeStruct(QTextStream & out, Structure * res)
 {
     Location::Position o = res->getOrig();
-	s_tmp.sprintf( "<%s id='%d' name='%s' x='%f' y='%f' z='%f'>", STRUCT, res->getId(), 
+	s_tmp = QString::asprintf( "<%s id='%d' name='%s' x='%f' y='%f' z='%f'>", STRUCT, res->getId(), 
 		encode( res->getName() ).toLatin1().constData(), o[DimX], o[DimY], o[DimZ] );
-	out << s_tmp << endl;
+	out << s_tmp << Qt::endl;
 	Structure::Locations::const_iterator p;
 	for( p = res->getLocs().begin(); p != res->getLocs().end(); ++p )
 	{
-		s_tmp.sprintf( "<%s id='%d' x='%f' y='%f' z='%f' r='%f'/>", COORD, (*p).first,
+		s_tmp = QString::asprintf( "<%s id='%d' x='%f' y='%f' z='%f' r='%f'/>", COORD, (*p).first,
 			(*p).second.d_pos[DimX], (*p).second.d_pos[DimY], 
 			(*p).second.d_pos[DimZ], (*p).second.d_dev );
-		out << s_tmp << endl;
+		out << s_tmp << Qt::endl;
 	}
 	Structure::Conformers::const_iterator q;
 	Conformer* conf;
 	for( q = res->getConfs().begin(); q != res->getConfs().end(); ++q )
 	{
 		conf = (*q).second;
-		s_tmp.sprintf( "<%s id='%d' nr='%d'>", CONF, conf->getId(), conf->getNr() );
-		out << s_tmp << endl;
+		s_tmp = QString::asprintf( "<%s id='%d' nr='%d'>", CONF, conf->getId(), conf->getNr() );
+		out << s_tmp << Qt::endl;
 		Conformer::Coords::const_iterator i;
 		for( i = conf->getCoords().begin(); i != conf->getCoords().end(); ++i )
 		{
-			s_tmp.sprintf( "<%s id='%d' x='%f' y='%f' z='%f'/>", COORD, (*i).first,
+			s_tmp = QString::asprintf( "<%s id='%d' x='%f' y='%f' z='%f'/>", COORD, (*i).first,
 				(*i).second[DimX], (*i).second[DimY], (*i).second[DimZ] );
-			out << s_tmp << endl;
+			out << s_tmp << Qt::endl;
 		}
 		writeObject( out, conf );
-		out << "</" << CONF << ">" << endl;
+		out << "</" << CONF << ">" << Qt::endl;
 	}
 	writeObject( out, res );
-	out << "</" << STRUCT << ">" << endl;
+	out << "</" << STRUCT << ">" << Qt::endl;
 }
 
 void Serializer::writeResidue(QTextStream & out, Residue * res)
@@ -3405,43 +3405,43 @@ void Serializer::writeResidue(QTextStream & out, Residue * res)
 	const Residue::Parameters& par = res->getParams();
 	if( par.empty() )
 	{
-		s_tmp.sprintf( "<%s id='%d' type='%s' nr='%d' chain='%s'/>", RESIDUE, res->getId(),
+		s_tmp = QString::asprintf( "<%s id='%d' type='%s' nr='%d' chain='%s'/>", RESIDUE, res->getId(),
 			encode( res->getType()->getId() ).toLatin1().constData(), res->getNr(),
 			encode( res->getChain() ).toLatin1().constData() );
-		out << s_tmp << endl;
+		out << s_tmp << Qt::endl;
 		return;
 	}// else
-	s_tmp.sprintf( "<%s id='%d' type='%s' nr='%d' chain='%s'>", RESIDUE, res->getId(),
+	s_tmp = QString::asprintf( "<%s id='%d' type='%s' nr='%d' chain='%s'>", RESIDUE, res->getId(),
 		encode( res->getType()->getId() ).toLatin1().constData(), res->getNr(),
 		encode( res->getChain() ).toLatin1().constData() );
-	out << s_tmp << endl;
+	out << s_tmp << Qt::endl;
 	Residue::Parameters::const_iterator p;
 	for( p = par.begin(); p != par.end(); ++p )
 	{
 		if( (*p).second.isValid() )
-			s_tmp.sprintf( "<%s atom='%s' mean='%.3f' dev='%.3f'/>", 
+			s_tmp = QString::asprintf( "<%s atom='%s' mean='%.3f' dev='%.3f'/>", 
 				PARAM, encode( (*p).first ).toLatin1().constData(), 
 				(*p).second.d_mean, (*p).second.d_dev );
-		out << s_tmp << endl;
+		out << s_tmp << Qt::endl;
 	}
 	writeObject( out, res );
-	out << "</" << RESIDUE << ">" << endl;
+	out << "</" << RESIDUE << ">" << Qt::endl;
 }
 
 void Serializer::writeSample(QTextStream & out, BioSample * s)
 {
-	s_tmp.sprintf( "<%s id='%d' name='%s'>", SAMPLE, 
+	s_tmp = QString::asprintf( "<%s id='%d' name='%s'>", SAMPLE, 
 		s->getId(), encode( s->getName() ).toLatin1().constData() );
-	out << s_tmp << endl;
+	out << s_tmp << Qt::endl;
 	BioSample::Ranges::const_iterator i;
 	for( i = s->getRanges().begin(); i != s->getRanges().end(); ++i )
 	{
-		s_tmp.sprintf( "<%s start='%d' end='%d' scheme='%d'/>", RANGE, 
+		s_tmp = QString::asprintf( "<%s start='%d' end='%d' scheme='%d'/>", RANGE, 
 			(*i).d_start, (*i).d_end, (*i).d_schema );
-		out << s_tmp << endl;
+		out << s_tmp << Qt::endl;
 	}
 	writeObject( out, s );
-	out << "</" << SAMPLE << ">" << endl;
+	out << "</" << SAMPLE << ">" << Qt::endl;
 }
 
 void Serializer::writeSpectrum(QTextStream & out, SpectrumPeer * spec)
@@ -3450,22 +3450,22 @@ void Serializer::writeSpectrum(QTextStream & out, SpectrumPeer * spec)
 	assert( spec->getType() );
 
     const QString absPathStr = QFileInfo( QFile::decodeName( spec->getFilePath() ) ).absoluteFilePath();
-    const QByteArray absPath = absPathStr.toAscii();
-    const QByteArray relPath = QDir( QFileInfo( QFile::decodeName( d_rep->getFilePath() ) ).path() ).relativeFilePath( absPathStr ).toAscii();
+    const QByteArray absPath = absPathStr.toLatin1();
+    const QByteArray relPath = QDir( QFileInfo( QFile::decodeName( d_rep->getFilePath() ) ).path() ).relativeFilePath( absPathStr ).toLatin1();
 
     Root::Index sampId = ( spec->getSample() )?spec->getSample()->getId():0;
-	s_tmp.sprintf( "<%s type='%s' id='%d' name='%s' path='%s' sample='%d' relPath='%s'>", SPECTRUM,
+	s_tmp = QString::asprintf( "<%s type='%s' id='%d' name='%s' path='%s' sample='%d' relPath='%s'>", SPECTRUM,
                    encode( spec->getType()->getName() ).toLatin1().constData(), spec->getId(),
                    encode( spec->getName() ).toLatin1().constData(),
                    encode( absPath ).toLatin1().constData(), sampId,
                    encode( relPath ).toLatin1().constData() );
-    out << s_tmp << endl;
+    out << s_tmp << Qt::endl;
 	const Spectrum::Levels& lev = spec->getRawLevels();
-	s_tmp.sprintf( "<%s pmax='%f' pnoise='%f' nmax='%f' nnoise='%f' "
+	s_tmp = QString::asprintf( "<%s pmax='%f' pnoise='%f' nmax='%f' nnoise='%f' "
 		"thres='%f' factor='%f'/>", LEVEL,
 		lev.d_pMax, lev.d_pNoise, lev.d_nMax, lev.d_nNoise, 
 		spec->getThreshold(), spec->getFactor() );
-	out << s_tmp << endl;
+	out << s_tmp << Qt::endl;
 
 	for( Dimension d = 0; d < spec->getDimCount(); d++ )
 	{
@@ -3473,44 +3473,44 @@ void Serializer::writeSpectrum(QTextStream & out, SpectrumPeer * spec)
 		// if( spec->getOffset( d ) != 0.0 || spec->getWidths()[ d ] != 0.0 )
 		{
             // NOTE: Range und Color werden redundant gespeichert für DummySpec im Falle des Fehlens der Datei
-            s_tmp.sprintf( "<%s dim='%d' off='%f' width='%f' fold='%s' atom='%s' ppm1='%f' ppm2='%f'  />",
+            s_tmp = QString::asprintf( "<%s dim='%d' off='%f' width='%f' fold='%s' atom='%s' ppm1='%f' ppm2='%f'  />",
                            CALIBRATE, d, spec->getOffset( d ), spec->getWidths()[ d ],
 				Scale::getFoldingCode( spec->getSpectrum()->getScale( d ).getFolding() ),
                 spec->getSpectrum()->getScale( d ).getColor().getIsoLabel(),
                 spec->getSpectrum()->getScale( d ).getRange().first,
                 spec->getSpectrum()->getScale( d ).getRange().second );
-			out << s_tmp.toAscii().data() << endl;
+			out << s_tmp.toLatin1().data() << Qt::endl;
 		}
 		if( spec->getRotation( d ) != d )
 		{
 			// TODO: nur speichern, wenn spec tatsächlich vorhanden
-			s_tmp.sprintf( "<%s view='%d' spec='%d'/>", ROTATE, d, 
+			s_tmp = QString::asprintf( "<%s view='%d' spec='%d'/>", ROTATE, d, 
 				spec->getRotation( d ) );
-			out << s_tmp.toAscii().data() << endl;
+			out << s_tmp.toLatin1().data() << Qt::endl;
 		}
 	}
 	writeObject( out, spec );
-	out << "</" << SPECTRUM << ">" << endl;
+	out << "</" << SPECTRUM << ">" << Qt::endl;
 }
 
 void Serializer::writeSpinSystem(QTextStream & out, SpinSystem * ss)
 {
-	s_tmp.sprintf( "<%s id='%d' ", SPINSYS, ss->getId() );
+	s_tmp = QString::asprintf( "<%s id='%d' ", SPINSYS, ss->getId() );
 	out << s_tmp;
 	if( ss->getAssig() )
 		out << "ass='" << ss->getAssig()->getId() << "' ";
 	if( ss->getSysType() )
 		out << "systype='" << ss->getSysType()->getId() << "' ";
 	if( ss->getCands().empty() && ss->getFieldValues().empty() )
-		out << "/>" << endl;
+		out << "/>" << Qt::endl;
 	else
 	{
-		out << ">" << endl;
+		out << ">" << Qt::endl;
 		SpinSystem::Candidates::const_iterator p;
 		for( p = ss->getCands().begin(); p != ss->getCands().end(); ++p )
-			out << "<" << CAND << " type='" << encode((*p)->getId() ) << "'/>" << endl;
+			out << "<" << CAND << " type='" << encode((*p)->getId() ) << "'/>" << Qt::endl;
 		writeObject( out, ss );
-		out << "</" << SPINSYS << ">" << endl;
+		out << "</" << SPINSYS << ">" << Qt::endl;
 	}
 }
 
@@ -3521,10 +3521,10 @@ void Serializer::writeSpin(QTextStream & out, Spin * sp)
 
 	const SpinLabel& lbl = sp->getLabel();
 	if( lbl.isNull() )
-		s_tmp.sprintf( "<%s id='%d' atom='%s' home='%d' ", 
+		s_tmp = QString::asprintf( "<%s id='%d' atom='%s' home='%d' ", 
 			SPIN, sp->getId(), sp->getAtom().getIsoLabel(), sp->getHome() );
 	else
-		s_tmp.sprintf( "<%s id='%d' atom='%s' home='%d' tag='%s' off='%d' final='%d' ", 
+		s_tmp = QString::asprintf( "<%s id='%d' atom='%s' home='%d' tag='%s' off='%d' final='%d' ", 
 			SPIN, sp->getId(), sp->getAtom().getIsoLabel(), sp->getHome(),
 			encode( lbl.getTag() ).toLatin1().constData(), lbl.getOffset(), lbl.getState() );
 	out << s_tmp;
@@ -3537,7 +3537,7 @@ void Serializer::writeSpin(QTextStream & out, Spin * sp)
 	const Location* loc = sp->getLoc();
 	if( loc )
 	{
-		s_tmp.sprintf( "x='%f' y='%f' z='%f' r='%f' ",
+		s_tmp = QString::asprintf( "x='%f' y='%f' z='%f' r='%f' ",
 			loc->d_pos[DimX], loc->d_pos[DimY], loc->d_pos[DimZ], loc->d_dev );
 		out << s_tmp;
 	}
@@ -3545,30 +3545,30 @@ void Serializer::writeSpin(QTextStream & out, Spin * sp)
 	const Spin::Shifts& ali = sp->getShifts();
 	if( ali.empty() )
 	{
-		out << "/>" << endl;
+		out << "/>" << Qt::endl;
 		return;
 	}// else
-	out << ">" << endl;
+	out << ">" << Qt::endl;
 
 	Spin::Shifts::const_iterator p;
 	for( p = ali.begin(); p != ali.end(); ++p )
 	{
-		s_tmp.sprintf( "<%s spec='%d' shift='%f'/>", 
+		s_tmp = QString::asprintf( "<%s spec='%d' shift='%f'/>", 
 			POS, (*p).first, (*p).second );
-		out << s_tmp << endl;
+		out << s_tmp << Qt::endl;
 	}
 
 	writeObject( out, sp );
-	out << "</" << SPIN << ">" << endl;
+	out << "</" << SPIN << ">" << Qt::endl;
 }
 
 void Serializer::writeLink(QTextStream & out, SpinSystem * ss)
 {
 	if( ss->getSucc() )
 	{
-		s_tmp.sprintf( "<%s pred='%d' succ='%d'/>", LINK,
+		s_tmp = QString::asprintf( "<%s pred='%d' succ='%d'/>", LINK,
 			ss->getId(), ss->getSucc()->getId() );
-		out << s_tmp << endl;
+		out << s_tmp << Qt::endl;
 	}
 }
 
@@ -3577,116 +3577,116 @@ void Serializer::writePair(QTextStream & out, SpinBase* base, SpinLink* l )
 	if( base->getSpin( l->getLhs() ) == 0 || base->getSpin( l->getRhs() ) == 0 )
 		return; // Schreibe nur gültige Links
 
-	s_tmp.sprintf( "<%s lhs='%d' rhs='%d'", PAIR, l->getLhs(), l->getRhs() );
+	s_tmp = QString::asprintf( "<%s lhs='%d' rhs='%d'", PAIR, l->getLhs(), l->getRhs() );
 	out << s_tmp;
 	const SpinLink::AliasMap& am = l->getAlias();
 	if( am.empty() && l->getFieldValues().isEmpty() )
-		out << "/>" << endl;
+		out << "/>" << Qt::endl;
 	else
 	{
-		out << ">" << endl;
+		out << ">" << Qt::endl;
 		SpinLink::AliasMap::const_iterator p;
 		for( p = am.begin(); p != am.end(); ++p )
 		{
-			s_tmp.sprintf( "<%s spec='%d' rate='%f' code='%d' visi='%d'/>", 
+			s_tmp = QString::asprintf( "<%s spec='%d' rate='%f' code='%d' visi='%d'/>", 
 				INST, (*p).first, (*p).second.d_rating, int( (*p).second.d_code ),
 				(*p).second.d_visible );
-			out << s_tmp << endl;
+			out << s_tmp << Qt::endl;
 		}
 		writeObject( out, l );
-		out << "</" << PAIR << ">" << endl;
+		out << "</" << PAIR << ">" << Qt::endl;
 	}
 }
 
 void Serializer::writePeakList(QTextStream & out, PeakList * pl)
 {
 	if( pl->getHome() )
-		s_tmp.sprintf( "<%s id='%d' name='%s' home='%d'>", 
+		s_tmp = QString::asprintf( "<%s id='%d' name='%s' home='%d'>", 
 			PEAKLIST, pl->getId(), encode( pl->getName() ).toLatin1().constData(), pl->getHome() );
 	else
-		s_tmp.sprintf( "<%s id='%d' name='%s'>", 
+		s_tmp = QString::asprintf( "<%s id='%d' name='%s'>", 
 			PEAKLIST, pl->getId(), encode( pl->getName() ).toLatin1().constData() );
-	out << s_tmp << endl;
+	out << s_tmp << Qt::endl;
 	const Dimension dim = pl->getDimCount();
 	Dimension d;
 	for( d = 0; d < dim; d++ )
 	{
-		s_tmp.sprintf( "<%s atom='%s'/>", DIMENSION, pl->getColors()[ d ].getIsoLabel() );
-		out << s_tmp << endl;
+		s_tmp = QString::asprintf( "<%s atom='%s'/>", DIMENSION, pl->getColors()[ d ].getIsoLabel() );
+		out << s_tmp << Qt::endl;
 	}
 
 	PeakList::Models::const_iterator p3;
 	for( p3 = pl->getModels().begin(); p3 != pl->getModels().end(); ++p3 )
 	{
-		s_tmp.sprintf( "<%s id='%d' kind='2'>", MODEL, (*p3).first );
-		out << s_tmp << endl;
+		s_tmp = QString::asprintf( "<%s id='%d' kind='2'>", MODEL, (*p3).first );
+		out << s_tmp << Qt::endl;
 		PeakModel* m = (*p3).second;
 		for( d = 0; d < m->getDimCount(); d++ )
 		{
 
-			s_tmp.sprintf( "<%s gain='%f' bal='%f' width='%f' tol='%f'/>", 
+			s_tmp = QString::asprintf( "<%s gain='%f' bal='%f' width='%f' tol='%f'/>", 
 				PARAM, m->getGain( d ), m->getBalance( d ), 
 				m->getWidth( d ), m->getTol( d ) );
-			out << s_tmp << endl;
+			out << s_tmp << Qt::endl;
 		}
 		writeObject( out, m );
-		out << "</" << MODEL << ">" << endl;
+		out << "</" << MODEL << ">" << Qt::endl;
 	}
 
 	PeakList::SpecList::const_iterator p4;
 	for( p4 = pl->getSpecs().begin(); p4 != pl->getSpecs().end(); ++p4 )
 	{
-		s_tmp.sprintf( "<%s id='%d'/>", SPEC, (*p4) );
-		out << s_tmp << endl;
+		s_tmp = QString::asprintf( "<%s id='%d'/>", SPEC, (*p4) );
+		out << s_tmp << Qt::endl;
 	}
 
 	const PeakList::Peaks& pos = pl->getPeaks();
 	PeakList::Peaks::const_iterator p;
 	for( p = pos.begin(); p != pos.end(); ++p )
 	{
-		s_tmp.sprintf( "<%s id='%d' home='%d' tag='%s' color='%d'>", PEAK, 
+		s_tmp = QString::asprintf( "<%s id='%d' home='%d' tag='%s' color='%d'>", PEAK, 
 			(*p).second->getId(), 
 			(*p).second->getHome(),
 			encode( (*p).second->getTag().data() ).toLatin1().constData(),
 			int( (*p).second->getColor() ) );
-		out << s_tmp << endl;
+		out << s_tmp << Qt::endl;
 		const Peak::PositionMap& am = (*p).second->getPositions();
 		Peak::PositionMap::const_iterator p2;
 		for( p2 = am.begin(); p2 != am.end(); ++p2 )
 		{
-			s_tmp.sprintf( "<%s spec='%d' amp='%f' vol='%f' mdl='%d'", 
+			s_tmp = QString::asprintf( "<%s spec='%d' amp='%f' vol='%f' mdl='%d'", 
 				POSITION, (*p2).first, 
 				(*p2).second.d_amp, (*p2).second.d_vol,
 				((*p2).second.d_mdl)?(*p2).second.d_mdl->getId():0 );
 			out << s_tmp;
 			const PeakPos& point = (*p2).second.d_pos;
 			if( !point.isValid() )
-				out << "/>" << endl;
+				out << "/>" << Qt::endl;
 			else
 			{
-				out << ">" << endl;
+				out << ">" << Qt::endl;
 				for( d = 0; d < dim; d++ )
 				{
-					s_tmp.sprintf( "<%s pos='%f'/>", DIMENSION, point[ d ] );
-					out << s_tmp << endl;
+					s_tmp = QString::asprintf( "<%s pos='%f'/>", DIMENSION, point[ d ] );
+					out << s_tmp << Qt::endl;
 				}
-				out << "</" << POSITION << ">" << endl;
+				out << "</" << POSITION << ">" << Qt::endl;
 			}
 		}
 		Peak::GuessMap::const_iterator p5;
 		for( p5 = (*p).second->getGuesses().begin(); 
 			p5 != (*p).second->getGuesses().end(); ++p5 )
 		{
-			s_tmp.sprintf( "<%s id='%d' prob='%f'>", GUESS, 
+			s_tmp = QString::asprintf( "<%s id='%d' prob='%f'>", GUESS, 
 				(*p5).second->getId(), (*p5).second->getProb() );
-			out << s_tmp << endl;
+			out << s_tmp << Qt::endl;
 			for( d = 0; d < dim; d++ )
 			{
-				s_tmp.sprintf( "<%s id='%d'/>", SPIN, (*p5).second->getAssig()[ d ] );
-				out << s_tmp << endl;
+				s_tmp = QString::asprintf( "<%s id='%d'/>", SPIN, (*p5).second->getAssig()[ d ] );
+				out << s_tmp << Qt::endl;
 			}
 			writeObject( out, (*p5).second );
-			out << "</" << GUESS << ">" << endl;
+			out << "</" << GUESS << ">" << Qt::endl;
 		}
 
 		const Peak::Assig& ass = (*p).second->getAssig();
@@ -3700,15 +3700,15 @@ void Serializer::writePeakList(QTextStream & out, PeakList * pl)
 		if( doit )
 			for( d = 0; d < dim; d++ )
 			{
-				s_tmp.sprintf( "<%s id='%d'/>", SPIN, ass[ d ] );
-				out << s_tmp << endl;
+				s_tmp = QString::asprintf( "<%s id='%d'/>", SPIN, ass[ d ] );
+				out << s_tmp << Qt::endl;
 			}
 		writeObject( out, (*p).second );
-		out << "</" << PEAK << ">" << endl;
+		out << "</" << PEAK << ">" << Qt::endl;
 	}
 
 	writeObject( out, pl );
-	out << "</" << PEAKLIST << ">" << endl;
+	out << "</" << PEAKLIST << ">" << Qt::endl;
 	
 }
 
@@ -3748,7 +3748,7 @@ static void _writeObjectImp( QTextStream & out, T * obj)
 			out << s_tmp;
 			out << (*p).second.getCStr();
 		}
-		out << "</" << FIELD << ">" << endl;
+		out << "</" << FIELD << ">" << Qt::endl;
 	}
 }
 

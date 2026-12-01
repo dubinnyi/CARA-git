@@ -1143,11 +1143,11 @@ int LuaProject::addSpectrum(lua_State *L)
 			sp->autoRotate( st );
 		obj->addSpectrum( sp );
         QFileInfo info( spec->getFilePath() );
-        if( obj->findSpectrum( info.completeBaseName() ) )
+        if( obj->findSpectrum( info.completeBaseName().toLatin1().constData() ) )
             sp->setName( QString( "%1:%2" ).arg( info.completeBaseName() ).
                          arg( sp->getId() ).toLatin1() );
         else
-            sp->setName( info.completeBaseName() );
+            sp->setName( info.completeBaseName().toLatin1().constData() );
         lua_pushinteger( L, sp->getId() );
 	}catch( Root::Exception& e )
 	{

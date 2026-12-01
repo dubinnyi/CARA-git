@@ -110,7 +110,7 @@ int LuaBuffer::saveToFile(lua_State *L)
 		QString fileName = name;
 		if( !fileName.endsWith( ".nmr" ) )
 			fileName += ".nmr";
-		CaraSpectrum::writeToFile( fileName, spec, l, porig, norig, k );
+		CaraSpectrum::writeToFile( fileName.toLocal8Bit().constData(), spec, l, porig, norig, k );
 	}else if( ::strcmp( kind, "XEASY" ) == 0 )
 	{
 		double amax = l.d_pMax;
@@ -129,10 +129,10 @@ int LuaBuffer::saveToFile(lua_State *L)
 		QString fileName = name;
 		if( !fileName.endsWith( ".param" ) )
 			fileName += ".param";
-		EasySpectrum::writeParamFile( fileName, spec, ext );
-		fileName = fileName.left( fileName.findRev( "PARAM", -1, false ) );
+		EasySpectrum::writeParamFile( fileName.toLocal8Bit().constData(), spec, ext );
+		fileName = fileName.left( fileName.lastIndexOf( "PARAM", -1, Qt::CaseInsensitive ) );
 		fileName += "16";
-		EasySpectrum::writeToFile( fileName, spec, factor, ext );
+		EasySpectrum::writeToFile( fileName.toLocal8Bit().constData(), spec, factor, ext );
 	}else
 		Util::error( L, "invalid spectrum format" );
 

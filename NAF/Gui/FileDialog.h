@@ -20,7 +20,7 @@
 
 namespace Gui
 {
-	inline QFileDialog::Options openDialogOptions( QFileDialog::Options opts = 0 )
+	inline QFileDialog::Options openDialogOptions( QFileDialog::Options opts = QFileDialog::Options() )
 	{
 #if defined(Q_WS_MAC) || defined(Q_OS_MAC)
 		// Qt 4 native NSOpenPanel on macOS greys out files with unregistered
@@ -42,7 +42,7 @@ namespace Gui
 
 	inline QString getOpenFileName( QWidget* parent, const QString& caption,
 		const QString& dir, const QString& filter,
-		QString* selectedFilter = 0, QFileDialog::Options options = 0 )
+		QString* selectedFilter = 0, QFileDialog::Options options = QFileDialog::Options() )
 	{
 		return QFileDialog::getOpenFileName( parent, caption, dir,
 			ensureAllFilesFilter( filter ), selectedFilter, openDialogOptions( options ) );
@@ -50,7 +50,7 @@ namespace Gui
 
 	inline QStringList getOpenFileNames( QWidget* parent, const QString& caption,
 		const QString& dir, const QString& filter,
-		QString* selectedFilter = 0, QFileDialog::Options options = 0 )
+		QString* selectedFilter = 0, QFileDialog::Options options = QFileDialog::Options() )
 	{
 		return QFileDialog::getOpenFileNames( parent, caption, dir,
 			ensureAllFilesFilter( filter ), selectedFilter, openDialogOptions( options ) );

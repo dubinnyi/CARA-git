@@ -138,13 +138,13 @@ struct _SpinPointListItem : public Gui::ListViewItem
     {
         Q_UNUSED(col)
         if( d_elem.isHidden() )
-            return Qt::lightGray;
+            return QColor( Qt::lightGray );
         else if( d_elem.isGhost() )
-            return Qt::gray;
+            return QColor( Qt::gray );
         else if( d_elem.isLink() )
-            return Qt::cyan;
+            return QColor( Qt::cyan );
         else
-            return Qt::black;
+            return QColor( Qt::black );
     }
     QVariant pixmap( int col ) const
     {
@@ -174,7 +174,7 @@ struct _SpinPointListItem : public Gui::ListViewItem
 				out << " / ";
 			out << e.d_point[d]->getId();
 		}
-		out << endl;
+		out << Qt::endl;
 		out << "PPM: ";
 		for( Dimension d = 0; d < e.d_point.maxSize(); d++ )
 		{
@@ -184,7 +184,7 @@ struct _SpinPointListItem : public Gui::ListViewItem
 				out << " / ";
 			out << e.d_point[d]->getShift();
 		}
-		out << endl;
+		out << Qt::endl;
 		out << "Systems: ";
 		for( Dimension d = 0; d < e.d_point.maxSize(); d++ )
 		{
@@ -197,7 +197,7 @@ struct _SpinPointListItem : public Gui::ListViewItem
 			else
 				out << "-";
 		}
-		out << endl;
+		out << Qt::endl;
 		if( e.isInfer() )
 			out << "Pathsim ";
 		else
@@ -210,7 +210,7 @@ struct _SpinPointListItem : public Gui::ListViewItem
 			out << "Ghost ";
 		if( e.isHidden() )
 			out << "Hidden";
-		out << endl;
+		out << Qt::endl;
 		if( e.isLink() )
 		{
 			out << "Links: ";

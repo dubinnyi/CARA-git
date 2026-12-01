@@ -182,7 +182,7 @@ static int isUpper(lua_State * L)
 static int joining(lua_State * L)
 {
 	QChar* lhs = QtValue<QChar>::check( L, 1 );
-	lua_pushnumber( L, lhs-> joining() );
+	lua_pushnumber( L, lhs->joiningType() );
 	return 1;
 }
 static int  mirroredChar(lua_State * L)
@@ -200,7 +200,7 @@ static int row(lua_State * L)
 static int toAscii (lua_State * L)
 {
 	QChar* lhs = QtValue<QChar>::check( L, 1 );
-	lua_pushstring( L, QByteArray( 1, lhs-> toAscii ()) );
+	lua_pushstring( L, QByteArray( 1, lhs->toLatin1()) );
 	return 1;
 }
 static int   toCaseFolded(lua_State * L)

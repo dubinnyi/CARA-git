@@ -319,7 +319,7 @@ void SitarSpectrum::readParams()
 		throw Root::Exception( "Undefined gbpi attribute" );
 
 	QFileInfo lhsPath( QFile::decodeName( lhs.data() ).replace( '\\', '/' ) );
-	tmp = mainPath.dirPath( true ) + QDir::separator() + lhsPath.fileName();
+	tmp = mainPath.absolutePath() + QDir::separator() + lhsPath.fileName();
 	//qDebug( "LHS: %s", tmp.latin1() );
 	d_lhs = Factory::createSpectrum( QFile::encodeName( tmp ).constData() );
 	if( d_lhs == 0 )
@@ -328,7 +328,7 @@ void SitarSpectrum::readParams()
 		throw Root::Exception( "Only 2D lhp spectra supported" );
 
 	QFileInfo rhsPath( QFile::decodeName( rhs.data() ).replace( '\\', '/' ) );
-	tmp = mainPath.dirPath( true ) + QDir::separator() + rhsPath.fileName();
+	tmp = mainPath.absolutePath() + QDir::separator() + rhsPath.fileName();
 	//qDebug( "RHS: %s", tmp.latin1() );
 	d_rhs = Factory::createSpectrum( QFile::encodeName( tmp ).constData() );
 	if( d_rhs == 0 )
@@ -493,7 +493,7 @@ void SitarSpectrum::fillBuffer(Buffer & buffer, const Rotation & dims,
 	Cube sroi( 2 );
 	sroi[ DimX ].first = 0;
 	sroi[ DimX ].second = sx.getSampleCount() - 1;
-	register int x, y, z;
+	int x, y, z;
 	double _amp, _ampL, _ampR;
 	double _ampLib, _ampLib2, _ampRib; // Left, Right inbound
 	double _ampLob, _ampRob; // Left, Right outbound

@@ -154,6 +154,14 @@ namespace Lua
 		{
 			lua_pushnumber( L, v );
 		}
+		static void push( lua_State *L, long v )
+		{
+			lua_pushnumber( L, double( v ) );
+		}
+		static void push( lua_State *L, long long v )
+		{
+			lua_pushnumber( L, double( v ) );
+		}
 		static void push( lua_State *L, const char* v )
 		{
 			lua_pushstring( L, v );

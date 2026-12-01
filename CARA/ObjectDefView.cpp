@@ -20,12 +20,12 @@
 #include <qlayout.h>
 #include <qpushbutton.h>
 #include <qcombobox.h>
-#include <q3multilineedit.h>
+#include <QPlainTextEdit>
 #include <qmessagebox.h>
-#include <Q3ComboBox>
+#include <QComboBox>
 //Added by qt3to4:
-#include <Q3HBoxLayout>
-#include <Q3VBoxLayout>
+#include <QHBoxLayout>
+#include <QVBoxLayout>
 #include <Root/Application.h>
 #include <Root/Any.h>
 using namespace Spec;
@@ -123,21 +123,21 @@ void ObjectDefView::handleAddAtt(Root::Action & a)
 {
 	ACTION_ENABLED_IF( a, true );
 
-	QDialog dlg( this, "", true );
-	dlg.setCaption( "New Attribute" );
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 5);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
+	QDialog dlg( this ); dlg.setModal( true );
+	dlg.setWindowTitle( "New Attribute" );
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 5, 5, 5, 5 );
+	QHBoxLayout* buttons = new QHBoxLayout();
 	top->addWidget( new QLabel( "Name:", &dlg ) );
 	QLineEdit* name = new QLineEdit( &dlg );
 	top->addWidget( name );
-	Q3ComboBox* t = new Q3ComboBox( &dlg );
-	t->setSizeLimit( 20 );
+	QComboBox* t = new QComboBox( &dlg );
+	t->setMaxVisibleItems( 20 );
 	for( int i = Root::Any::Boolean; i <= Root::Any::OID; i++ )
-		t->insertItem( Root::Any::getTypeName( (Root::Any::Type)i ) );
+		t->addItem( Root::Any::getTypeName( (Root::Any::Type)i ) );
 	top->addWidget( t );
 	top->addWidget( new QLabel( "Description:", &dlg ) );
-	Q3MultiLineEdit* desc = new Q3MultiLineEdit( &dlg );
-	desc->setWordWrap( Q3MultiLineEdit::WidgetWidth );
+	QPlainTextEdit* desc = new QPlainTextEdit( &dlg );
+	desc->setLineWrapMode( QPlainTextEdit::WidgetWidth );
 	top->addWidget( desc );
 	QPushButton* ok = new QPushButton( "&OK", &dlg );
 	QObject::connect( ok, SIGNAL( clicked() ), &dlg, SLOT( accept() ) );	// ok_callback
@@ -169,8 +169,8 @@ void ObjectDefView::handleAddAtt(Root::Action & a)
 		}
 	}
 	ObjectDef::Attribute att;
-	att.d_type = (Root::Any::Type) ( t->currentItem() + 1 );
-	att.d_description = desc->text().toLatin1();
+	att.d_type = (Root::Any::Type) ( t->currentIndex() + 1 );
+	att.d_description = desc->toPlainText().toLatin1();
 	d_obj->setField( name->text().toLatin1(), att.d_type, att.d_description );
 	//_ObjectItem* rti = new _ObjectItem( this, name->text().latin1(), att );
 	refill();
@@ -196,20 +196,20 @@ void ObjectDefView::handleEditAtt(Root::Action & a)
 
 	_ObjectItem* item = (_ObjectItem*) currentItem();
 
-	QDialog dlg( this, "", true );
-	dlg.setCaption( "Edit Attribute" );
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 5);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
-	Q3ComboBox* t = new Q3ComboBox( &dlg );
-	t->setSizeLimit( 20 );
+	QDialog dlg( this ); dlg.setModal( true );
+	dlg.setWindowTitle( "Edit Attribute" );
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 5, 5, 5, 5 );
+	QHBoxLayout* buttons = new QHBoxLayout();
+	QComboBox* t = new QComboBox( &dlg );
+	t->setMaxVisibleItems( 20 );
 	for( int i = Root::Any::Boolean; i <= Root::Any::OID; i++ )
-		t->insertItem( Root::Any::getTypeName( (Root::Any::Type)i ) );
-	t->setCurrentItem( item->d_att.d_type - 1 );
+		t->addItem( Root::Any::getTypeName( (Root::Any::Type)i ) );
+	t->setCurrentIndex( item->d_att.d_type - 1 );
 	top->addWidget( t );
 	top->addWidget( new QLabel( "Description:", &dlg ) );
-	Q3MultiLineEdit* desc = new Q3MultiLineEdit( &dlg );
-	desc->setWordWrap( Q3MultiLineEdit::WidgetWidth );
-	desc->setText( item->d_att.d_description.data() );
+	QPlainTextEdit* desc = new QPlainTextEdit( &dlg );
+	desc->setLineWrapMode( QPlainTextEdit::WidgetWidth );
+	desc->setPlainText( item->d_att.d_description.data() );
 	top->addWidget( desc );
 	QPushButton* ok = new QPushButton( "&OK", &dlg );
 	QObject::connect( ok, SIGNAL( clicked() ), &dlg, SLOT( accept() ) );	// responsevalues
@@ -224,8 +224,8 @@ void ObjectDefView::handleEditAtt(Root::Action & a)
 		return;
 
 	ObjectDef::Attribute att;
-	att.d_type = (Root::Any::Type) ( t->currentItem() + 1 );
-	att.d_description = desc->text().toLatin1();
+	att.d_type = (Root::Any::Type) ( t->currentIndex() + 1 );
+	att.d_description = desc->toPlainText().toLatin1();
 	d_obj->setField( item->d_class, att.d_type, att.d_description );
 	refill();
 }

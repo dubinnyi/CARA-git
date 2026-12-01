@@ -94,8 +94,8 @@ namespace Spec
 	private:
 		QByteArray d_fileName;
 		Star::StarParser d_star;
-        void* operator new( size_t size ) throw() { return 0; }
-        void* operator new( size_t size, void *p ) throw() { return 0; }
+        void* operator new( size_t size ) noexcept { return 0; }
+        void* operator new( size_t size, void *p ) noexcept { return 0; }
 
 		Root::Index d_count;
 		Resi d_seq;

@@ -31,7 +31,7 @@
 #include <Spec/PeakList.h>
 #include <qfileinfo.h>
 #include <QFile> 
-#include <qregexp.h> 
+#include <QRegularExpression> 
 using namespace Spec;
 using namespace Spec::Private;
  
@@ -83,9 +83,9 @@ Spectrum* Factory::createSpectrum(const char *path)
 {
 	QFileInfo info( QFile::decodeName( path ) );
 
-	QRegExp bruker( "[0-9][ir]+", false );
+	QRegularExpression bruker( "^[0-9][ir]+$", QRegularExpression::CaseInsensitiveOption );
 
-	const QString pat = info.extension(false).upper();
+	const QString pat = info.suffix().toUpper();
 	if( pat == "PARAM" )
 		return createEasySpectrum( path );
 	else if( pat == "NMR" )
@@ -98,9 +98,9 @@ Spectrum* Factory::createSpectrum(const char *path)
 		return new UcsfSpectrum( path );
 	else if( pat == "FELIX" || pat == "MAT" )
 		return new FelixSpectrum( path );
-	else if( bruker.exactMatch( info.suffix() ) ||
+	else if( bruker.match( info.suffix() ).hasMatch() ||
 		( info.suffix().isEmpty() && 
-		  bruker.exactMatch( info.fileName() ) ) )
+		  bruker.match( info.fileName() ).hasMatch() ) )
 		return createBrukerSpectrum( path );
 	else
 		return 0;

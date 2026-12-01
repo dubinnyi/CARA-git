@@ -59,7 +59,7 @@ PathSimDlg::PathSimDlg(Spectrum * s, QWidget *parent):
 void PathSimDlg::setResiType(ResidueType * rt)
 {
     if( rt )
-		d_resiTypes->setCurrentIndex( d_resiTypes->findText( QString::fromAscii(rt->getShort().data() ) ) );
+		d_resiTypes->setCurrentIndex( d_resiTypes->findText( QString::fromLatin1(rt->getShort().data() ) ) );
 	else
 		d_resiTypes->setCurrentIndex( d_resiTypes->findText( QString() ) );
 }
@@ -93,7 +93,7 @@ static int _printCol( QTextStream& out, NmrExperiment::PathNode* node, int row, 
         }
     }else // node->d_subs.isEmpty()
     {
-        out << "</tr>" << endl;
+        out << "</tr>" << Qt::endl;
         row++;
     }
     return row;
@@ -104,7 +104,7 @@ void PathSimDlg::calcPath()
     d_paths->clear();
     d_peaks->clear();
 
-    ResidueType* rt = d_type->getOwner()->getOwner()->findResidueType( d_resiTypes->currentText().toAscii() );
+    ResidueType* rt = d_type->getOwner()->getOwner()->findResidueType( d_resiTypes->currentText().toLatin1() );
     if( rt == 0 )
         d_mol->setResidueType( 0 );
 	else
@@ -126,20 +126,20 @@ void PathSimDlg::calcPath()
         {
             out << "<th>Step " << i+1 << "</th>";
         }
-        out << "</tr>" << endl;
+        out << "</tr>" << Qt::endl;
         out << "<tr><th>Name:</th>";
         for( int i = 0; i < d_type->getProc().size(); i++ )
         {
             out << "<th>" << d_type->getProc()[i].d_text << "</th>";
         }
-        out << "</tr>" << endl;
+        out << "</tr>" << Qt::endl;
         out << "<tr><th>Dimension:</th>";
         for( int i = 0; i < d_type->getProc().size(); i++ )
         {
             out << "<th>" << Spec::getDimSymbol(
                        d_rot.getInverted(d_type->getProc()[i].d_dim) ) << "</th>";
         }
-        out << "</tr>" << endl;
+        out << "</tr>" << Qt::endl;
 
         int row = 0;
         for( int i = 0; i < nmr->getRoot().d_subs.size(); i++ )
@@ -164,7 +164,7 @@ void PathSimDlg::calcPath()
         {
             out << "<th>D" << i+1 << "</th>";
         }
-        out << "</tr>" << endl;
+        out << "</tr>" << Qt::endl;
         out << "<tr><th>Name:</th>";
         for( int d = 0; d < dim; d++ )
         {
@@ -173,7 +173,7 @@ void PathSimDlg::calcPath()
             else
                 out << "<th>" << d_type->getName(d).data() << "</th>";
         }
-        out << "</tr>" << endl;
+        out << "</tr>" << Qt::endl;
         int row = 0;
         PathTable::Table::const_iterator it;
         for( it = nmr->getTable().begin(); it != nmr->getTable().end(); ++it )
@@ -182,7 +182,7 @@ void PathSimDlg::calcPath()
             out << "<tr><td>" << row << "</td>";
             for( int d = 0; d < dim; d++ )
                 out << "<td>" << (*it)[d_rot[d]].data() << "</td>";
-            out << "</tr>" << endl;
+            out << "</tr>" << Qt::endl;
         }
         out << "</table>";
         out << "</body></html>";
@@ -215,7 +215,7 @@ void PathSimDlg::init()
     const Repository::ResidueTypeMap& rm = d_type->getOwner()->getOwner()->getResidueTypes();
 	Repository::ResidueTypeMap::const_iterator p;
 	for( p = rm.begin(); p != rm.end(); ++p )
-        d_resiTypes->addItem( QString::fromAscii((*p).second->getShort().data()) );
+        d_resiTypes->addItem( QString::fromLatin1((*p).second->getShort().data()) );
 	d_resiTypes->addItem( QString() );
     d_resiTypes->model()->sort(0);
 

@@ -22,7 +22,7 @@
 #include "Variant.h"
 #include <Script2/QtValue.h>
 #include <Script/Util.h>
-#include <QMatrix>
+#include <QTransform>
 #include <QPoint>
 #include <QSize>
 #include <QLine>
@@ -32,27 +32,27 @@ using namespace Qtl;
 using namespace Lua;
 
 
-int Matrix::det(lua_State * L) { return QtValue<QMatrix>::getDouble( L, &QMatrix::det ); }
-int Matrix::dx(lua_State * L) { return QtValue<QMatrix>::getDouble( L, &QMatrix::dx ); }
-int Matrix::dy(lua_State * L) { return QtValue<QMatrix>::getDouble( L, &QMatrix::dy ); }
-int Matrix::inverted(lua_State * L) // ( bool * ) const : QMatrix 
+int Matrix::det(lua_State * L) { return QtValue<QTransform>::getDouble( L, &QTransform::determinant ); }
+int Matrix::dx(lua_State * L) { return QtValue<QTransform>::getDouble( L, &QTransform::dx ); }
+int Matrix::dy(lua_State * L) { return QtValue<QTransform>::getDouble( L, &QTransform::dy ); }
+int Matrix::inverted(lua_State * L) // ( bool * ) const : QTransform 
 {
-    QMatrix* obj = QtValue<QMatrix>::check( L, 1 );
-    QMatrix* res = QtValue<QMatrix>::create( L );
+    QTransform* obj = QtValue<QTransform>::check( L, 1 );
+    QTransform* res = QtValue<QTransform>::create( L );
 	bool inv = true;
 	*res = obj->inverted( &inv );
 	Util::push( L, inv );
 	return 2;
 }
-int Matrix::isIdentity(lua_State * L) { return QtValue<QMatrix>::getBool( L, &QMatrix::isIdentity ); }
-int Matrix::isInvertible(lua_State * L) { return QtValue<QMatrix>::getBool( L, &QMatrix::isInvertible ); }
-int Matrix::m11(lua_State * L) { return QtValue<QMatrix>::getDouble( L, &QMatrix::m11 ); }
-int Matrix::m12(lua_State * L) { return QtValue<QMatrix>::getDouble( L, &QMatrix::m12 ); }
-int Matrix::m21(lua_State * L) { return QtValue<QMatrix>::getDouble( L, &QMatrix::m21 ); }
-int Matrix::m22(lua_State * L) { return QtValue<QMatrix>::getDouble( L, &QMatrix::m22 ); }
+int Matrix::isIdentity(lua_State * L) { return QtValue<QTransform>::getBool( L, &QTransform::isIdentity ); }
+int Matrix::isInvertible(lua_State * L) { return QtValue<QTransform>::getBool( L, &QTransform::isInvertible ); }
+int Matrix::m11(lua_State * L) { return QtValue<QTransform>::getDouble( L, &QTransform::m11 ); }
+int Matrix::m12(lua_State * L) { return QtValue<QTransform>::getDouble( L, &QTransform::m12 ); }
+int Matrix::m21(lua_State * L) { return QtValue<QTransform>::getDouble( L, &QTransform::m21 ); }
+int Matrix::m22(lua_State * L) { return QtValue<QTransform>::getDouble( L, &QTransform::m22 ); }
 int Matrix::map(lua_State * L) // ( const QRegion & ) const : QRegion 
 {
-    QMatrix* obj = QtValue<QMatrix>::check( L, 1 );
+    QTransform* obj = QtValue<QTransform>::check( L, 1 );
 	Util::expect(L,2);
     if( QRegion* r = QtValue<QRegion>::cast( L, 2 ) )
 	{
@@ -82,7 +82,7 @@ int Matrix::map(lua_State * L) // ( const QRegion & ) const : QRegion
 }
 int Matrix::mapRect(lua_State * L) // ( const QRectF & ) const : QRectF 
 {
-    QMatrix* obj = QtValue<QMatrix>::check( L, 1 );
+    QTransform* obj = QtValue<QTransform>::check( L, 1 );
 	Util::expect(L,2);
     QRectF* r = QtValue<QRectF>::check( L, 2 );
     QRectF* res = QtValue<QRectF>::create( L );
@@ -91,7 +91,7 @@ int Matrix::mapRect(lua_State * L) // ( const QRectF & ) const : QRectF
 }
 int Matrix::mapToPolygon(lua_State * L) // ( const QRect & ) const : QPolygon 
 {
-    QMatrix* obj = QtValue<QMatrix>::check( L, 1 );
+    QTransform* obj = QtValue<QTransform>::check( L, 1 );
 	Util::expect(L,2);
     QRectF* r = QtValue<QRectF>::check( L, 2 );
     QPolygonF* res = QtValue<QPolygonF>::create( L );
@@ -100,61 +100,61 @@ int Matrix::mapToPolygon(lua_State * L) // ( const QRect & ) const : QPolygon
 }
 int Matrix::reset(lua_State * L) // () 
 {
-    QMatrix* obj = QtValue<QMatrix>::check( L, 1 );
+    QTransform* obj = QtValue<QTransform>::check( L, 1 );
 	obj->reset();
 	return 0;
 }
-int Matrix::rotate(lua_State * L) // ( qreal ) : QMatrix & 
+int Matrix::rotate(lua_State * L) // ( qreal ) : QTransform & 
 {
-    QMatrix* obj = QtValue<QMatrix>::check( L, 1 );
+    QTransform* obj = QtValue<QTransform>::check( L, 1 );
 	obj->rotate( Util::toDbl( L, 2 ) );
 	return 0;
 }
-int Matrix::scale(lua_State * L) // ( qreal, qreal ) : QMatrix & 
+int Matrix::scale(lua_State * L) // ( qreal, qreal ) : QTransform & 
 {
-    QMatrix* obj = QtValue<QMatrix>::check( L, 1 );
+    QTransform* obj = QtValue<QTransform>::check( L, 1 );
 	obj->scale( Util::toDbl( L, 2 ), Util::toDbl( L, 3 ) );
 	return 0;
 }
 int Matrix::setMatrix(lua_State * L) // ( qreal, qreal, qreal, qreal, qreal, qreal ) 
 {
-    QMatrix* obj = QtValue<QMatrix>::check( L, 1 );
-	obj->setMatrix( Util::toDbl( L, 2 ), Util::toDbl( L, 3 ),
+    QTransform* obj = QtValue<QTransform>::check( L, 1 );
+	*obj = QTransform( Util::toDbl( L, 2 ), Util::toDbl( L, 3 ),
 		Util::toDbl( L, 4 ), Util::toDbl( L, 5 ),
 		Util::toDbl( L, 6 ), Util::toDbl( L, 7 ) );
 	return 0;
 }
-int Matrix::shear(lua_State * L) // ( qreal, qreal ) : QMatrix & 
+int Matrix::shear(lua_State * L) // ( qreal, qreal ) : QTransform & 
 {
-    QMatrix* obj = QtValue<QMatrix>::check( L, 1 );
+    QTransform* obj = QtValue<QTransform>::check( L, 1 );
 	obj->shear( Util::toDbl( L, 2 ), Util::toDbl( L, 3 ) );
 	return 0;
 }
-int Matrix::translate(lua_State * L) // ( qreal, qreal ) : QMatrix & 
+int Matrix::translate(lua_State * L) // ( qreal, qreal ) : QTransform & 
 {
-    QMatrix* obj = QtValue<QMatrix>::check( L, 1 );
+    QTransform* obj = QtValue<QTransform>::check( L, 1 );
 	obj->translate( Util::toDbl( L, 2 ), Util::toDbl( L, 3 ) );
 	return 0;
 }
-int Matrix::multiply(lua_State * L) // ( const QMatrix & matrix ) const QMatrix
+int Matrix::multiply(lua_State * L) // ( const QTransform & matrix ) const QTransform
 {
-    QMatrix* lhs = QtValue<QMatrix>::check( L, 1 );
-    QMatrix* rhs = QtValue<QMatrix>::check( L, 2 );
+    QTransform* lhs = QtValue<QTransform>::check( L, 1 );
+    QTransform* rhs = QtValue<QTransform>::check( L, 2 );
 	*lhs *= *rhs;
 	return 1;
 }
 int Matrix::__mul(lua_State * L)
 {
-    QMatrix* lhs = QtValue<QMatrix>::check( L, 1 );
-    QMatrix* rhs = QtValue<QMatrix>::check( L, 2 );
-    QMatrix* res = QtValue<QMatrix>::create( L );
+    QTransform* lhs = QtValue<QTransform>::check( L, 1 );
+    QTransform* rhs = QtValue<QTransform>::check( L, 2 );
+    QTransform* res = QtValue<QTransform>::create( L );
 	*res = *lhs * *rhs;
 	return 1;
 }
 int Matrix::init(lua_State * L)
 {
-    QMatrix* obj = QtValue<QMatrix>::check( L, 1 );
-	obj->setMatrix( Util::toDbl( L, 2 ), Util::toDbl( L, 3 ),
+    QTransform* obj = QtValue<QTransform>::check( L, 1 );
+	*obj = QTransform( Util::toDbl( L, 2 ), Util::toDbl( L, 3 ),
 		Util::toDbl( L, 4 ), Util::toDbl( L, 5 ),
 		Util::toDbl( L, 6 ), Util::toDbl( L, 7 ) );
 	return 0;
@@ -193,6 +193,6 @@ static const luaL_reg _MatrixMeta[] =
 
 void Matrix::install(lua_State * L)
 {
-    QtValue<QMatrix>::install( L, "QMatrix", _Matrix );
-    QtValue<QMatrix>::addMetaMethods( L, _MatrixMeta );
+    QtValue<QTransform>::install( L, "QMatrix", _Matrix );
+    QtValue<QTransform>::addMetaMethods( L, _MatrixMeta );
 }

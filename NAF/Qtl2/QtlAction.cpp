@@ -19,6 +19,7 @@
  */
 
 #include <QAction>
+#include <QActionGroup>
 #include <QMenu>
 #include <QKeySequence>
 #include "QtlAction.h"

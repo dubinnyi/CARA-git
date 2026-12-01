@@ -19,7 +19,6 @@
 #include <qmessagebox.h>
 
 #define INCLUDE_MENUITEM_DEF	
-#include <qmenudata.h>
 #include <qpainter.h>	// TEST
 
 #include <Root/Any.h>
@@ -324,7 +323,7 @@ void StripScopeAgent2D::buildPopup()
 	Gui::Menu::item( d_popStrip, this, "Propose Spin...", ProposeSpin, false );
 	Gui::Menu::item( d_popStrip, this, "&Move Spin", MoveSpin, false );
 	Gui::Menu::item( d_popStrip, this, "&Move Spin Alias", MoveSpinAlias, false );
-	d_popStrip->insertItem( "Label Spin", d_popLabel );
+	{ d_popLabel->setTitle( "Label Spin" ); d_popStrip->addMenu( d_popLabel ); }
 	Gui::Menu::item( d_popStrip, this, "&Force Spin Label", ForceLabelSpin, false );
 	Gui::Menu::item( d_popStrip, this, "&Delete Spins", DeleteSpins, false );
 	Gui::Menu::item( d_popStrip, this, "Delete Links", DeleteLinks, false );
@@ -332,15 +331,15 @@ void StripScopeAgent2D::buildPopup()
 	Gui::Menu::item( menuAtts, this, "Spin...", EditAtts, false );
 	Gui::Menu::item( menuAtts, this, "System...", EditAttsSys, false );
 	Gui::Menu::item( menuAtts, this, "Spin Link...", EditAttsLink, false );
-	d_popStrip->insertItem( "&Edit Attributes", menuAtts );
-	d_popStrip->insertSeparator();
-	d_popStrip->insertItem( "Select Spectrum", d_popSpec );
+	{ menuAtts->setTitle( "&Edit Attributes" ); d_popStrip->addMenu( menuAtts ); }
+	d_popStrip->addSeparator();
+	{ d_popSpec->setTitle( "Select Spectrum" ); d_popStrip->addMenu( d_popSpec ); }
 
 	Gui::Menu* sub = new Gui::Menu( d_popStrip );
-	d_popStrip->insertItem( "Select Strips", sub );
+	{ sub->setTitle( "Select Strips" ); d_popStrip->addMenu( sub ); }
 	Gui::Menu::item( sub, this, "Strict Strip Matching", StrictStripMatch, true );
 	Gui::Menu::item( sub, this, "Unlabeled Strip Matching", UnlabeledStripMatch, true );
-	sub->insertSeparator();
+	sub->addSeparator();
 	Gui::Menu::item( sub, this, "Fit Selected Spins", StripScopeAgent2D::SelectStrips, 
 		true, Qt::CTRL+Qt::Key_F )->addParam( short( StripQuery2::SpinFit ) );
 
@@ -384,17 +383,17 @@ void StripScopeAgent2D::buildPopup()
 	Gui::Menu::item( d_popStrip, this, "Replace Strip...", ReplaceStrip, false );
 	Gui::Menu::item( d_popStrip, this, "Next Page", ForwardStrip, false );
 	Gui::Menu::item( d_popStrip, this, "Previous Page", BackwardStrip, false );
-	d_popStrip->insertSeparator();
+	d_popStrip->addSeparator();
 	Gui::Menu::item( d_popStrip, this, "Hold Reference Strip", HoldStrip, true );
 	Gui::Menu::item( d_popStrip, this, "Hold Reference Spectrum", KeepSpec, true );
 	Gui::Menu::item( d_popStrip, this, "Show Alignment...", ShowAlignment, false );
 	Gui::Menu::item( d_popStrip, this, "Assig. Candidates...", SetCandidates, false );
-	d_popStrip->insertSeparator();
+	d_popStrip->addSeparator();
 	Gui::Menu::item( d_popStrip, this, "&Link to Reference", LinkReference, false );
 	Gui::Menu::item( d_popStrip, this, "&Link Spin Systems...", LinkStrip, false );
 	Gui::Menu::item( d_popStrip, this, "Unlink &Predecessor", UnlinkPred, false );
 	Gui::Menu::item( d_popStrip, this, "Unlink &Successor", UnlinkSucc, false );
-	d_popStrip->insertSeparator();
+	d_popStrip->addSeparator();
 	Gui::Menu::item( d_popStrip, this, "Set Peak Width...", SetWidth, false );
 	Gui::Menu::item( d_popStrip, this, "Set Peak Depth...", SetDepth, false );
 	Gui::Menu::item( d_popStrip, this, "Set Spin Tolerance...", SetTol, false );
@@ -566,8 +565,8 @@ void StripScopeAgent2D::handle(Root::Message& msg)
 			{
 				fillPage( false );
 				QString str;
-				str.sprintf( "%d Strips Selected", d_query->getResult().size() );
-				Lexi::ShowStatusMessage msg( str );
+				str = QString::asprintf(  "%d Strips Selected", d_query->getResult().size()  );
+				Lexi::ShowStatusMessage msg( str.toLatin1().constData() );
 				traverseUp( msg );
 			}
 			break;
@@ -942,8 +941,8 @@ void StripScopeAgent2D::notifyCursor()
 	QString str;
     QTextStream ts( &str, QIODevice::WriteOnly );
 
-	ts.setf( QTextStream::fixed );
-	ts.precision( 3 );
+	ts.setRealNumberNotation( QTextStream::FixedNotation );
+	ts.setRealNumberPrecision( 3  );
 
 	if( d_spec )
 	{
@@ -965,8 +964,8 @@ void StripScopeAgent2D::notifyCursor()
 		try
 		{
 			Amplitude val = d_spec->getAt( d_cursor, d_folding, d_folding );
-			ts.setf( QTextStream::showpos );
-			ts.precision( 0 );
+			ts.setNumberFlags( ts.numberFlags() | QTextStream::ForceSign );
+			ts.setRealNumberPrecision( 0  );
 			ts << "Level=" << val;
 		}catch( ... )
 		{
@@ -982,7 +981,7 @@ void StripScopeAgent2D::notifyCursor()
 		str += ",  ";
 		str += tmp.data();
 	}
-	Lexi::ShowStatusMessage msg( str );
+	Lexi::ShowStatusMessage msg( str.toLatin1().constData() );
 	traverseUp( msg );
 }
 
@@ -1186,20 +1185,19 @@ void StripScopeAgent2D::handleForceLabelSpin(Action & a)
 
 	SpinPoint tuple = *d_strips[ d_curLane ].d_tuples->getSel().begin();
 
-	bool ok	= FALSE;
+	bool ok	= false;
 	QString res;
 	if( a.getParam( 0 ).isNull() )
 	{
-		res.sprintf( "Please enter a valid label (%s):", SpinLabel::s_syntax );
-		res = QInputDialog::getText( "Force Spin Label", res, QLineEdit::Normal, 
-			tuple[ DimY ]->getLabel().data(), &ok, MW );
+		res = QString::asprintf(  "Please enter a valid label (%s):", SpinLabel::s_syntax  );
+		res = QInputDialog::getText( MW, "Force Spin Label", res, QLineEdit::Normal, tuple[ DimY ]->getLabel().data(), &ok );
 		if( !ok )
 			return;
 	}else
 		res = a.getParam( 0 ).getCStr();
 
 	SpinLabel l;
-	if( !SpinLabel::parse( res, l ) )
+	if( !SpinLabel::parse( res.toLatin1().constData(), l ) )
 	{
 		Root::ReportToUser::alert( this, "Force Spin Label", "Invalid spin label syntax!" );
 		return;
@@ -1244,10 +1242,8 @@ void StripScopeAgent2D::handleSetResolution(Action & a)
 {
 	ACTION_ENABLED_IF( a, true );
 
-	bool ok	= FALSE;
-	int res	= QInputDialog::getInteger( "Set Resolution", 
-		"Please	enter the minimal number of pixels per sample:", 
-		d_resol, 1, 20, 1,	&ok, MW );
+	bool ok	= false;
+	int res	= QInputDialog::getInt( MW, "Set Resolution", "Please	enter the minimal number of pixels per sample:", d_resol, 1, 20, 1, &ok );
 	if( ok )
 	{
 		d_resol = res;
@@ -1334,12 +1330,10 @@ void StripScopeAgent2D::handleSelectStrips(Action & a)
 	if( q == StripQuery2::Manual )
 	{
 		bool ok;
-		QString seq	= QInputDialog::getText( "Select Strips Manually", 
-			"Please	enter a sequence of system numbers:", QLineEdit::Normal, 
-			"", &ok, MW );
+		QString seq	= QInputDialog::getText( MW, "Select Strips Manually", "Please	enter a sequence of system numbers:", QLineEdit::Normal, "", &ok );
 		if( !ok )
 			return;
-		QTextIStream in( &seq );
+		QTextStream in( &seq );
 		StripQuery2::Result f;
 		SpinSystem* sys;
 		QString id;
@@ -1348,7 +1342,7 @@ void StripScopeAgent2D::handleSelectStrips(Action & a)
 		while( !in.atEnd() )
 		{
 			in >> id;
-			sys = d_pro->getSpins()->findSystem( id );
+			sys = d_pro->getSpins()->findSystem( id.toLatin1().constData() );
 			if( sys )
 			{
 				d_mdl2D->find( tuples, sys );
@@ -1427,10 +1421,8 @@ void StripScopeAgent2D::handleGotoStrip(Action & a)
 	
 	if( a.getParam( 0 ).isNull() )
 	{
-		bool ok	= FALSE;
-		int res	= QInputDialog::getInteger( "Goto System", 
-			"Please	enter the spin system id to display:", 
-			0, 1, 99999999, 1, &ok, MW );
+		bool ok	= false;
+		int res	= QInputDialog::getInt( MW, "Goto System", "Please	enter the spin system id to display:", 0, 1, 99999999, 1, &ok );
 		if( ok )
 		{
 			SpinPoint tuple;
@@ -1483,9 +1475,9 @@ void StripScopeAgent2D::handleLinkReference(Action & a)
 	}else if( !d_query->isSucc() )
 	{
 		Dlg::StringList l( 2 );
-		str.sprintf( "Pred. = %d / Succ.= %d", ref->getId(), cur->getId() );
+		str = QString::asprintf(  "Pred. = %d / Succ.= %d", ref->getId(), cur->getId()  );
 		l[ 0 ] = str.toLatin1().data();
-		str.sprintf( "Pred. = %d / Succ. = %d", cur->getId(), ref->getId() );
+		str = QString::asprintf(  "Pred. = %d / Succ. = %d", cur->getId(), ref->getId()  );
 		l[ 1 ] = str.toLatin1().data();
 		int res = Dlg::getOption( MW,
 			l, "Select Direction" );
@@ -1505,8 +1497,8 @@ void StripScopeAgent2D::handleLinkReference(Action & a)
 			new LinkSystemCmd( d_pro->getSpins(), ref, cur );
 		if( cmd->handle( this ) )
 		{
-			str.sprintf( "Linked %d - %d", ref->getId(), cur->getId() );
-			Lexi::ShowStatusMessage msg(  str );
+			str = QString::asprintf(  "Linked %d - %d", ref->getId(), cur->getId()  );
+			Lexi::ShowStatusMessage msg( str.toLatin1().constData() );
 			traverseUp( msg );
 			return;
 		}else
@@ -1533,9 +1525,9 @@ void StripScopeAgent2D::handleUnlinkSucc(Action & a)
 	if( cmd->handle( this ) )
 	{
 		QString str;
-		str.sprintf( "Unlinked %d - %d", 
-			d_strips[ d_curLane ].d_tuple[0]->getSystem()->getId(), other->getId() );
-		Lexi::ShowStatusMessage msg(  str );
+		str = QString::asprintf(  "Unlinked %d - %d", 
+			d_strips[ d_curLane ].d_tuple[0]->getSystem()->getId(), other->getId()  );
+		Lexi::ShowStatusMessage msg( str.toLatin1().constData() );
 		traverseUp( msg );
 		return;
 	}else
@@ -1558,9 +1550,9 @@ void StripScopeAgent2D::handleUnlinkPred(Action & a)
 	if( cmd->handle( this ) )
 	{
 		QString str;
-		str.sprintf( "Unlinked %d - %d", other->getId(),
-			d_strips[ d_curLane ].d_tuple[0]->getSystem()->getId() );
-		Lexi::ShowStatusMessage msg(  str );
+		str = QString::asprintf(  "Unlinked %d - %d", other->getId(),
+			d_strips[ d_curLane ].d_tuple[0]->getSystem()->getId()  );
+		Lexi::ShowStatusMessage msg( str.toLatin1().constData() );
 		traverseUp( msg );
 		return;
 	}else
@@ -1599,8 +1591,8 @@ void StripScopeAgent2D::handleLinkStrip(Action & a)
 		if( cmd->handle( this ) )
 		{
 			QString str;
-			str.sprintf( "Linked %d - %d", p->getId(), s->getId() );
-			Lexi::ShowStatusMessage msg(  str );
+			str = QString::asprintf(  "Linked %d - %d", p->getId(), s->getId()  );
+			Lexi::ShowStatusMessage msg( str.toLatin1().constData() );
 			traverseUp( msg );
 			return;
 		}else
@@ -1628,10 +1620,8 @@ void StripScopeAgent2D::handleAssignStrip(Action & a)
 	else
 	{
 		bool ok;
-		str.sprintf( "Assignment for spin system %d:", sys->getId() );
-		r = QInputDialog::getInteger( "Assign Strips", 
-			str, (sys->getAssig())?sys->getAssig()->getId():0, 
-			-999999, 999999, 1, &ok, MW );
+		str = QString::asprintf(  "Assignment for spin system %d:", sys->getId()  );
+		r = QInputDialog::getInt( MW, "Assign Strips", str, (sys->getAssig())?sys->getAssig()->getId():0, -999999, 999999, 1, &ok );
 		if( !ok )
 			return;
 	}
@@ -1647,9 +1637,9 @@ void StripScopeAgent2D::handleAssignStrip(Action & a)
 		new AssignSystemCmd( d_pro->getSpins(), sys, res );
 	if( cmd->handle( this ) )
 	{
-		str.sprintf( "Assigned spin system %d to residue %d", 
-			sys->getId(), res->getId() );
-		Lexi::ShowStatusMessage msg( str );
+		str = QString::asprintf(  "Assigned spin system %d to residue %d", 
+			sys->getId(), res->getId()  );
+		Lexi::ShowStatusMessage msg( str.toLatin1().constData() );
 		traverseUp( msg );
 	}else
 	{
@@ -1676,8 +1666,8 @@ void StripScopeAgent2D::handleUnassignStrip(Action & a)
 	if( cmd->handle( this ) )
 	{
 		QString str;
-		str.sprintf( "Unassigned spin system %d", sys->getId() );
-		Lexi::ShowStatusMessage msg( str );
+		str = QString::asprintf(  "Unassigned spin system %d", sys->getId()  );
+		Lexi::ShowStatusMessage msg( str.toLatin1().constData() );
 		traverseUp( msg );
 	}else
 	{
@@ -1741,12 +1731,10 @@ void StripScopeAgent2D::handleSetWidth(Action & a)
 	ACTION_ENABLED_IF( a, d_curLane != -1 &&
 		d_strips[ d_curLane ].d_viewer->hasFocus() );
 
-	bool ok	= FALSE;
+	bool ok	= false;
 	QString res;
-	res.sprintf( "%0.3f", d_pro->inferPeakWidth( DimX, d_strips[ d_curLane ].d_spec ) );
-	res	= QInputDialog::getText( "Set Peak Width", 
-		"Please	enter a positive PPM value:", QLineEdit::Normal, 
-		res, &ok, MW );
+	res = QString::asprintf(  "%0.3f", d_pro->inferPeakWidth( DimX, d_strips[ d_curLane ].d_spec )  );
+	res	= QInputDialog::getText( MW, "Set Peak Width", "Please	enter a positive PPM value:", QLineEdit::Normal, res, &ok );
 	if( !ok )
 		return;
 	PPM w = res.toFloat( &ok );
@@ -1767,12 +1755,10 @@ void StripScopeAgent2D::handleSetTol(Action & a)
 	AtomType atom;
 	atom = d_spec->getColor( DimY );
 
-	bool ok	= FALSE;
+	bool ok	= false;
 	QString res;
-	res.sprintf( "%0.3f", d_pro->getMatcher()->getTol( atom ) );
-	res	= QInputDialog::getText( "Set Spin Tolerance", 
-		"Please	enter a positive PPM value:", QLineEdit::Normal, 
-		res, &ok, MW );
+	res = QString::asprintf(  "%0.3f", d_pro->getMatcher()->getTol( atom )  );
+	res	= QInputDialog::getText( MW, "Set Spin Tolerance", "Please	enter a positive PPM value:", QLineEdit::Normal, res, &ok );
 	if( !ok )
 		return;
 	PPM w = res.toFloat( &ok );
@@ -1842,9 +1828,7 @@ void StripScopeAgent2D::handleReplaceStrip(Action & a)
 		bool ok	= false;
 		if( d_strips[ d_lane ].d_spec )
 			res = d_strips[ d_lane ].d_tuple[0]->getSystem()->getId();
-		res = QInputDialog::getInteger( "Replace Strip", 
-			"Please	enter the spin system id to display:", 
-			res, 1, 99999999, 1, &ok, MW );
+		res = QInputDialog::getInt( MW, "Replace Strip", "Please	enter the spin system id to display:", res, 1, 99999999, 1, &ok );
 		if( !ok )
 			return;
 	}else

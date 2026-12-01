@@ -19,6 +19,7 @@
  */
 
 #include "SplitGrid2.h"
+#include <QIODevice>
 #include <QVariant>
 #include <QStackedWidget>
 #include <QtDebug>

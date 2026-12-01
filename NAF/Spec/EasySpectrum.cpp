@@ -71,15 +71,15 @@ static void throwEasy( int error, int line, const char* param, FILE* fp )
 	};
 	QString tmp;
 	if( line != 0 && param[ 0 ] != 0 )
-		tmp.sprintf( ": \nLine: %d Context: %s", line, param );
+		tmp = QString::asprintf( ": \nLine: %d Context: %s", line, param );
 	else if( param[ 0 ] != 0 )
-		tmp.sprintf( ": \nContext: %s", param );
+		tmp = QString::asprintf( ": \nContext: %s", param );
 	else if( line != 0 )
-		tmp.sprintf( ": \nLine: %d", line );
-	what += tmp.toAscii();
+		tmp = QString::asprintf( ": \nLine: %d", line );
+	what += tmp;
 	if( fp )
 		::fclose( fp );
-	throw Root::Exception( what );
+	throw Root::Exception( what.toLatin1().constData() );
 }
 
 static Scale::Folding foldingToSymbol(const QByteArray  & folding)
@@ -97,7 +97,7 @@ EasySpectrum::EasySpectrum(const char* paramFilePath)
 	// Wandle Filenamen der Param-Datei in denjenigen der Spektrendatei.
 	// Die Param-Datei **muss** mit ".param" enden (case-insensitive).
 	QString path = QFile::decodeName( paramFilePath );
-	int pos = path.findRev( "PARAM", -1, false );
+	int pos = path.lastIndexOf( "PARAM", -1, Qt::CaseInsensitive );
 	if( pos == -1 )
 		throw Root::Exception( "Path is no Param File." );
 
@@ -543,7 +543,7 @@ void EasySpectrum::writeToFile(const char * path, Spectrum * source,
 
 	Buffer slice;
 	double a;
-	register int i;
+	int i;
 	Rotation rot( 1 );
 	Cube cube( dim );
 	Root::Byte exponent, mantissa;
@@ -570,8 +570,8 @@ void EasySpectrum::writeToFile(const char * path, Spectrum * source,
 			{
 				a = slice.getAt( i ) * factor;
 				EasyNumber::compress( a, mantissa, exponent );
-				out.putch( mantissa );
-				out.putch( exponent );
+				out.putChar( mantissa );
+				out.putChar( exponent );
 				// getRaw verwenden, aber Rotation berücksichtigen.
 			}
 		}while( increment( p, start, end, 1 ) );
@@ -608,8 +608,8 @@ void EasySpectrum::writeToFile(const char * path, Spectrum * source,
 				{
 					a = slice.getAt( i ) * factor;
 					EasyNumber::compress( a, mantissa, exponent );
-					out.putch( mantissa );
-					out.putch( exponent );
+					out.putChar( mantissa );
+					out.putChar( exponent );
 					// getRaw verwenden, aber Rotation berücksichtigen.
 				}
 			}while( increment( p, start, end, 1 ) );

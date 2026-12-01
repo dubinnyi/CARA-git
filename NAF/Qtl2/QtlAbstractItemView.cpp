@@ -44,7 +44,7 @@ static int MI_init(lua_State * L)
 static int MI_child(lua_State * L)
 {
 	QModelIndex* obj = QtValue<QModelIndex>::check( L, 1 );
-	*QtValue<QModelIndex>::create( L ) = obj->child( Util::toInt( L, 2 ), Util::toInt( L, 3 ) );
+	*QtValue<QModelIndex>::create( L ) = obj->model() ? obj->model()->index( Util::toInt( L, 2 ), Util::toInt( L, 3 ), *obj ) : QModelIndex();
 	return 1;
 }
 

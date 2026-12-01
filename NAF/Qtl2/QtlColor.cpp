@@ -37,7 +37,7 @@ int Color::g_blue(lua_State * L) { return QtValue<QColor>::getInt( L, &QColor::b
 int Color::s_green(lua_State * L)  { return QtValue<QColor>::setInt( L, &QColor::setGreen ); }
 int Color::g_green(lua_State * L)  { return QtValue<QColor>::getInt( L, &QColor::green ); }
 int Color::s_string(lua_State * L) { return QtValue<QColor>::setString( L, &QColor::setNamedColor ); }
-int Color::g_string(lua_State * L) { return QtValue<QColor>::getString( L, &QColor::name ); }
+int Color::g_string(lua_State * L) { *QtValue<QString>::create( L ) = QtValue<QColor>::check( L, 1 )->name(); return 1; }
 int Color::s_red(lua_State * L) { return QtValue<QColor>::setInt( L, &QColor::setRed ); }
 int Color::g_red(lua_State * L) { return QtValue<QColor>::getInt( L, &QColor::red ); }
 int Color::g_valid(lua_State * L) { return QtValue<QColor>::getBool( L, &QColor::isValid ); }

@@ -38,8 +38,8 @@ namespace Root
 		Exception(const char* what):d_what( what ) {}
 		Exception(const char* what, const char* str ):d_what( what ) 
 			{ d_what += str; }
-		virtual ~Exception() throw();
-		const char* what() const throw() { return d_what.data(); }
+		virtual ~Exception() noexcept;
+		const char* what() const noexcept { return d_what.data(); }
 		const char* getMessage() const { return d_what.data(); }
 	protected:
 		QByteArray  d_what;

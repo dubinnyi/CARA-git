@@ -32,12 +32,12 @@
 #include <SpecView/SpinPointView.h>
 #include <Dlg.h>
 #include <Lexi/FixedFrame.h>
-#include <Q3MainWindow>
+#include <QMainWindow>
 #include <QHideEvent>
 #include <Gui/Menu.h>
 
 class QComboBox;
-class Q3ScrollView;
+class QScrollArea;
 
 namespace Spec
 {
@@ -50,7 +50,7 @@ namespace Spec
 	class SpinLinkView;
 	class Repository;
 
-    class ReportViewer : public Q3MainWindow, public Root::Messenger
+    class ReportViewer : public QMainWindow, public Root::Messenger
 	{
 	public:
 		static Root::Action::CmdStr ContourParams;
@@ -203,7 +203,7 @@ namespace Spec
 			bool fold, Repository* );
 		virtual ~ReportViewer();
 
-		GENERIC_MESSENGER(Q3MainWindow)
+		GENERIC_MESSENGER(QMainWindow)
 		void handle(Root::Message&);
 	private:
 		void handleExportSvg( Action& );
@@ -283,7 +283,7 @@ namespace Spec
 		Lexi::Label* d_title;
 		Lexi::Label* d_space;
 
-		Q3ScrollView* d_scroller;
+		QScrollArea* d_scroller;
 		Lexi::FixedFrame* d_frame;
 
 		Setup* d_sup;

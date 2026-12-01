@@ -32,7 +32,7 @@ LocalsView::LocalsView(Engine2 *lua, QWidget *parent) :
 {
     Q_ASSERT( lua != 0 );
     QVBoxLayout* vbox = new QVBoxLayout( this );
-	vbox->setMargin(0);
+	vbox->setContentsMargins(0, 0, 0, 0);
     d_list = new QTreeWidget( this );
     d_list->setRootIsDecorated(false);
     d_list->setAllColumnsShowFocus(true);

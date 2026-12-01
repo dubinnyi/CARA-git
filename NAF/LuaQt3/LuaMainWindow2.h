@@ -80,7 +80,7 @@ namespace Lua
 		static int getText(lua_State *L);
 		LuaLineEdit2(QWidget* p):QLineEdit(p)
 		{
-			connect( this, SIGNAL( textChanged(const QString&) ),
+			connect( this, SIGNAL( editTextChanged(const QString&) ),
 				this, SLOT( _textChanged(const QString& ) ) );
 			connect( this, SIGNAL( returnPressed () ),
 				this, SLOT( _returnPressed () ) );
@@ -106,7 +106,7 @@ namespace Lua
 		static int addItem(lua_State *L);
 		LuaComboBox2(QWidget* p):QComboBox(p)
 		{
-			connect( this, SIGNAL( textChanged(const QString&) ),
+			connect( this, SIGNAL( editTextChanged(const QString&) ),
 				this, SLOT( _textChanged(const QString& ) ) );
 			connect( this, SIGNAL( activated ( int ) ),
 				this, SLOT( _activated ( int ) ) );
@@ -128,11 +128,11 @@ namespace Lua
 		static int setTitle(lua_State *L);
 		LuaTabWidget2(QWidget* p):QTabWidget(p)
 		{
-			connect( this, SIGNAL( currentChanged ( QWidget * ) ),
-				this, SLOT( _currentChanged ( QWidget * ) ) );
+			connect( this, SIGNAL( currentChanged ( int ) ),
+				this, SLOT( _currentChanged ( int ) ) );
 		}
 	protected slots:
-		void _currentChanged ( QWidget * );
+		void _currentChanged ( int );
 	};
 }
 

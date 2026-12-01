@@ -163,7 +163,7 @@ void ExpressionParser::dump(QTextStream &out) const
     if( d_top )
         d_top->dump(out);
     else
-        out << "No top node" << endl;
+        out << "No top node" << Qt::endl;
 }
 
 void ExpressionParser::error(const char *msg)
@@ -928,7 +928,7 @@ static QString _toValStr( int t, const QVariant& v )
 void ExpressionParser::AstNode::dump(QTextStream &out, int level) const
 {
     const QString white( level * 4, QChar(' ') );
-    out << white << "Token: " << _toTypeStr( d_type ) << " Value: " << _toValStr( d_type, d_val ) << endl;
+    out << white << "Token: " << _toTypeStr( d_type ) << " Value: " << _toValStr( d_type, d_val ) << Qt::endl;
     if( d_left )
         d_left->dump( out, level + 1 );
     if( d_right )
@@ -1016,7 +1016,7 @@ void Lexer::dump(QTextStream &out) const
     {
         out << _toTypeStr2( t.d_type ) << _toValStr2( t.d_type, t.d_val ) << QString(" ");
     }
-    out << endl;
+    out << Qt::endl;
 }
 
 Lexer::Token Lexer::next()

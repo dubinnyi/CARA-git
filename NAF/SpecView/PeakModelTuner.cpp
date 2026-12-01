@@ -26,23 +26,33 @@
 #include <qlayout.h>
 #include <qslider.h> 
 //Added by qt3to4:
-#include <Q3GridLayout>
-#include <Q3HBoxLayout>
-#include <Q3VBoxLayout>
+#include <QGridLayout>
+#include <QHBoxLayout>
+#include <QVBoxLayout>
 
 using namespace Spec;
+
+
+static QSlider* makeQt6Slider( int minV, int maxV, int pageStep, int val, Qt::Orientation ori, QWidget* parent )
+{
+	QSlider* s = new QSlider( ori, parent );
+	s->setRange( minV, maxV );
+	s->setPageStep( pageStep );
+	s->setValue( val );
+	return s;
+}
 
 static const PPM s_scale1 = 1000.0;
 static const PPM s_scale2 = 100.0;
 
 PeakModelTuner::PeakModelTuner( QWidget* p, PeakModel* s, const Rotation& r, float _max ):
-	QDialog( p, "", true ), d_model( s ), d_rot( r )
+	QDialog( p ), d_model( s ), d_rot( r )
 {
-	setCaption( "Set Peak Model Parameters" );
+	setWindowTitle( "Set Peak Model Parameters" );
 
-	Q3VBoxLayout* top = new Q3VBoxLayout( this, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
-	Q3GridLayout* contents = new Q3GridLayout( d_rot.size() * 4, 3 );
+	QVBoxLayout* top = new QVBoxLayout( this ); (void)(10);
+	QHBoxLayout* buttons = new QHBoxLayout();
+	QGridLayout* contents = new QGridLayout();
 
 	QString str;
 	Dimension d;
@@ -54,11 +64,11 @@ PeakModelTuner::PeakModelTuner( QWidget* p, PeakModel* s, const Rotation& r, flo
 
 	for( d = 0; d < d_rot.size(); d++ )
 	{
-		str.sprintf( "Balance %s:", getDimLetter( d, false ) );
+		str = QString::asprintf( "Balance %s:", getDimLetter( d, false ) );
 		lbl = new QLabel( str, this ); 
 		contents->addWidget( lbl, zeile, 0 ); 
 
-		sl = new QSlider( 0, s_scale1, 10, d_model->getBalance( d_rot[ d ] ) * s_scale1, 
+		sl = makeQt6Slider( 0, s_scale1, 10, d_model->getBalance( d_rot[ d ] ) * s_scale1, 
 			Qt::Horizontal, this );
 		sl->setTracking( true );
 		connect( sl, SIGNAL( valueChanged ( int ) ), 
@@ -66,7 +76,7 @@ PeakModelTuner::PeakModelTuner( QWidget* p, PeakModel* s, const Rotation& r, flo
 		d_ops[ d ].d_bal = sl;
 		contents->addWidget( sl, zeile, 1 );
 
-		str.sprintf( "%0.1f %%", d_model->getBalance( d_rot[ d ] ) * s_scale2 );
+		str = QString::asprintf( "%0.1f %%", d_model->getBalance( d_rot[ d ] ) * s_scale2 );
 		lbl = new QLabel( str, this );
 		d_ops[ d ].d_lBal = lbl;
 		contents->addWidget( lbl, zeile, 2 ); 
@@ -75,11 +85,11 @@ PeakModelTuner::PeakModelTuner( QWidget* p, PeakModel* s, const Rotation& r, flo
 
 	for( d = 0; d < d_rot.size(); d++ )
 	{
-		str.sprintf( "Gain %s:", getDimLetter( d, false ) );
+		str = QString::asprintf( "Gain %s:", getDimLetter( d, false ) );
 		lbl = new QLabel( str, this ); 
 		contents->addWidget( lbl, zeile, 0 ); 
 
-		sl = new QSlider( 0, s_scale1, 10, d_model->getGain( d_rot[ d ] ) * s_scale1, 
+		sl = makeQt6Slider( 0, s_scale1, 10, d_model->getGain( d_rot[ d ] ) * s_scale1, 
 			Qt::Horizontal, this );
 		sl->setTracking( true );
 		connect( sl, SIGNAL( valueChanged ( int ) ), 
@@ -87,7 +97,7 @@ PeakModelTuner::PeakModelTuner( QWidget* p, PeakModel* s, const Rotation& r, flo
 		d_ops[ d ].d_gain = sl;
 		contents->addWidget( sl, zeile, 1 );
 
-		str.sprintf( "%0.1f %%", d_model->getGain( d_rot[ d ] ) * s_scale2 );
+		str = QString::asprintf( "%0.1f %%", d_model->getGain( d_rot[ d ] ) * s_scale2 );
 		lbl = new QLabel( str, this );
 		d_ops[ d ].d_lGain = lbl;
 		contents->addWidget( lbl, zeile, 2 ); 
@@ -96,11 +106,11 @@ PeakModelTuner::PeakModelTuner( QWidget* p, PeakModel* s, const Rotation& r, flo
 
 	for( d = 0; d < d_rot.size(); d++ )
 	{
-		str.sprintf( "Peak Tol. %s:", getDimLetter( d, false ) );
+		str = QString::asprintf( "Peak Tol. %s:", getDimLetter( d, false ) );
 		lbl = new QLabel( str, this ); 
 		contents->addWidget( lbl, zeile, 0 ); 
 
-		sl = new QSlider( 0, 2 * s_scale2, 1, d_model->getTol( d_rot[ d ] ) * s_scale2, 
+		sl = makeQt6Slider( 0, 2 * s_scale2, 1, d_model->getTol( d_rot[ d ] ) * s_scale2, 
 			Qt::Horizontal, this );
 		sl->setTracking( true );
 		connect( sl, SIGNAL( valueChanged ( int ) ), 
@@ -108,7 +118,7 @@ PeakModelTuner::PeakModelTuner( QWidget* p, PeakModel* s, const Rotation& r, flo
 		d_ops[ d ].d_tol = sl;
 		contents->addWidget( sl, zeile, 1 );
 
-		str.sprintf( "%0.1f %%", d_model->getTol( d_rot[ d ] ) * s_scale2 );
+		str = QString::asprintf( "%0.1f %%", d_model->getTol( d_rot[ d ] ) * s_scale2 );
 		lbl = new QLabel( str, this );
 		d_ops[ d ].d_lTol = lbl;
 		contents->addWidget( lbl, zeile, 2 ); 
@@ -123,11 +133,11 @@ PeakModelTuner::PeakModelTuner( QWidget* p, PeakModel* s, const Rotation& r, flo
 
 	for( d = 0; d < d_rot.size(); d++ )
 	{
-		str.sprintf( "Width %s:", getDimLetter( d, false ) );
+		str = QString::asprintf( "Width %s:", getDimLetter( d, false ) );
 		lbl = new QLabel( str, this ); 
 		contents->addWidget( lbl, zeile, 0 ); 
 
-		sl = new QSlider( 0, _max * s_scale1, 10, 
+		sl = makeQt6Slider( 0, _max * s_scale1, 10, 
 			d_model->getWidth( d_rot[ d ] ) * s_scale1, 
 			Qt::Horizontal, this );
 		sl->setTracking( true );
@@ -136,7 +146,7 @@ PeakModelTuner::PeakModelTuner( QWidget* p, PeakModel* s, const Rotation& r, flo
 		d_ops[ d ].d_width = sl;
 		contents->addWidget( sl, zeile, 1 );
 
-		str.sprintf( "%0.3f PPM", d_model->getWidth( d_rot[ d ] ) );
+		str = QString::asprintf( "%0.3f PPM", d_model->getWidth( d_rot[ d ] ) );
 		lbl = new QLabel( str, this );
 		d_ops[ d ].d_lWidth = lbl;
 		contents->addWidget( lbl, zeile, 2 ); 
@@ -172,7 +182,7 @@ void PeakModelTuner::handleBalance(int v)
 	}
 	d_model->setBalance( d_rot[ d ], v / s_scale1 );
 	QString str;
-	str.sprintf( "%0.1f %%", d_model->getBalance( d_rot[ d ] ) * s_scale2 );
+	str = QString::asprintf( "%0.1f %%", d_model->getBalance( d_rot[ d ] ) * s_scale2 );
 	d_ops[ d ].d_lBal->setText( str );
 }
 
@@ -186,7 +196,7 @@ void PeakModelTuner::handleGain(int v)
 	}
 	d_model->setGain( d_rot[ d ], v / s_scale1 );
 	QString str;
-	str.sprintf( "%0.1f %%", d_model->getGain( d_rot[ d ] ) * s_scale2 );
+	str = QString::asprintf( "%0.1f %%", d_model->getGain( d_rot[ d ] ) * s_scale2 );
 	d_ops[ d ].d_lGain->setText( str );
 }
 
@@ -200,7 +210,7 @@ void PeakModelTuner::handleTol(int v)
 	}
 	d_model->setTol( d_rot[ d ], v / s_scale2 );
 	QString str;
-	str.sprintf( "%0.1f %%", d_model->getTol( d_rot[ d ] ) * s_scale2 );
+	str = QString::asprintf( "%0.1f %%", d_model->getTol( d_rot[ d ] ) * s_scale2 );
 	d_ops[ d ].d_lTol->setText( str );
 }
 
@@ -214,7 +224,7 @@ void PeakModelTuner::handleWidth(int v)
 	}
 	d_model->setWidth( d_rot[ d ], v / s_scale1 );
 	QString str;
-	str.sprintf( "%0.3f PPM", d_model->getWidth( d_rot[ d ] ) );
+	str = QString::asprintf( "%0.3f PPM", d_model->getWidth( d_rot[ d ] ) );
 	d_ops[ d ].d_lWidth->setText( str );
 }
 

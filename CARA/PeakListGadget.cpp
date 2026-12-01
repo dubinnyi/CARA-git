@@ -52,7 +52,7 @@ ACTION_SLOTS_END( PeakListGadget )
 
 static char s_buffer[ 32 ];
 
-static QString g_lastDir; // = QString::null;
+static QString g_lastDir; // = QString();
 
 static std::vector<Root::SymbolString> s_cols;
 
@@ -256,7 +256,7 @@ public:
 		for( int d = 0; d < d_model->getDimCount(); d++ )
 		{
 			QString str;
-			str.sprintf( "%s", d_model->getColors()[d].getIsoLabel() );
+			str = QString::asprintf(  "%s", d_model->getColors()[d].getIsoLabel()  );
 			getImp()->addColumn( str );
 		}
 
@@ -726,8 +726,7 @@ void PeakListGadget::handleAddColumn(Root::Action & a)
 	l.sort();
 
 	bool ok;
-	QString res = QInputDialog::getItem( "Add Column", "Select an attribute:", 
-		l, 0, false, &ok, d_this->getImp() );
+	QString res = QInputDialog::getItem( d_this->getImp(), "Add Column", "Select an attribute:", l, 0, false, &ok );
 	if( !ok || res.isEmpty() )
 		return;
 	s_cols.push_back( res.toLatin1() );

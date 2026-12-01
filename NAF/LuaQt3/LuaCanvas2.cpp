@@ -26,7 +26,7 @@
 #include <qfileinfo.h>
 #include <qmessagebox.h> 
 #include <qprinter.h>
-#include <q3scrollview.h>
+#include <QPrintDialog>
 #include <qpen.h>
 #include <qpainter.h>
 #include <Root/Application.h>
@@ -39,7 +39,7 @@ LuaCanvas2::LuaCanvas2(QWidget*):
 	QMainWindow( 0 ), d_view(0)
 {
 	setAttribute(Qt::WA_DeleteOnClose);
-	setCaption( "CARA - Lua Canvas" );
+	setWindowTitle( "CARA - Lua Canvas" );
 
 	d_view = new View( this );
 	d_view->setSizePolicy( QSizePolicy::Minimum, QSizePolicy::Minimum ); 
@@ -48,14 +48,13 @@ LuaCanvas2::LuaCanvas2(QWidget*):
 	sa->setWidgetResizable( true );
 	setCentralWidget( sa );
 
-	QMenu* menu = new QMenu( this );
-	menu->insertItem( "&Open...", this, SLOT( handleLoad() ), tr("CTRL + O") );
-	menu->insertItem( "&Save As...", this, SLOT( handleSave() ), tr("CTRL + S") );
-	menu->insertSeparator();
-	menu->insertItem( "&Print...", this, SLOT( handlePrint() ), tr("CTRL + P") );
-	menu->insertSeparator();
-	menu->insertItem( "Close Window", this, SLOT( handleClose() ), tr("CTRL + W") );
-	menuBar()->insertItem( "&File", menu );
+	QMenu* menu = menuBar()->addMenu( "&File" );
+	menu->addAction( "&Open...", QKeySequence( tr("Ctrl+O") ), this, SLOT( handleLoad() ) );
+	menu->addAction( "&Save As...", QKeySequence( tr("Ctrl+S") ), this, SLOT( handleSave() ) );
+	menu->addSeparator();
+	menu->addAction( "&Print...", QKeySequence( tr("Ctrl+P") ), this, SLOT( handlePrint() ) );
+	menu->addSeparator();
+	menu->addAction( "Close Window", QKeySequence( tr("Ctrl+W") ), this, SLOT( handleClose() ) );
 
 	/*
 	menu = new QPopupMenu( this );
@@ -75,14 +74,14 @@ void LuaCanvas2::handleSave()
 		return;
 	QFileInfo info( fileName );
 
-	if( info.extension( false ).upper() != "PIC" )
+	if( info.suffix().toUpper() != "PIC" )
 		fileName += ".pic";
 	info.setFile( fileName );
 	if( info.exists() )
 	{
 		if( QMessageBox::warning( this, "Save As",
 			"This file already exists. Do you want to overwrite it?",
-			"&OK", "&Cancel" ) != 0 )
+			QMessageBox::Ok | QMessageBox::Cancel ) != QMessageBox::Ok )
 			return;
 	}
 	if( d_view->d_p.isActive() )
@@ -90,7 +89,7 @@ void LuaCanvas2::handleSave()
 	if( !d_view->d_pic.save( fileName ) )
 	{
 		QMessageBox::critical( this, "Save Picture",
-				"Picture cannot be saved", "&Cancel" );
+				"Picture cannot be saved", QMessageBox::Cancel );
 	}
 }
 
@@ -106,7 +105,7 @@ void LuaCanvas2::handleLoad()
 	if( !d_view->d_pic.load( fileName ) )
 	{
 		QMessageBox::critical( this, "Load Picture",
-				"Picture cannot be loaded", "&Cancel" );
+				"Picture cannot be loaded", QMessageBox::Cancel );
 	}else
 		d_view->update();
 }
@@ -124,7 +123,8 @@ void LuaCanvas2::handlePageSize()
 void LuaCanvas2::handlePrint()
 {
 	QPrinter printer;
-	if( printer.setup( this ) )
+	QPrintDialog dlg( &printer, this );
+	if( dlg.exec() == QDialog::Accepted )
 	{
         QPainter paint( &printer );
 		if( d_view->d_p.isActive() )
@@ -215,7 +215,7 @@ int LuaCanvas2::_setSize(lua_State *L)
 int LuaCanvas2::_setBgColor(lua_State *L)
 {
 	LuaCanvas2* obj = QtObject<LuaCanvas2>::check( L, 1 );
-	obj->d_view->setBackgroundColor( QColor( luaL_checkstring( L, 2 ) ) );
+	{ QPalette pal = obj->d_view->palette(); pal.setColor( QPalette::Window, QColor( luaL_checkstring( L, 2 ) ) ); obj->d_view->setPalette( pal ); }
 	return 0;
 }
 
@@ -350,7 +350,7 @@ int LuaCanvas2::_drawImage(lua_State *L)
 			luaL_checknumber( L, 4 ), *img );
 	else
 		obj->d_view->d_p.drawImage( luaL_checknumber( L, 3 ),
-			luaL_checknumber( L, 4 ), img->smoothScale( w, h ) );
+			luaL_checknumber( L, 4 ), img->scaled( w, h, Qt::IgnoreAspectRatio, Qt::SmoothTransformation ) );
 	return 0;
 }
 
@@ -370,7 +370,7 @@ int LuaCanvas2::_setBrush(lua_State *L)
 int LuaCanvas2::_setCaption(lua_State *L)
 {
 	LuaCanvas2* obj = QtObject<LuaCanvas2>::check( L, 1 );
-	obj->setCaption( luaL_checkstring( L, 2 ) );
+	obj->setWindowTitle( luaL_checkstring( L, 2 ) );
 	return 0;
 }
 

@@ -23,12 +23,11 @@
 #include <qpushbutton.h>
 #include <qlabel.h>
 #include <qradiobutton.h> 
-#include <q3buttongroup.h>
 //Added by qt3to4:
-#include <Q3GridLayout>
-#include <Q3HBoxLayout>
-#include <Q3VBoxLayout>
-#include <Q3Frame>
+#include <QGridLayout>
+#include <QHBoxLayout>
+#include <QVBoxLayout>
+#include <QFrame>
 #include <Root/Vector.h>
 #include <qmessagebox.h> 
 #include <qlineedit.h> 
@@ -36,9 +35,9 @@
 using namespace Spec;
 
 GotoDlg::GotoDlg(QWidget * parent):
-	QDialog( parent, "", true ), d_delta( 0 )
+	QDialog( parent ), d_delta( 0 )
 {
-	setCaption( "Goto point" );
+	setWindowTitle( "Goto point" );
 }
 
 GotoDlg::~GotoDlg()
@@ -51,9 +50,9 @@ bool GotoDlg::exec( bool delta )
 	Root::Dimension dim = d_dims.size();
 	d_edits.assign( dim, 0 );
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(this, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
-	Q3GridLayout* contents = new Q3GridLayout( dim + 1, 3 );
+	QVBoxLayout* top = new QVBoxLayout( this ); (void)(10);
+	QHBoxLayout* buttons = new QHBoxLayout();
+	QGridLayout* contents = new QGridLayout();
 
 	QDoubleValidator* v = new QDoubleValidator( this );
 	Root::Dimension row;
@@ -62,24 +61,24 @@ bool GotoDlg::exec( bool delta )
 	for( row = 0; row < dim; row++ )
 	{
 		const Dim& sc = d_dims[ row ];
-		str.sprintf( "Dim. %s: %s", getDimLetter( row, false ), sc.d_color.getIsoLabel() );
+		str = QString::asprintf( "Dim. %s: %s", getDimLetter( row, false ), sc.d_color.getIsoLabel() );
 		l = new QLabel( str, this );
 		l->setAlignment( Qt::AlignLeft | Qt::AlignVCenter );
-		l->setFrameStyle( Q3Frame::Panel );
-		l->setFrameShadow( Q3Frame::Sunken );
+		l->setFrameStyle( QFrame::Panel );
+		l->setFrameShadow( QFrame::Sunken );
 		contents->addWidget( l, row, 0 ); 
 		d_edits[ row ] = new QLineEdit( this );
 		contents->addWidget( d_edits[ row ], row, 1 );
 		d_edits[ row ]->setValidator( v );
-		str.sprintf( "%f", d_dims[ row ].d_value );
+		str = QString::asprintf( "%f", d_dims[ row ].d_value );
 		d_edits[ row ]->setText( str );
 		if( !delta )
 		{
-			str.sprintf( "%.4f - %.4f ppm", sc.d_range.first, sc.d_range.second );
+			str = QString::asprintf( "%.4f - %.4f ppm", sc.d_range.first, sc.d_range.second );
 			l = new QLabel( str, this );
 			l->setAlignment( Qt::AlignLeft | Qt::AlignVCenter );
-			l->setFrameStyle( Q3Frame::Panel );
-			l->setFrameShadow( Q3Frame::Sunken );
+			l->setFrameStyle( QFrame::Panel );
+			l->setFrameShadow( QFrame::Sunken );
 			contents->addWidget( l, row, 2 ); 
 		}
 	}
@@ -88,12 +87,12 @@ bool GotoDlg::exec( bool delta )
 	{
 		de = new QLineEdit( this );
 		de->setValidator( v );
-		str.sprintf( "%f", d_delta );
+		str = QString::asprintf( "%f", d_delta );
 		de->setText( str );
 		l = new QLabel( "Delta:", this );
 		l->setAlignment( Qt::AlignLeft | Qt::AlignVCenter );
-		l->setFrameStyle( Q3Frame::Panel );
-		l->setFrameShadow( Q3Frame::Sunken );
+		l->setFrameStyle( QFrame::Panel );
+		l->setFrameShadow( QFrame::Sunken );
 		contents->addWidget( l, dim, 0 ); 
 		contents->addWidget( de, dim, 1 );
 	}

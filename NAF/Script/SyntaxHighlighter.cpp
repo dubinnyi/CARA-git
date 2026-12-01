@@ -32,7 +32,7 @@ SyntaxHighlighter::SyntaxHighlighter(QTextDocument *parent) :
     d_commentFormat.setProperty( TokenProp, Comment );
     d_commentFormat.setForeground(Qt::darkGreen);
 	// Das wird neu unten gemacht mit den Multiline-Formaten
-//    rule.pattern = QRegExp("--+[^\n]*");
+//    rule.pattern = QRegularExpression("--+[^\n]*");
 //    rule.format = d_commentFormat;
 //    rule.name = "Single Line Comment";
 //    d_rules.append(rule);
@@ -40,13 +40,11 @@ SyntaxHighlighter::SyntaxHighlighter(QTextDocument *parent) :
     d_literalFormat.setProperty( TokenProp, LiteralString );
     d_literalFormat.setForeground(Qt::darkRed);
     // Quelle: http://stackoverflow.com/questions/481282/how-can-i-match-double-quoted-strings-with-escaped-double-quote-characters
-	rule.pattern = QRegExp( "\"(?:[^\\\\\"]|\\\\.)*\"" ); // TODO: verhindern, dass '"'abc'"' als String "'abc'" interpretiert wird!
-    rule.pattern.setMinimal(true);
+	rule.pattern = QRegularExpression( "\"(?:[^\\\\\"]|\\\\.)*\"", QRegularExpression::InvertedGreedinessOption ); // TODO: verhindern, dass '"'abc'"' als String "'abc'" interpretiert wird!
     rule.name = "Double Quote String";
     rule.format = d_literalFormat;
     d_rules.append(rule);
-	rule.pattern = QRegExp( "'(?:[^\\\\']|\\\\.)*'" );
-    rule.pattern.setMinimal(true);
+	rule.pattern = QRegularExpression( "'(?:[^\\\\']|\\\\.)*'", QRegularExpression::InvertedGreedinessOption );
     rule.name = "Single Quote String";
     d_rules.append(rule);
 
@@ -64,9 +62,9 @@ SyntaxHighlighter::SyntaxHighlighter(QTextDocument *parent) :
                     << "\\btrue\\b" << "\\buntil\\b" << "\\bwhile\\b";
     foreach (const QString &pattern, keywordPatterns)
     {
-        rule.pattern = QRegExp(pattern);
+        rule.pattern = QRegularExpression(pattern);
         rule.format = keywordFormat;
-        rule.name = "Keyword " + pattern.toAscii();
+        rule.name = "Keyword " + pattern.toLatin1();
         d_rules.append(rule);
     }
 
@@ -74,7 +72,7 @@ SyntaxHighlighter::SyntaxHighlighter(QTextDocument *parent) :
     numbers.setProperty( TokenProp, Number );
     numbers.setForeground(Qt::red);
     // 0xff   0x56
-    rule.pattern = QRegExp("(^[a-zA-Z_]|\\b)0x[0-9a-fA-F]+" );
+    rule.pattern = QRegularExpression("(^[a-zA-Z_]|\\b)0x[0-9a-fA-F]+" );
     // (^[a-zA-Z_]|\\b) heisst, dass 0x nicht Teil eines Idents sein darf
     rule.format = numbers;
     rule.name = "Number";
@@ -83,7 +81,7 @@ SyntaxHighlighter::SyntaxHighlighter(QTextDocument *parent) :
     QTextCharFormat idents; // Ist nötig, damit Idents der Form "abc123" nicht als Zahl interpretiert werden
     idents.setProperty( TokenProp, Ident );
     idents.setForeground(Qt::black);
-	rule.pattern = QRegExp("(\\b)[a-zA-Z_][a-zA-Z0-9_]*");
+	rule.pattern = QRegularExpression("(\\b)[a-zA-Z_][a-zA-Z0-9_]*");
 	// ([^0-9]|\\b) heisst, entweder ist der Ident am Anfang der Zeile oder nicht unmittelbar nach Zahl.
     // Damit verhindern wir, dass 314.16e-2 das "e" als Ident verwendet wird.
 	// Issue: "[^0-9]|\\b" or "[^0-9]" also detect on idents like ".b"
@@ -92,7 +90,7 @@ SyntaxHighlighter::SyntaxHighlighter(QTextDocument *parent) :
     d_rules.append(rule);
 
     // 3   3.0    3.1416   314.16e-2   0.31416E1   12E2   .123 .16e-2 .31416E1
-    rule.pattern = QRegExp("[0-9]*[\\.]?[0-9]+([eE][-+]?[0-9]+)?" );
+    rule.pattern = QRegularExpression("[0-9]*[\\.]?[0-9]+([eE][-+]?[0-9]+)?" );
     rule.format = numbers;
     rule.name = "Number";
     d_rules.append(rule);
@@ -105,9 +103,9 @@ SyntaxHighlighter::SyntaxHighlighter(QTextDocument *parent) :
                     "\\+" << "-" << "\\.";
     foreach (const QString &pattern, otherTokens)
     {
-        rule.pattern = QRegExp(pattern);
+        rule.pattern = QRegularExpression(pattern);
         rule.format = keywordFormat;
-        rule.name = "Token " + pattern.toAscii();
+        rule.name = "Token " + pattern.toLatin1();
         d_rules.append(rule);
     }
 }
@@ -358,14 +356,15 @@ void SyntaxHighlighter::highlightBlock(const QString & block)
 	//qDebug() << "**********";
     foreach( const HighlightingRule &rule, d_rules )
     {
-        QRegExp expression(rule.pattern);
-        int index = expression.indexIn(text);
-        while( index >= 0 )
+        QRegularExpressionMatch match = rule.pattern.match(text);
+        while( match.hasMatch() )
         {
-            const int length = expression.matchedLength();
-			//qDebug() << "hit" << rule.name << ":" << text.mid( index, length );
+            const int index = match.capturedStart();
+            const int length = match.capturedLength();
+            if( length <= 0 )
+                break;
             stamp( text, index, length, rule.format );
-            index = expression.indexIn(text, index + length);
+            match = rule.pattern.match(text, index + length);
         }
     }
 }

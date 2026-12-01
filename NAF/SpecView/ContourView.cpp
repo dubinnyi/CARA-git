@@ -574,8 +574,8 @@ void ContourView::drawContour(
 		if( !exact && pdp == 0 && ::time( 0 ) - start > s_timeout )	
 		{
 			QString str;
-			str.sprintf( "WARNING: contour plot timed out after %d seconds, switching to auto contour", s_timeout );
-			Lexi::ShowStatusMessage msg( str );
+			str = QString::asprintf( "WARNING: contour plot timed out after %d seconds, switching to auto contour", s_timeout );
+			Lexi::ShowStatusMessage msg( str.toLatin1().constData() );
 			canvas.getViewport()->traverseUp( msg );
 			createLevelsAuto();
 			return;

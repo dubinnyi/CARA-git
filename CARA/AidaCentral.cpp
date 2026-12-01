@@ -163,7 +163,7 @@ AidaCentral::AidaCentral(Root::Agent* parent, AidaApplication* app):
 	d_term = new QDockWidget( "Lua Terminal", getQt() );
 	d_term->setWidget( new Lua::Terminal2( d_term, Engine::inst() ) );
 	d_term->setAllowedAreas( Qt::AllDockWidgetAreas );
-	d_term->setFeatures( QDockWidget::AllDockWidgetFeatures );
+	d_term->setFeatures( QDockWidget::DockWidgetClosable | QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable );
 	d_term->setFloating( false );
 	d_term->setVisible( false );
     getQt()->addDockWidget( Qt::BottomDockWidgetArea, d_term );
@@ -171,7 +171,7 @@ AidaCentral::AidaCentral(Root::Agent* parent, AidaApplication* app):
     d_stack = new QDockWidget( "Lua Stack", getQt() );
 	d_stack->setWidget( new StackView( Engine::inst(), d_stack ) );
     d_stack->setAllowedAreas( Qt::AllDockWidgetAreas );
-    d_stack->setFeatures( QDockWidget::AllDockWidgetFeatures );
+    d_stack->setFeatures( QDockWidget::DockWidgetClosable | QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable );
     d_stack->setFloating( false );
     d_stack->setVisible( false );
     getQt()->addDockWidget( Qt::BottomDockWidgetArea, d_stack );
@@ -179,7 +179,7 @@ AidaCentral::AidaCentral(Root::Agent* parent, AidaApplication* app):
     d_locals = new QDockWidget( "Lua Locals", getQt() );
 	d_locals->setWidget( new LocalsView( Engine::inst(), d_locals ) );
     d_locals->setAllowedAreas( Qt::AllDockWidgetAreas );
-    d_locals->setFeatures( QDockWidget::AllDockWidgetFeatures );
+    d_locals->setFeatures( QDockWidget::DockWidgetClosable | QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable );
     d_locals->setFloating( false );
     d_locals->setVisible( false );
     getQt()->addDockWidget( Qt::BottomDockWidgetArea, d_locals );
@@ -217,31 +217,31 @@ void AidaCentral::buildMenus()
     Gui::Menu::item( menuFile, this, Root::Action::FileNew, Qt::CTRL+Qt::Key_N );
 	Gui::Menu::item( menuFile, this, "New from template...", DoThis::NewFromTemplate, false );
     Gui::Menu::item( menuFile, this, Root::Action::FileOpen, Qt::CTRL+Qt::Key_O );
-	menuFile->insertSeparator();
+	menuFile->addSeparator();
     Gui::Menu::item( menuFile, this, Root::Action::FileSave, Qt::CTRL+Qt::Key_S );
     Gui::Menu::item( menuFile, this, Root::Action::FileSaveAs );
-	menuFile->insertSeparator();
+	menuFile->addSeparator();
     Gui::Menu::item( menuFile, Root::Action::FilePrint, Qt::CTRL+Qt::Key_P );
     Gui::Menu::item( menuFile, Root::Action::FileExportPdf );
- 	menuFile->insertSeparator();
+ 	menuFile->addSeparator();
     Gui::Menu::item( menuFile, this, Root::Action::FileQuit, Qt::CTRL+Qt::Key_Q );
-	menuBar()->insertItem( "&File", menuFile );
+	{ menuFile->setTitle( "&File" ); menuBar()->addMenu( menuFile ); }
 
 	Gui::Menu* menuEdit = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuEdit, Root::Action::EditUndo, Qt::CTRL+Qt::Key_Z );
 	Gui::Menu::item( menuEdit, Root::Action::EditRedo, Qt::CTRL+Qt::Key_Y );
- 	menuEdit->insertSeparator();
+ 	menuEdit->addSeparator();
     Gui::Menu::item( menuEdit, Root::Action::EditCut, Qt::CTRL+Qt::Key_X );
     Gui::Menu::item( menuEdit, Root::Action::EditCopy, Qt::CTRL+Qt::Key_C );
     Gui::Menu::item( menuEdit, Root::Action::EditPaste, Qt::CTRL+Qt::Key_V );
     Gui::Menu::item( menuEdit, Root::Action::EditSelectAll, Qt::CTRL+Qt::Key_A );
-//	menuEdit->insertSeparator();
+//	menuEdit->addSeparator();
 //    Gui::Menu::item( menuEdit, Root::Action::EditFind, tr("CTRL+F") );
 //    Gui::Menu::item( menuEdit, Root::Action::EditFindAgain, tr("F3") );
 //    Gui::Menu::item( menuEdit, Root::Action::EditReplace, tr("CTRL+R") );
-	menuEdit->insertSeparator();
+	menuEdit->addSeparator();
 	Gui::Menu::item( menuEdit, this, "Properties...", DoThis::EditProperties, false );
-	menuBar()->insertItem( "&Edit", menuEdit );
+	{ menuEdit->setTitle( "&Edit" ); menuBar()->addMenu( menuEdit ); }
 
 	Gui::Menu* menuProject = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuProject, d_agent, "&New Project...", 
@@ -252,10 +252,10 @@ void AidaCentral::buildMenus()
 		AidaCentralAgent::RenameProject, false );
 	Gui::Menu::item( menuProject, d_agent, "&Duplicate Project...", 
 		AidaCentralAgent::DuplicatePro, false );
-	menuProject->insertSeparator();
+	menuProject->addSeparator();
 
 	Gui::Menu* subImport = new Gui::Menu( menuProject );
-	menuProject->insertItem( "Import", subImport );
+	{ subImport->setTitle( "Import" ); menuProject->addMenu( subImport ); }
 	Gui::Menu::item( subImport, d_agent, "&Project from Sequence...", 
 		AidaCentralAgent::ImportSeq, false );
 	Gui::Menu::item( subImport, d_agent, "&Project from BMRB File...", 
@@ -266,7 +266,7 @@ void AidaCentral::buildMenus()
 		AidaCentralAgent::ImportSeqVals, false );
 
 	Gui::Menu* subExport = new Gui::Menu( menuProject );
-	menuProject->insertItem( "Export", subExport );
+	{ subExport->setTitle( "Export" ); menuProject->addMenu( subExport ); }
 	Gui::Menu::item( subExport, d_agent, "&Mapper File...", 
 		AidaCentralAgent::ExportMapper, false );
 	Gui::Menu::item( subExport, d_agent, "&Sequence...", 
@@ -274,7 +274,7 @@ void AidaCentral::buildMenus()
 	Gui::Menu::item( subExport, d_agent, "&Atom List...", 
 		AidaCentralAgent::ExportAtomList, false );
 
-	menuBar()->insertItem( "&Projects", menuProject );
+	{ menuProject->setTitle( "&Projects" ); menuBar()->addMenu( menuProject ); }
 
 	Gui::Menu* menuTools = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuTools, this, "Open Spectrum...", DoThis::OpenSpectrum, false, Qt::CTRL+Qt::Key_M );
@@ -289,7 +289,7 @@ void AidaCentral::buildMenus()
 	Gui::Menu::item( menuTools, this, "Convert to CARA Spectrum...", DoThis::Convert, false );
 	Gui::Menu::item( menuTools, this, "Convert to EASY Spectrum...", DoThis::Convert2, false );
 	Gui::Menu::item( menuTools, this, "Lua Terminal2...", DoThis::LuaBox, false, Qt::CTRL+Qt::Key_L );
-	menuBar()->insertItem( "&Tools", menuTools );
+	{ menuTools->setTitle( "&Tools" ); menuBar()->addMenu( menuTools ); }
 
 	Gui::Menu* menuSetup = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuSetup, this, "Set Mapping Threshold...", DoThis::MapThreshold, false );
@@ -300,24 +300,24 @@ void AidaCentral::buildMenus()
 	Gui::Menu::item( menuSetup, this, "Preset Show Cross", DoThis::LabelCross, true );
 	// 	1.9.1: macht keinen Sinn mehr
     // Gui::Menu::item( menuSetup, this, "Spectrum width+delta format", DoThis::XeasyN, true );
-	menuSetup->insertSeparator();
+	menuSetup->addSeparator();
 	/*
 	Gui::Menu::item( menuSetup, this, "Enable Collector", DoThis::EnableGc, true );
 	Gui::Menu::item( menuSetup, this, "Collect Garbage", DoThis::GarbageCollect, false, Qt::CTRL+Qt::Key_G );
 	*/
 	Gui::Menu* pop2 = new Gui::Menu( menuSetup );
-	menuSetup->insertItem( "Select Look && Feel", pop2 );
+	{ pop2->setTitle( "Select Look && Feel" ); menuSetup->addMenu( pop2 ); }
 	QStringList keys = QStyleFactory::keys();
 	for( int i = 0; i < keys.size(); i++ )
 	{
 		Gui::Menu::item( pop2, this, keys[i].toLatin1(), 
 			DoThis::ShowStyle, true )->addParam( keys[i].toLatin1().data() );
 	}
-	menuBar()->insertItem( "&Setup", menuSetup );
+	{ menuSetup->setTitle( "&Setup" ); menuBar()->addMenu( menuSetup ); }
 
 	Gui::Menu* menuHelp = new Gui::Menu( menuBar() );
     Gui::Menu::item( menuHelp, this, Root::Action::HelpAbout );
-	menuBar()->insertItem( "&?", menuHelp );
+	{ menuHelp->setTitle( "&?" ); menuBar()->addMenu( menuHelp ); }
 	d_help = menuHelp;
 }
 
@@ -338,11 +338,11 @@ extern void createMonoScope( Root::Agent* a, Spec::Spectrum* s,
 void AidaCentral::openSpectrum(const char *path)
 {
 	QFileInfo info( QFile::decodeName( path ) );
-	AppAgent::setCurrentDir( info.dirPath( true ) );
+	AppAgent::setCurrentDir( info.absolutePath() );
 
 	try
 	{
-		QApplication::setOverrideCursor( Qt::waitCursor );
+		QApplication::setOverrideCursor( Qt::WaitCursor );
 		SpecRef<Spectrum> spec = Factory::createSpectrum( path );
 		if( spec == 0 )
 			Root::ReportToUser::alert( this, "Error opening spectrum",
@@ -427,9 +427,9 @@ void AidaCentral::handle(Root::Message& m )
 			QString str;
 			const Root::MessageLog::Entry& t = 
 				Root::MessageLog::inst()->getEntry( e->getNr() );
-			str.sprintf( "%s from %s", Root::MessageLog::s_pretty[ t.d_kind ],
-				t.d_src.data() );
-			setStatusMessage( str );
+			str = QString::asprintf(  "%s from %s", Root::MessageLog::s_pretty[ t.d_kind ],
+				t.d_src.data()  );
+			setStatusMessage( str.toLatin1().constData() );
 		}
 		m.consume();
     }
@@ -483,8 +483,8 @@ void AidaCentral::handleTest( Action& a )
 		new MonoScope( this, spec );
 	*/
 	QFileInfo info( "test.cara" );
-	AppAgent::setCurrentDir( info.dirPath( true ) );
-	openRepository( info.absFilePath() );
+	AppAgent::setCurrentDir( info.absolutePath() );
+	openRepository( QFile::encodeName( info.absoluteFilePath() ).constData() );
 }
 
 bool AidaCentral::handleSave(bool as) const
@@ -526,10 +526,10 @@ bool AidaCentral::handleSave(bool as) const
 			return false;
 
 		QFileInfo info( fileName );
-		if( info.extension( false ).upper() != "CARA" )
+		if( info.suffix().toUpper() != "CARA" )
 			fileName += ".cara";
 		info.setFile( fileName );
-		fileName = info.absFilePath();
+		fileName = info.absoluteFilePath();
 		if( info.exists() )
 		{
 			if( QMessageBox::warning( getQt(), "Save As",
@@ -537,7 +537,7 @@ bool AidaCentral::handleSave(bool as) const
 				"&OK", "&Cancel" ) != 0 )
 				return false;
 		}
-		AppAgent::setCurrentDir( info.dirPath( true ) );
+		AppAgent::setCurrentDir( info.absolutePath() );
 	}
 
 	try
@@ -595,19 +595,19 @@ void AidaCentral::updateTitle()
 	if( str2.isEmpty() )
 	{
 		str2 = "<Untitled>";
-		str1.sprintf( "%s - %s", CAPTION2, str2.toAscii().data() );
+		str1 = QString::asprintf(  "%s - %s", CAPTION2, str2.toLatin1().data()  );
 	}else
-        str1.sprintf( "%s - %s", AidaApplication::s_appName, str2.toAscii().data() );
+        str1 = QString::asprintf(  "%s - %s", AidaApplication::s_appName, str2.toLatin1().data()  );
 	if( d_app->getRep()->isDirty() )
 		str1 += "*";
-	getQt()->setCaption( str1 );
+	getQt()->setWindowTitle( str1 );
 }
 
 void AidaCentral::openRepository(const char * path)
 {
 	try
 	{
-		QApplication::setOverrideCursor( Qt::waitCursor );
+		QApplication::setOverrideCursor( Qt::WaitCursor );
 		d_app->openRepository( path );
 		d_app->reloadSpecs();
 		updateTitle();
@@ -642,8 +642,8 @@ void AidaCentral::handleFileOpen( Action& a )
 		return;
 
 	QFileInfo info( fileName );
-	fileName = info.absFilePath();
-	AppAgent::setCurrentDir( info.dirPath( true ) );
+	fileName = info.absoluteFilePath();
+	AppAgent::setCurrentDir( info.absolutePath() );
 
 	openRepository( QFile::encodeName( fileName ).constData() );
 }
@@ -675,7 +675,7 @@ void AidaCentral::handleHelpAbout( Action& a )
 	ACTION_ENABLED_IF( a, true );
 
 	QString str;
-	str.sprintf( "<html><body><p>Release: <strong>%s</strong> Date: <strong>%s</strong> </p>"
+	str = QString::asprintf(  "<html><body><p>Release: <strong>%s</strong> Date: <strong>%s</strong> </p>"
 
 		"<p>CARA is an application for the analysis of NMR spectra and computer "
 		"aided resonance assignment developed in the group of Prof. Dr. Kurt "
@@ -712,7 +712,7 @@ void AidaCentral::handleHelpAbout( Action& a )
 		"liable for any claim, damages or other liability, whether in an action of contract, tort or otherwise, "
 		"arising from, out of or in connection with the software or the use or other dealings in the software."
 		"</p></body></html>",
-		AidaApplication::s_release, AidaApplication::s_relDate, AidaApplication::s_copyRightYear );
+		AidaApplication::s_release, AidaApplication::s_relDate, AidaApplication::s_copyRightYear  );
 
     QMessageBox::about( getQt(), CAPTION2, str );
 }
@@ -739,11 +739,11 @@ void AidaCentral::handleNewFromTemplate(Action & a)
 		return;
 
 	QFileInfo info( fileName );
-	AppAgent::setCurrentDir( info.dirPath( true ) );
+	AppAgent::setCurrentDir( info.absolutePath() );
 
 	try
 	{
-		QApplication::setOverrideCursor( Qt::waitCursor );
+		QApplication::setOverrideCursor( Qt::WaitCursor );
 		d_app->newFromTemplate( QFile::encodeName( fileName ).constData() );
 		d_app->reloadSpecs();
 		QApplication::restoreOverrideCursor();
@@ -789,11 +789,11 @@ void AidaCentral::handleOpenPhaser(Action & a)
 		return;
 
 	QFileInfo info( fileName );
-	AppAgent::setCurrentDir( info.dirPath( true ) );
+	AppAgent::setCurrentDir( info.absolutePath() );
 
 	try
 	{
-		QApplication::setOverrideCursor( Qt::waitCursor );
+		QApplication::setOverrideCursor( Qt::WaitCursor );
 		Spectrum* spec = Factory::createSpectrum( QFile::encodeName( fileName ).constData() );
 		if( spec == 0 )
 			Root::ReportToUser::alert( this, "Error opening spectrum",
@@ -818,7 +818,7 @@ void AidaCentral::handleOpenSpecRot(Action & a)
 		return;
 
 	QFileInfo info( fileName );
-	AppAgent::setCurrentDir( info.dirPath( true ) );
+	AppAgent::setCurrentDir( info.absolutePath() );
 
 	try
 	{
@@ -833,20 +833,20 @@ void AidaCentral::handleOpenSpecRot(Action & a)
 		{ 
 			Rotation rot( spec->getDimCount() );	
 			RotateDlg dlg( getQt(), "Original", "View" );
-			dlg.setCaption( "Open MonoScope" );
+			dlg.setWindowTitle( "Open MonoScope" );
 			QString s1, s2;
 			for( Dimension d = 0; d < spec->getDimCount(); d++ )
 			{
 				rot[ d ] = d;
-				s1.sprintf( "%s (%s)", 
+				s1 = QString::asprintf(  "%s (%s)", 
 					spec->getScale( d ).getColor().getIsoLabel(), 
-					spec->getDimName( d ) );
-				s2.sprintf( "%s", RotateDlg::stdLabel( d ) );
-				dlg.addDimension( s1, s2 );
+					spec->getDimName( d )  );
+				s2 = QString::asprintf(  "%s", RotateDlg::stdLabel( d )  );
+				dlg.addDimension( s1.toLatin1().constData(), s2.toLatin1().constData() );
 			}
 			if( !dlg.rotate( rot ) )
 				return;
-			QApplication::setOverrideCursor( Qt::waitCursor );
+			QApplication::setOverrideCursor( Qt::WaitCursor );
 			createMonoScope( this, spec, 0, 0, rot );
 			QApplication::restoreOverrideCursor();
 		}
@@ -867,7 +867,7 @@ void AidaCentral::handleConvert(Action & a)
 		return;
 
 	QFileInfo info( fileName );
-	AppAgent::setCurrentDir( info.dirPath( true ) );
+	AppAgent::setCurrentDir( info.absolutePath() );
 
 	Root::Ref<Spectrum> spec;
     //Root::UInt32 old = FileSpectrum::getMapThreshold();
@@ -899,7 +899,7 @@ void AidaCentral::handleConvert2(Action & a)
 		return;
 
 	QFileInfo info( fileName );
-	AppAgent::setCurrentDir( info.dirPath( true ) );
+	AppAgent::setCurrentDir( info.absolutePath() );
 
 	Root::Ref<Spectrum> spec;
     //Root::UInt32 old = FileSpectrum::getMapThreshold();
@@ -926,9 +926,7 @@ void AidaCentral::handleMapThreshold(Action & a)
 	ACTION_ENABLED_IF( a, true );
 
 	bool ok;
-	int v = QInputDialog::getInteger( "Set Mapping Threshold", 
-		"Enter an upper byte limit (0..2 GB) under which memory mapping is used:", FileSpectrum::getMapThreshold(), 
-		0, s_max, 1, &ok, getQt() );
+	int v = QInputDialog::getInt( getQt(), "Set Mapping Threshold", "Enter an upper byte limit (0..2 GB) under which memory mapping is used:", FileSpectrum::getMapThreshold(), 0, s_max, 1, &ok );
 	if( !ok )
 		return;
 	FileSpectrum::setMapThreshold( v );
@@ -968,7 +966,7 @@ void AidaCentral::handleFlatten(Action & a)
 		return;
 
 	QFileInfo info( fileName );
-	AppAgent::setCurrentDir( info.dirPath( true ) );
+	AppAgent::setCurrentDir( info.absolutePath() );
 
 	Root::Ref<Spectrum> spec;
     //Root::UInt32 old = FileSpectrum::getMapThreshold();
@@ -994,9 +992,7 @@ void AidaCentral::handleLabelOffset(Action & a)
 {
 	ACTION_ENABLED_IF( a, true );
 	bool ok;
-	int v = QInputDialog::getInteger( "Set Label Offset", 
-		"Enter a value in TWIP (1/1440 Inch) or 0:", SpinPointView::s_defaultOff, 
-		0, 999999, 1, &ok, getQt() );
+	int v = QInputDialog::getInt( getQt(), "Set Label Offset", "Enter a value in TWIP (1/1440 Inch) or 0:", SpinPointView::s_defaultOff, 0, 999999, 1, &ok );
 	if( !ok )
 		return;
 	SpinPointView::s_defaultOff = v;
@@ -1007,9 +1003,7 @@ void AidaCentral::handleLabelAngle(Action & a)
 {
 	ACTION_ENABLED_IF( a, true );
 	bool ok;
-	int v = QInputDialog::getInteger( "Set Spin Angle", 
-		"Enter a value between 0 and 359 degree:", SpinPointView::s_defaultAngle, 
-		0, 359, 1, &ok, getQt() );
+	int v = QInputDialog::getInt( getQt(), "Set Spin Angle", "Enter a value between 0 and 359 degree:", SpinPointView::s_defaultAngle, 0, 359, 1, &ok );
 	if( !ok )
 		return;
 	SpinPointView::s_defaultAngle = v;
@@ -1027,7 +1021,7 @@ void AidaCentral::handleLabelCross(Action & a)
 void AidaCentral::handleGarbageCollect(Action & a)
 {
 	ACTION_ENABLED_IF( a, true );
-	QApplication::setOverrideCursor( Qt::waitCursor );
+	QApplication::setOverrideCursor( Qt::WaitCursor );
 	Root::Mem::collect();
 	Engine* lua = Engine::inst();
 	if( lua )
@@ -1040,7 +1034,7 @@ void AidaCentral::handleEnableGc(Action & a)
 {
 	ACTION_CHECKED_IF( a, true, s_gcEnabled );
 	
-	QApplication::setOverrideCursor( Qt::waitCursor );
+	QApplication::setOverrideCursor( Qt::WaitCursor );
 	if( s_gcEnabled )
 		Root::Mem::disableGc();
 	else
@@ -1078,7 +1072,7 @@ void AidaCentral::handleXeasyN(Action & a)
 	g_useXeasyN = !g_useXeasyN;
 	try
 	{
-		QApplication::setOverrideCursor( Qt::waitCursor );
+		QApplication::setOverrideCursor( Qt::WaitCursor );
 		d_app->getRep()->reloadSpecs();
 		QApplication::restoreOverrideCursor();
 	}catch( Root::Exception& e )
@@ -1100,11 +1094,11 @@ void AidaCentral::handleOpenSitar(Action & a)
 		return;
 
 	QFileInfo info( fileName );
-	AppAgent::setCurrentDir( info.dirPath( true ) );
+	AppAgent::setCurrentDir( info.absolutePath() );
 
 	try
 	{
-		QApplication::setOverrideCursor( Qt::waitCursor );
+		QApplication::setOverrideCursor( Qt::WaitCursor );
 		SpecRef<Spectrum> spec = Factory::createSpectrum( QFile::encodeName( fileName ).constData() );
 		if( spec == 0 )
 			Root::ReportToUser::alert( this, "Error opening spectrum",

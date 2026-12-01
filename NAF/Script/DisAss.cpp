@@ -747,7 +747,7 @@ QString DisAss::formatFunc(const DisAss::Function & f, int level) const
     QString res;
 	QTextStream out( &res );
     if( level == 0 )
-        out << tr("-- Disassembled binary Lua file; line numbers not corresponding to debug information") << endl;
+        out << tr("-- Disassembled binary Lua file; line numbers not corresponding to debug information") << Qt::endl;
     else
     {
         QStringList params;
@@ -765,18 +765,18 @@ QString DisAss::formatFunc(const DisAss::Function & f, int level) const
         out << _tab(level-1) << tr("function F%2 (%1) ").arg(params.join(QChar(',') ) ).arg( f.d_nr );
         if( d_useNames )
             out << tr("-- ") << ( ( f.d_name.isEmpty() ) ? tr("<anonymous>") :
-                                                          QString::fromLatin1( f.d_name ) ) << endl;
+                                                          QString::fromLatin1( f.d_name ) ) << Qt::endl;
         else
-            out << endl;
+            out << Qt::endl;
     }
     for( int pc = 0; pc < f.d_code.size(); pc++ )
         out << _tab(level) << formatOp( f, pc ) << ( ( f.d_codeLines.isEmpty() ) ?
-                   QString() : tr("  -- line %1").arg( f.d_codeLines[pc]) ) << endl;
+                   QString() : tr("  -- line %1").arg( f.d_codeLines[pc]) ) << Qt::endl;
     foreach( const Function& sub, f.d_funcs )
-        out << formatFunc( sub, level + 1 ) << endl;
+        out << formatFunc( sub, level + 1 ) << Qt::endl;
 
     if( level!= 0 )
-        out << _tab(level-1) << tr("end") << endl;
+        out << _tab(level-1) << tr("end") << Qt::endl;
     return res;
 }
 

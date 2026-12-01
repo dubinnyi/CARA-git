@@ -28,7 +28,7 @@
 #include <Gui/ListView.h>
 #include <QDialog>
 class QWidget;
-class Q3ComboBox;
+class QComboBox;
 class QCheckBox;
 
 namespace Spec
@@ -166,9 +166,9 @@ namespace Spec
 		Q_OBJECT
 	public:
 		Repository* d_rep;
-		Q3ComboBox* d_lx;
-		Q3ComboBox* d_ly;
-		Q3ComboBox* d_z;
+		QComboBox* d_lx;
+		QComboBox* d_ly;
+		QComboBox* d_z;
 		QCheckBox* d_r;
 		SpectrumType* d_st;
 		Dimension d_x, d_y;

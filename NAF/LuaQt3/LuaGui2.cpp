@@ -105,12 +105,12 @@ static int createRadioButton(lua_State * L)
 
 static int createScrollView(lua_State * L)
 {
-	LUAQT_IMPLEMENT_CREATE( LuaScrollView2, Q3ScrollView );
+	LUAQT_IMPLEMENT_CREATE( LuaScrollView2, LuaScrollView2 );
 }
 
 static int createTextView(lua_State * L)
 {
-	LUAQT_IMPLEMENT_CREATE( Q3TextBrowser, Q3TextBrowser );
+	LUAQT_IMPLEMENT_CREATE( LuaTextView2, LuaTextView2 );
 }
 
 static int createSplitter(lua_State * L)
@@ -120,17 +120,17 @@ static int createSplitter(lua_State * L)
 
 static int createWidgetStack(lua_State * L)
 {
-	LUAQT_IMPLEMENT_CREATE( Q3WidgetStack, Q3WidgetStack );
+	LUAQT_IMPLEMENT_CREATE( LuaWidgetStack2, LuaWidgetStack2 );
 }
 
 static int createMultiLineEdit(lua_State * L)
 {
-	LUAQT_IMPLEMENT_CREATE( LuaMultiLineEdit2, Q3MultiLineEdit );
+	LUAQT_IMPLEMENT_CREATE( LuaMultiLineEdit2, LuaMultiLineEdit2 );
 }
 
 static int createFrame(lua_State * L)
 {
-	LUAQT_IMPLEMENT_CREATE( Q3Frame, Q3Frame );
+	LUAQT_IMPLEMENT_CREATE( LuaFrame2, LuaFrame2 );
 }
 
 static int getCursorPos(lua_State * L)
@@ -152,8 +152,8 @@ static int createGroupBox(lua_State * L)
 	int col = 1;
 	if( lua_gettop(L) > 2 )
 		col = luaL_checknumber( L, 3 );
-	QtObject<Q3GroupBox>::create( L, 
-		new Q3GroupBox( col, Qt::Horizontal, str, parent ) );
+	QtObject<LuaGroupBox2>::create( L, 
+		new LuaGroupBox2( col, Qt::Horizontal, str, parent ) );
 	return 1;
 }
 
@@ -168,11 +168,11 @@ static int createButtonGroup(lua_State * L)
 	int col = 1;
 	if( lua_gettop(L) > 2 )
 		col = luaL_checknumber( L, 3 );
-	Q3ButtonGroup* w = new LuaButtonGroup2( parent );
-	w->setTitle( str );
+	LuaButtonGroup2* w = new LuaButtonGroup2( parent );
+	w->QGroupBox::setTitle( str );
 	w->setColumns( col );
 	w->setOrientation( Qt::Horizontal );
-	QtObject<Q3ButtonGroup>::create( L, w );
+	QtObject<LuaButtonGroup2>::create( L, w );
 	return 1;
 }
 
@@ -185,10 +185,10 @@ static int createGrid(lua_State * L)
 	int n = luaL_checknumber( L, 2 );
 	if( lua_gettop(L) > 2 )
 		verti = lua_toboolean( L, 3 );
-	Q3Grid* w = new Q3Grid( n, 
-		(verti)?Qt::Vertical:Qt::Horizontal, parent, "",
-			(parent)?Qt::Widget:Qt::WDestructiveClose );
-	QtObject<Q3Grid>::create( L, w );
+	LuaGrid2* w = new LuaGrid2( n,
+		(verti)?Qt::Vertical:Qt::Horizontal, parent );
+	if( !parent ) w->setAttribute( Qt::WA_DeleteOnClose );
+	QtObject<LuaGrid2>::create( L, w );
 	return 1;
 }
 
@@ -204,12 +204,12 @@ static int createLabel(lua_State * L)
 
 static int createHBox(lua_State * L)
 {
-	LUAQT_IMPLEMENT_CREATE( Q3HBox, Q3HBox );
+	LUAQT_IMPLEMENT_CREATE( LuaHBox2, LuaHBox2 );
 }
 
 static int createVBox(lua_State * L)
 {
-	LUAQT_IMPLEMENT_CREATE( Q3VBox, Q3VBox );
+	LUAQT_IMPLEMENT_CREATE( LuaVBox2, LuaVBox2 );
 }
 
 static int createPopupMenu(lua_State * L)
@@ -339,7 +339,7 @@ static void initFrameStyle( lua_State * L)
 	lua_rawset( L, t );
 
 	lua_pushstring( L, "PopupPanel" );
-	lua_pushnumber( L, QFrame::PopupPanel );
+	lua_pushnumber( L, QFrame::StyledPanel );
 	lua_rawset( L, t );
 
 	lua_pushstring( L, "WinPanel" );
@@ -403,11 +403,11 @@ static void initTabWidget( lua_State * L)
 	const int t = lua_gettop( L );
 
 	lua_pushstring( L, "Top" );
-	lua_pushnumber( L, QTabWidget::Top );
+	lua_pushnumber( L, QTabWidget::North );
 	lua_rawset( L, t );
 
 	lua_pushstring( L, "Bottom" );
-	lua_pushnumber( L, QTabWidget::Bottom );
+	lua_pushnumber( L, QTabWidget::South );
 	lua_rawset( L, t );
 
 	lua_pop(L, 1);

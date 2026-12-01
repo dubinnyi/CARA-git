@@ -20,7 +20,7 @@
 
 #include "Image.h"
 #include <qimage.h>
-#include <qmatrix.h> 
+#include <QTransform> 
 using namespace Lexi;
 
 static const int ConversionFlags = Qt::ColorOnly | Qt::AvoidDither;

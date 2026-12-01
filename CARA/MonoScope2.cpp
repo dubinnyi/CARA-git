@@ -277,7 +277,7 @@ void MonoScope2::init()
 	sliceDock->setVisible( false );
 	d_depthPane = new QWidget( sliceDock );
 	QHBoxLayout* box = new QHBoxLayout( d_depthPane );
-	box->setMargin( 0 );
+	box->setContentsMargins( 0, 0, 0, 0 );
 	box->setSpacing( 2 );
 	sliceDock->setWidget( d_depthPane );
 	getQt()->addDockWidget( Qt::RightDockWidgetArea, sliceDock );
@@ -355,8 +355,8 @@ MonoScope2::~MonoScope2()
 void MonoScope2::updateCaption()
 {
 	QString str;
-	str.sprintf( "MonoScope - %s", d_agent->getMainSpec()->getName() );
-	getQt()->setCaption( str );
+	str = QString::asprintf(  "MonoScope - %s", d_agent->getMainSpec()->getName()  );
+	getQt()->setWindowTitle( str );
 }
 
 void MonoScope2::buildMenus()
@@ -365,14 +365,14 @@ void MonoScope2::buildMenus()
     Gui::Menu::item( menuFile, this, Root::Action::FileSave, Qt::CTRL+Qt::Key_S );
 	Gui::Menu::item( menuFile, d_agent, "Print Preview...", 
 		MonoScopeAgent::CreateReport, false, Qt::CTRL+Qt::Key_P );
-	menuFile->insertSeparator();
+	menuFile->addSeparator();
     Gui::Menu::item( menuFile, this, Root::Action::WindowClose, Qt::CTRL+Qt::Key_W );
-	menuBar()->insertItem( "&File", menuFile );
+	{ menuFile->setTitle( "&File" ); menuBar()->addMenu( menuFile ); }
 
 	Gui::Menu* menuEdit = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuEdit, this, Root::Action::EditUndo, Qt::CTRL+Qt::Key_Z );
 	Gui::Menu::item( menuEdit, this, Root::Action::EditRedo, Qt::CTRL+Qt::Key_Y );
-	menuBar()->insertItem( "&Edit", menuEdit );
+	{ menuEdit->setTitle( "&Edit" ); menuBar()->addMenu( menuEdit ); }
 
 	Gui::Menu* menuView = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuView, d_agent, "Backward", 
@@ -383,7 +383,7 @@ void MonoScope2::buildMenus()
 		MonoScopeAgent::FitWindow, false, Qt::Key_Home );
 	Gui::Menu::item( menuView, d_agent, "Goto...", 
 		MonoScopeAgent::Goto, false );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, d_agent, "Show Contour", 
 		MonoScopeAgent::ShowContour, true );
 	Gui::Menu::item( menuView, d_agent, "Show Intensity", 
@@ -392,28 +392,28 @@ void MonoScope2::buildMenus()
 		MonoScopeAgent::AutoContour, true );
 	Gui::Menu::item( menuView, d_agent, "Set Contour Parameters...", 
 		MonoScopeAgent::ContourParams, false );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, d_agent, "Set Resolution...", 
 		MonoScopeAgent::SetResolution, false );
 	Gui::Menu::item( menuView, d_agent, "Show Low Resolution", 
 		MonoScopeAgent::ShowLowRes, true );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, d_agent, "Forward Plane", 
-		MonoScopeAgent::ForwardPlane, false, Qt::SHIFT+Qt::Key_Next  );
+		MonoScopeAgent::ForwardPlane, false, Qt::SHIFT+Qt::Key_PageDown  );
 	Gui::Menu::item( menuView, d_agent, "Backward Plane", 
-		MonoScopeAgent::BackwardPlane, false, Qt::SHIFT+Qt::Key_Prior );
-	menuView->insertSeparator();
+		MonoScopeAgent::BackwardPlane, false, Qt::SHIFT+Qt::Key_PageUp );
+	menuView->addSeparator();
 	// Gui::Menu::item( menuView, d_agent, "Show Slices", ShowSlices, true );
 	Gui::Menu::item( menuView, d_agent, "Show List", ShowList, true );
 	Gui::Menu::item( menuView, d_agent, "Show Folded", 
 		MonoScopeAgent::ShowFolded, true );
 	Gui::Menu::item( menuView, d_agent, "Detect Maximum Amplitudes...", 
 		MonoScopeAgent::CalcMaximum, true, Qt::CTRL+Qt::Key_T );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, d_agent, "Center to Peak", 
 		MonoScopeAgent::AutoCenter, true );
 	Gui::Menu* sub = new Gui::Menu( menuBar() );
-	menuView->insertItem( "Show Labels", sub );
+	{ sub->setTitle( "Show Labels" ); menuView->addMenu( sub ); }
 	short i;
 	for( i = PeakPlaneView::NONE; i < PeakPlaneView::END; i++ )
 	{
@@ -426,7 +426,7 @@ void MonoScope2::buildMenus()
 		MonoScopeAgent::CursorSync, true );
 	Gui::Menu::item( menuView, d_agent, "Sync to Depth", 
 		MonoScopeAgent::SyncDepth, true );
-	menuBar()->insertItem( "&View", menuView );
+	{ menuView->setTitle( "&View" ); menuBar()->addMenu( menuView ); }
 
 	Gui::Menu* menuOverlay = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuOverlay, d_agent, "Set Layer &Count...", 
@@ -445,7 +445,7 @@ void MonoScope2::buildMenus()
 		MonoScopeAgent::SetNegColor, false );
 	Gui::Menu::item( menuOverlay, d_agent, "&Make Colors Persistent", 
 		MonoScope2::SaveColors, false );
-	menuBar()->insertItem( "&Overlay", menuOverlay );
+	{ menuOverlay->setTitle( "&Overlay" ); menuBar()->addMenu( menuOverlay ); }
 
 	Gui::Menu* menuSpec = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuSpec, d_agent, "&Map to Type...", 
@@ -454,26 +454,26 @@ void MonoScope2::buildMenus()
 		MonoScopeAgent::SpecCalibrate, false );
 	Gui::Menu::item( menuSpec, d_agent, "Export CARA Spectrum...", ExportCaraSpec, false );
 	Gui::Menu::item( menuSpec, d_agent, "Export EASY Spectrum...", ExportEasySpec, false );
-	menuSpec->insertSeparator();
-	menuSpec->insertItem( "Select Spectrum", d_agent->getPopSpec() );
+	menuSpec->addSeparator();
+	{ d_agent->getPopSpec()->setTitle( "Select Spectrum" ); menuSpec->addMenu( d_agent->getPopSpec() ); }
 	Gui::Menu::item( menuSpec, d_agent, "&Next Spectrum", 
 		MonoScope2::NextSpec, false, Qt::CTRL+Qt::Key_2 );
 	Gui::Menu::item( menuSpec, d_agent, "&Previous Spectrum", 
 		MonoScope2::PrevSpec, false, Qt::CTRL+Qt::Key_1 );
 	Gui::Menu::item( menuSpec, d_agent, "&Setup Batch List...", 
 		MonoScope2::SetupBatch, false );
-	menuBar()->insertItem( "&Spectrum", menuSpec );
+	{ menuSpec->setTitle( "&Spectrum" ); menuBar()->addMenu( menuSpec ); }
 
 	Gui::Menu* menuPeaks = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuPeaks, this, "&New Peaklist", NewPeaklist, false );
 	Gui::Menu::item( menuPeaks, this, "&Open Peaklist...", OpenPeaklist, false );
-	menuPeaks->insertItem( "Select Peaklist", d_agent->getPopHisto() );
+	{ d_agent->getPopHisto()->setTitle( "Select Peaklist" ); menuPeaks->addMenu( d_agent->getPopHisto() ); }
 	Gui::Menu::item( menuPeaks, this, "&Add to Repository...", SavePeaklist, false );
-	menuPeaks->insertSeparator();
+	menuPeaks->addSeparator();
 	Gui::Menu::item( menuPeaks, this, "&Import Peaklist...", ImportPeaklist, false );
 	Gui::Menu::item( menuPeaks, this, "&Export Peaklist...", ExportPeaklist, false );
 	Gui::Menu::item( menuPeaks, this, "Export Integration &Table...", ExportIntegTable, false );
-	menuPeaks->insertSeparator();
+	menuPeaks->addSeparator();
 	Gui::Menu::item( menuPeaks, d_agent, "Rotate Peaklist...", 
 		MonoScopeAgent::PeakRotate, false );
 	Gui::Menu::item( menuPeaks, d_agent, "Map to Spectrum...", 
@@ -483,10 +483,10 @@ void MonoScope2::buildMenus()
 	Gui::Menu::item( menuPeaks, d_agent, "Report degenerate peaks...", 
 		MonoScope2::CheckPeakDoubles, false ); 
 	Gui::Menu::item( menuPeaks, this, "Set Peaklist Owner...", AdaptHome, false ); 
-	menuPeaks->insertSeparator();
+	menuPeaks->addSeparator();
 	Gui::Menu::item( menuPeaks, this, "Import Alias Shifts...", ImportAlias, false ); 
 	Gui::Menu::item( menuPeaks, this, "Import Spin Links...", ImportLinks, false ); 
-	menuPeaks->insertSeparator();
+	menuPeaks->addSeparator();
 	Gui::Menu::item( menuPeaks, d_agent, "&Pick Peak", 
 		MonoScopeAgent::PickPeak, false );
 	Gui::Menu::item( menuPeaks, d_agent, "&Move Peak", 
@@ -503,7 +503,7 @@ void MonoScope2::buildMenus()
 		MonoScopeAgent::SetColor, false );
 	Gui::Menu::item( menuPeaks, d_agent, "&Edit Attributes...", 
 		MonoScopeAgent::EditAtts, false, Qt::CTRL+Qt::Key_Return );
-	menuBar()->insertItem( "&Peaks", menuPeaks );
+	{ menuPeaks->setTitle( "&Peaks" ); menuBar()->addMenu( menuPeaks ); }
 
 	Gui::Menu* menuSlices = new Gui::Menu( menuBar() );
  	Gui::Menu::item( menuSlices, d_agent, "Set Bounds...", 
@@ -514,7 +514,7 @@ void MonoScope2::buildMenus()
 		MonoScopeAgent::PickBoundsSym, false );
  	Gui::Menu::item( menuSlices, d_agent, "Auto Scale", 
 		MonoScopeAgent::SliceAutoScale, true, Qt::CTRL+Qt::Key_A );
-	menuBar()->insertItem( "&Slices", menuSlices );
+	{ menuSlices->setTitle( "&Slices" ); menuBar()->addMenu( menuSlices ); }
 
 	Gui::Menu* menuInt = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuInt, d_agent, "&Tune Peak Model...", 
@@ -527,30 +527,30 @@ void MonoScope2::buildMenus()
 		MonoScopeAgent::BatchIntegrate, false );
 	Gui::Menu::item( menuInt, d_agent, "&Show Peak Curve...", 
 		MonoScopeAgent::PeakCurve, false, Qt::CTRL+Qt::Key_K );
-	menuInt->insertSeparator();
+	menuInt->addSeparator();
 	Gui::Menu::item( menuInt, d_agent, "Show Backcalculation", 
 		MonoScopeAgent::ShowBackCalc, true, Qt::CTRL+Qt::Key_B );
 	Gui::Menu::item( menuInt, d_agent, "Exact Calculation", 
 		MonoScopeAgent::ExactBackCalc, true, Qt::CTRL+Qt::Key_E );
 	Gui::Menu::item( menuInt, d_agent, "Show Difference", 
 		MonoScopeAgent::ShowDiff, true, Qt::CTRL+Qt::Key_D );
-	menuInt->insertSeparator();
+	menuInt->addSeparator();
 	Gui::Menu::item( menuInt, d_agent, "Show Base Width", 
 		MonoScopeAgent::ShowBaseWidth, true, Qt::CTRL+Qt::Key_H );
 	Gui::Menu::item( menuInt, d_agent, "Show Peak Model", 
 		MonoScopeAgent::ShowModel, true, Qt::CTRL+Qt::Key_L );
 	sub = new Gui::Menu( menuBar() );
-	menuInt->insertItem( "Integration Method", sub );
+	{ sub->setTitle( "Integration Method" ); menuInt->addMenu( sub ); }
 	for( i = PeakList::LinEq; i < PeakList::MAX_IntegrationMethod; i++ )
 	{
 		Gui::Menu::item( sub, d_agent, PeakList::integrationMethodName[ i ], 
 			MonoScopeAgent::SetIntMeth, true )->addParam( i );
 	}
-	menuBar()->insertItem( "&Integrator", menuInt );
+	{ menuInt->setTitle( "&Integrator" ); menuBar()->addMenu( menuInt ); }
 
 	Gui::Menu* menuHelp = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuHelp, this, Root::Action::HelpAbout );
-	menuBar()->insertItem( "&?", menuHelp );
+	{ menuHelp->setTitle( "&?" ); menuBar()->addMenu( menuHelp ); }
 
 }
 
@@ -720,7 +720,7 @@ bool MonoScope2::askToCloseWindow() const
 	{
 		return ( QMessageBox::warning( getQt(), "About to close peaklist",
 			"There are unsaved peaklists. Do you want to close MonoScope without saving?",
-			"&OK", "&Cancel", QString::null, 1, 1 ) == 0 );
+			"&OK", "&Cancel", QString(), 1, 1 ) == 0 );
 	}else
 	{
 		switch( QMessageBox::warning( getQt(), "About to close peaklist",
@@ -760,7 +760,7 @@ bool MonoScope2::handleSave(bool xp) const
 
 		QFileInfo info( fileName );
 
-		if( info.extension( false ).upper() != "PEAKS" )
+		if( info.suffix().toUpper() != "PEAKS" )
 			fileName += ".peaks";
 		info.setFile( fileName );
 		if( info.exists() )
@@ -770,7 +770,7 @@ bool MonoScope2::handleSave(bool xp) const
 				"&OK", "&Cancel" ) != 0 )
 				return false;
 		}
-		Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+		Root::AppAgent::setCurrentDir( info.absolutePath() );
 		try
 		{
 			Root::Ref<PointSet> ps = Factory::createEasyPeakList( 
@@ -783,9 +783,7 @@ bool MonoScope2::handleSave(bool xp) const
 	}else
 	{
 		bool ok;
-		QString res = QInputDialog::getText( "Name Peaklist", 
-			"Please enter a unique short name:", QLineEdit::Normal, 
-			d_agent->getPeaklist()->getName().c_str(), &ok, getQt() );
+		QString res = QInputDialog::getText( getQt(), "Name Peaklist", "Please enter a unique short name:", QLineEdit::Normal, d_agent->getPeaklist()->getName().c_str(), &ok );
 		if( !ok )
 			return false;
 		assert( d_agent->getPro() != 0 );
@@ -906,10 +904,8 @@ void MonoScope2::handleGotoPeak(Action & a)
 	Root::Index id;
 	if( a.getParam( 0 ).isNull() )
 	{
-		bool ok	= FALSE;
-		id	= QInputDialog::getInteger( "Goto Peak", 
-			"Please	enter peak id:", 
-			0, -999999, 999999, 1, &ok, getQt() );
+		bool ok	= false;
+		id	= QInputDialog::getInt( getQt(), "Goto Peak", "Please	enter peak id:", 0, -999999, 999999, 1, &ok );
 		if( !ok )
 			return;
 	}else
@@ -952,7 +948,7 @@ void MonoScope2::handleExportIntegTable(Action & a)
 			"&OK", "&Cancel" ) != 0 )
 			return;
 	}
-	Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+	Root::AppAgent::setCurrentDir( info.absolutePath() );
 	d_agent->getPro()->saveIntegTable( d_agent->getPeaklist(), fileName );
 }
 
@@ -1031,7 +1027,7 @@ void MonoScope2::handleAdaptHome(Action & a)
 
 	if( QMessageBox::warning( getQt(), "Set Peaklist Owner", 
 		"Do you really want this spectrum own the current peaklist?", 
-		"&OK", "&Cancel", QString::null, 1, 1 ) != 0 )		
+		"&OK", "&Cancel", QString(), 1, 1 ) != 0 )		
 		return;	// Cancel
 	if( !pl->setHome( d_agent->getSpec() ) )
 		QMessageBox::critical( getQt(), "Set Peaklist Owner", 
@@ -1113,9 +1109,9 @@ void MonoScope2::handleCheckPeakDoubles(Action & a)
 	PeakList::SelectionSet res = pl->findDoubles( spec );
 
 	QString str;
-	str.sprintf( "Peaklist %s contains the following groups of degenerate peaks "
+	str = QString::asprintf(  "Peaklist %s contains the following groups of degenerate peaks "
 		"in spectrum %s (one group per line):\n",
-		pl->getName().c_str(), spec->getName() );
+		pl->getName().c_str(), spec->getName()  );
 	PeakList::SelectionSet::const_iterator j;
 	PeakList::Selection::const_iterator k;
 	for( j = res.begin(); j != res.end(); ++j )
@@ -1130,8 +1126,8 @@ void MonoScope2::handleCheckPeakDoubles(Action & a)
 	if( !res.empty() )
 	{
 		Root::MessageLog::inst()->warning( "Report Degenerate Peaks", str );
-		str.sprintf( "The peaklist contains %d degenerate peaks. "
-			"Check message log for details.", res.size() );
+		str = QString::asprintf(  "The peaklist contains %d degenerate peaks. "
+			"Check message log for details.", res.size()  );
 		QMessageBox::information( getQt(), "Report Degenerate Peaks", str, "&OK" );
 	}else
 		QMessageBox::information( getQt(), "Report Degenerate Peaks", 
@@ -1159,9 +1155,7 @@ void MonoScope2::handleSetColor(Action & a)
 	Peak* p = d_agent->getPeaklist()->getPeak( d_list->getSelected() );
 
 	bool ok;
-	int res = QInputDialog::getInteger( "Set Color", 
-		"Please enter a valid color code:", 
-		p->getColor(), 0, 255, 1, &ok, getQt() );
+	int res = QInputDialog::getInt( getQt(), "Set Color", "Please enter a valid color code:", p->getColor(), 0, 255, 1, &ok );
 	if( !ok )
 		return;
 	d_agent->getPeaklist()->setColor( p, res );	// TODO: undo
@@ -1295,10 +1289,8 @@ void MonoScope2::handleSetLabel(Action & a)
 
 	Peak* p = d_agent->getPeaklist()->getPeak( d_list->getSelected() );
 
-	bool ok	= FALSE;
-	QString res	= QInputDialog::getText( "Force Peak Label", 
-		"Please	enter a label:", QLineEdit::Normal, 
-		p->getTag().c_str(), &ok, getQt() );
+	bool ok	= false;
+	QString res	= QInputDialog::getText( getQt(), "Force Peak Label", "Please	enter a label:", QLineEdit::Normal, p->getTag().c_str(), &ok );
 	if( !ok )
 		return;
 	d_agent->getPeaklist()->setTag( p, res.latin1() );	// TODO: undo
@@ -1366,7 +1358,7 @@ void MonoScope2::handleExportTable(Action & a)
 
 	QFileInfo info( fileName );
 
-	if( info.extension( false ).upper() != "TXT" )
+	if( info.suffix().toUpper() != "TXT" )
 		fileName += ".txt";
 	info.setFile( fileName );
 	if( info.exists() )
@@ -1376,7 +1368,7 @@ void MonoScope2::handleExportTable(Action & a)
 			"&OK", "&Cancel" ) != 0 )
 			return;
 	}
-	Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+	Root::AppAgent::setCurrentDir( info.absolutePath() );
 	d_list->saveTable( fileName );
 }
 

@@ -34,8 +34,8 @@ PeakBatchCurve::PeakBatchCurve(PeakList* l, Peak* p, Project* pro ):
 	assert( l );
 	setFixedSize( 600, 400 ); // RISK
 	QString str;
-	str.sprintf( "Peak %d in %s", p->getId(), l->getName().data() );
-	setCaption( str );
+	str = QString::asprintf( "Peak %d in %s", p->getId(), l->getName().data() );
+	setWindowTitle( str );
 
 	const PeakList::SpecList& specs = l->getSpecs();
 	d_vals.assign( specs.size(), 0 );
@@ -66,10 +66,11 @@ PeakBatchCurve::PeakBatchCurve(PeakList* l, Peak* p, Project* pro ):
 		if( pro )
 			s = pro->getSpec( specs[ i ] );
 		if( s )
-			str.sprintf( "Vol. %.0f Spec. %d: %s", d_vals[ i ], specs[ i ], s->getName() );
+			str = QString::asprintf( "Vol. %.0f Spec. %d: %s", d_vals[ i ], specs[ i ], s->getName() );
 		else
-			str.sprintf( "Vol. %.0f Spec. %d", d_vals[ i ], specs[ i ] );
-		QToolTip::add( this, r, str );
+			str = QString::asprintf( "Vol. %.0f Spec. %d", d_vals[ i ], specs[ i ] );
+		// QToolTip::add removed in Qt 5/6
+		Q_UNUSED( r ); setToolTip( str );
 	}
 }
 

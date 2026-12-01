@@ -79,7 +79,7 @@ Root::Ref<Spectrum> SpecSelectDlg::select(Project * pro, Spectrum *likeThis)
             item->setText(2, QString::number( spec->getId() ) );
             item->setText(3, QString::number( spec->getDimCount() ) );
         }
-        d_list->sortByColumn(0);
+        d_list->sortByColumn( 0, Qt::AscendingOrder );
     }else
     {
         for( Dimension d = 0; d < likeThis->getDimCount(); d++ )
@@ -106,7 +106,7 @@ Root::Ref<Spectrum> SpecSelectDlg::select(Project * pro, Spectrum *likeThis)
                 item->setData( 0, Qt::UserRole, QVariant::fromValue( spec ) );
             }
         }
-        d_list->sortByColumn(0);
+        d_list->sortByColumn( 0, Qt::AscendingOrder );
     }
     for( int i = 0; i < d_list->columnCount(); i++ )
         d_list->resizeColumnToContents( i );
@@ -139,10 +139,10 @@ void SpecSelectDlg::onRotate()
     dlg.setWindowTitle( tr("Rotate '%1'").arg( spec->getName() ) );
     for( Dimension d = 0; d < spec->getDimCount(); d++ )
     {
-        dlg.addDimension( (!d_likeThis.isNull())?tr("%1 (%2)").arg( d_likeThis->getScale( d ).getColor().getIsoLabel() ).
-                                                arg( d_likeThis->getLabel( d ) ):QString(),
+        dlg.addDimension( ( (!d_likeThis.isNull())?tr("%1 (%2)").arg( d_likeThis->getScale( d ).getColor().getIsoLabel() ).
+                                                arg( d_likeThis->getLabel( d ) ):QString() ).toLatin1().constData(),
                           tr("%1 (%2)").arg( spec->getScale( d ).getColor().getIsoLabel() ).
-                          arg( spec->getLabel( d ) ) );
+                          arg( spec->getLabel( d ) ).toLatin1().constData() );
     }
     if( dlg.rotate( rot ) )
     {

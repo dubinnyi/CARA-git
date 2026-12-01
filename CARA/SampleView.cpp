@@ -179,10 +179,10 @@ Gui::Menu* SampleView::createPopup()
 	Gui::Menu::item( pop,  "Add Sample...", AddSample, false );
 	Gui::Menu::item( pop,  "Rename Sample...", RenameSample, false );
 	Gui::Menu::item( pop,  "Remove Sample...", RemoveSample, false );
-	pop->insertSeparator();
+	pop->addSeparator();
 	Gui::Menu::item( pop,  "Add Range...", AddRange, false );
 	Gui::Menu::item( pop,  "Remove Range", RemoveRange, false );
-	pop->insertSeparator();
+	pop->addSeparator();
 	Gui::Menu::item( pop,  "Edit Attributes...", EditAtts, false );
 	Gui::Menu::item( pop,  "Open Object Table...", ShowTable, false );
 	return pop;
@@ -291,11 +291,10 @@ void SampleView::handleAddSample(Root::Action & a)
 	ACTION_ENABLED_IF( a, true );
 
 	bool ok;
-	QString res = QInputDialog::getText( "New Sample", 
-		"Please select a name:", QLineEdit::Normal, "", &ok, this );
+	QString res = QInputDialog::getText( this, "New Sample", "Please select a name:", QLineEdit::Normal, "", &ok );
 	if( !ok )
 		return;
-	res = res.stripWhiteSpace();
+	res = res.trimmed();
 
 	const Project::SampleMap& sm = d_pro->getSamples();
 	Project::SampleMap::const_iterator p;
@@ -319,12 +318,10 @@ void SampleView::handleRenameSample(Root::Action & a)
 	ACTION_ENABLED_IF( a, item );
 
 	bool ok;
-	QString res = QInputDialog::getText( "Rename Sample", 
-		"Please choose a name:", QLineEdit::Normal, 
-		item->d_samp->getName(), &ok, this );
+	QString res = QInputDialog::getText( this, "Rename Sample", "Please choose a name:", QLineEdit::Normal, item->d_samp->getName(), &ok );
 	if( !ok )
 		return;
-	res = res.stripWhiteSpace();
+	res = res.trimmed();
 	item->d_samp->setName( res.toLatin1() );
 }
 
@@ -362,8 +359,8 @@ void SampleView::handleAddRange(Root::Action & a)
 	QString str;
 	for( r = sm.begin(); r != sm.end(); ++r )
 	{
-		str.sprintf( "%d/%s:%s%d", (*r).first, (*r).second->getChain().data(),
-			(*r).second->getType()->getLetter().data(), (*r).second->getNr() );
+		str = QString::asprintf(  "%d/%s:%s%d", (*r).first, (*r).second->getChain().data(),
+			(*r).second->getType()->getLetter().data(), (*r).second->getNr()  );
 		_from.addItem( str, (*r).first );
 		_to.addItem( str, (*r).first );
 	}

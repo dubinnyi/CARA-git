@@ -30,7 +30,7 @@
 #include <Gui/Menu.h>
 #include <Gui/ListView.h>
 
-class Q3ComboBox;
+class QComboBox;
 
 namespace Spec
 {
@@ -109,8 +109,8 @@ namespace Spec
 		Root::Ptr<SystemScopeAgent2> d_agent;
 		Gui::ListView* d_spins;
 		Gui::ListView* d_bonds;
-		Q3ComboBox* d_sysSelector;
-		Q3ComboBox* d_typeSelector;
+		QComboBox* d_sysSelector;
+		QComboBox* d_typeSelector;
 		Root::Ref<SpinSystem> d_curSystem;
 		Root::Ref<ResidueType> d_curType;
 		Root::Ref<Lexi::Glyph> d_orthoBox;

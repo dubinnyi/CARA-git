@@ -26,7 +26,7 @@ Exception::Exception()
 
 }
 
-Exception::~Exception() throw()
+Exception::~Exception() noexcept
 {
 
 }

@@ -172,7 +172,7 @@ Gui::Menu* SpinLinkListView::createPopup()
 	Gui::Menu* pop = new Gui::Menu();
 	Gui::Menu::item( pop, "Create Link...", Create, false );
 	Gui::Menu::item( pop, "Delete Link", Delete, false );
-	pop->insertSeparator();
+	pop->addSeparator();
 	Gui::Menu::item( pop, "Edit Attributes...", EditAtts, false );
 	Gui::Menu::item( pop, "Open Object Table...", ShowTable, false );
 	return pop;

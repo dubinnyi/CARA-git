@@ -28,7 +28,7 @@ static Location s_loc;
 QByteArray  Conformer::getInstanceName(bool) const
 {
 	QString str;
-	str.sprintf( "Conformer %d", d_id );
+	str = QString::asprintf( "Conformer %d", d_id );
 	return str.toLatin1(); // RISK
 }
 

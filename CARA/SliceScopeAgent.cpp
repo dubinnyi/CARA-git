@@ -149,7 +149,7 @@ void SliceScopeAgent::buildPopup()
 	d_popSpec = new Gui::Menu();
 
 	d_popSlice = new Gui::Menu();
-	d_popSlice->insertItem( "Add Spectrum", d_popSpec );
+	{ d_popSpec->setTitle( "Add Spectrum" ); d_popSlice->addMenu( d_popSpec ); }
 	Gui::Menu::item( d_popSlice, this, "Remove Spectrum", RemoveSpec, false );
 	Gui::Menu::item( d_popSlice, this, "Fit to Window", FitToWindow, false );
 }
@@ -369,8 +369,8 @@ void SliceScopeAgent::notifyCursor()
 	QString str;
     QTextStream ts( &str, QIODevice::WriteOnly );
 
-	ts.setf( QTextStream::fixed );
-	ts.precision( 3 );
+	ts.setRealNumberNotation( QTextStream::FixedNotation );
+	ts.setRealNumberPrecision( 3  );
 
 	ts <<  "Cursor:  ";
 
@@ -389,14 +389,14 @@ void SliceScopeAgent::notifyCursor()
 		Amplitude val = 0;
 		PpmPoint p( d_cursor );
 		val = spec->getAt( p, d_folding, d_folding );
-		ts.setf( QTextStream::showpos );
-		ts.precision( 0 );
+		ts.setNumberFlags( ts.numberFlags() | QTextStream::ForceSign );
+		ts.setRealNumberPrecision( 0  );
 		ts << "Level=" << val;
 	}catch( ... )
 	{
 		ts << " Out of Spectrum";
 	}
-	Lexi::ShowStatusMessage msg( str );
+	Lexi::ShowStatusMessage msg( str.toLatin1().constData() );
 	traverseUp( msg );
 }
 

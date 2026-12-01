@@ -25,6 +25,7 @@
 #include <typeinfo>
 #include <exception>
 #include <QByteArray>
+#include <type_traits>
 #include <QtDebug>
 #include <new>
 
@@ -79,27 +80,25 @@ namespace Lua
         enum { compatible = sizeof( Test( MakeT() ) ) == sizeof(Small), version = 1 };
 	};
 
-    namespace CheckIf  // namespace to let operators not become global
-    {   // Quelle: http://stackoverflow.com/questions/6534041/how-to-check-whether-operator-exists
-        typedef char no[7];
-        template<typename T> no& operator == (const T&, const T&);
-        template<typename T> no& operator < (const T&, const T&);
-        template<typename T> no& operator <= (const T&, const T&);
+    namespace CheckIf
+    {
+        template <typename T, typename = void>
+        struct EqualityOperatorOf { enum { isAvailable = 0 }; };
         template <typename T>
-        struct EqualityOperatorOf
-        {
-            enum { isAvailable = (sizeof(*(T*)(0) == *(T*)(0)) != sizeof(no)) };
-        };
+        struct EqualityOperatorOf<T, std::void_t<decltype(std::declval<const T&>() == std::declval<const T&>())>>
+        { enum { isAvailable = 1 }; };
+
+        template <typename T, typename = void>
+        struct LessThanOperatorOf { enum { isAvailable = 0 }; };
         template <typename T>
-        struct LessThanOperatorOf
-        {
-            enum { isAvailable = (sizeof(*(T*)(0) < *(T*)(0)) != sizeof(no)) };
-        };
+        struct LessThanOperatorOf<T, std::void_t<decltype(std::declval<const T&>() < std::declval<const T&>())>>
+        { enum { isAvailable = 1 }; };
+
+        template <typename T, typename = void>
+        struct LessOrEqualOperatorOf { enum { isAvailable = 0 }; };
         template <typename T>
-        struct LessOrEqualOperatorOf
-        {
-            enum { isAvailable = (sizeof(*(T*)(0) <= *(T*)(0)) != sizeof(no)) };
-        };
+        struct LessOrEqualOperatorOf<T, std::void_t<decltype(std::declval<const T&>() <= std::declval<const T&>())>>
+        { enum { isAvailable = 1 }; };
     }
 
     template<int v>

@@ -1,151 +1,72 @@
-name: Build CARA (macOS x86_64)
+name: Build CARA (macOS arm64 & x86_64)
 
 on:
   push:
-    branches: [ master, main ]
+    branches: [ master, main, qt6-modernize ]
     tags: [ 'v*' ]
   pull_request:
-    branches: [ master, main ]
+    branches: [ master, main, qt6-modernize ]
   workflow_dispatch:
-    inputs:
-      runner:
-        description: 'GitHub Actions macOS runner label'
-        required: false
-        default: 'macos-15-intel'
-        type: string
 
 permissions:
   contents: write
 
 jobs:
   build-macos:
-    name: macOS x86_64 (MacPorts / Qt 4.8.7)
-    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
+    name: macOS ${{ matrix.arch }} (Homebrew / Qt 6 / CMake)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Detect macOS version
-        id: macos
+      - name: Install Qt 6, CMake, and Ninja via Homebrew
         run: |
-          MAJOR=$(sw_vers -productVersion | cut -d. -f1)
-          ARCH=$(uname -m)
-          echo "major=${MAJOR}" >> "$GITHUB_OUTPUT"
-          echo "arch=${ARCH}" >> "$GITHUB_OUTPUT"
-          echo "Runner macOS major=${MAJOR}, arch=${ARCH}"
-
-      - name: Cache MacPorts software archives
-        uses: actions/cache@v4
-        with:
-          path: /opt/local/var/macports/software
-          key: macports-qt4-${{ steps.macos.outputs.major }}-${{ steps.macos.outputs.arch }}-v1
-          restore-keys: |
-            macports-qt4-${{ steps.macos.outputs.major }}-${{ steps.macos.outputs.arch }}-
-
-      - name: Install MacPorts
-        run: |
-          MAJOR="${{ steps.macos.outputs.major }}"
-          PKG_URL=$(curl -fsSL https://api.github.com/repos/macports/macports-base/releases/latest \
-            | python3 -c "import sys, json, re
-          data = json.load(sys.stdin)
-          major = '${MAJOR}'
-          for a in data.get('assets', []):
-              name = a['name']
-              if name.endswith('.pkg') and f'-{major}-' in name:
-                  print(a['browser_download_url'])
-                  break
-          ")
-          if [ -z "$PKG_URL" ]; then
-            echo "Could not find MacPorts .pkg for macOS ${MAJOR}" >&2
-            exit 1
-          fi
-          echo "Downloading $PKG_URL"
-          curl -fL "$PKG_URL" -o /tmp/MacPorts.pkg
-          sudo installer -pkg /tmp/MacPorts.pkg -target /
-          rm -f /tmp/MacPorts.pkg
-          echo "/opt/local/bin" >> "$GITHUB_PATH"
-          echo "/opt/local/sbin" >> "$GITHUB_PATH"
-          echo "/opt/local/libexec/qt4/bin" >> "$GITHUB_PATH"
-
-      - name: Install Qt 4.8.7 (qt4-mac)
-        run: |
-          sudo /opt/local/bin/port -N selfupdate
-          sudo /opt/local/bin/port -N install qt4-mac
-          /opt/local/libexec/qt4/bin/qmake -version
+          brew install qt cmake ninja
+          QT_PREFIX="$(brew --prefix qt)"
+          echo "QT_PREFIX=${QT_PREFIX}" >> "$GITHUB_ENV"
+          echo "${QT_PREFIX}/bin" >> "$GITHUB_PATH"
+          "${QT_PREFIX}/bin/qmake" -version
 
       - name: Configure and build CARA (macOS Release)
         run: |
-          mkdir -p build-macos
-          cd build-macos
-          /opt/local/libexec/qt4/bin/qmake ../CARA/Cara2.pro \
-            CONFIG+=release \
-            CONFIG-=debug \
-            QMAKE_CXXFLAGS+=-std=gnu++11
-          make -j"$(sysctl -n hw.ncpu)"
-          ls -la tmp/
-          file tmp/CARA.app/Contents/MacOS/CARA
+          cmake -S . -B build-macos -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="${QT_PREFIX}"
+          cmake --build build-macos --parallel
+          file build-macos/CARA.app/Contents/MacOS/CARA
+          ls -lh build-macos/CARA.app/Contents/MacOS/CARA
 
-      - name: Bundle Qt4 frameworks into standalone CARA.app
+      - name: Headless smoke test (Qt 6 offscreen)
         run: |
-          cd build-macos
-          /opt/local/libexec/qt4/bin/macdeployqt tmp/CARA.app -verbose=1
+          QT_QPA_PLATFORM=offscreen ./build-macos/CARA.app/Contents/MacOS/CARA -b -a '
+            local p = cara:createProject("ci_mac")
+            local sys = p:createSystem()
+            local spin = p:createSpin("H", 8.123)
+            p:assignSpin(spin, sys)
+            print("MACOS_QT6_CI_SMOKE_OK")
+          '
 
-          # Normalize Qt 4 framework bundles so modern macOS codesign accepts them
-          for fw in tmp/CARA.app/Contents/Frameworks/*.framework; do
-            [ -d "$fw" ] || continue
-            name=$(basename "$fw" .framework)
-            ver_dir="$fw/Versions/4"
-            if [ -d "$ver_dir" ]; then
-              mkdir -p "$ver_dir/Resources"
-              if [ -d "$fw/Resources" ] && [ ! -L "$fw/Resources" ]; then
-                cp -R "$fw/Resources/." "$ver_dir/Resources/"
-                rm -rf "$fw/Resources"
-              fi
-              if [ ! -f "$ver_dir/Resources/Info.plist" ]; then
-                src_plist="/opt/local/libexec/qt4/Library/Frameworks/${name}.framework/Versions/4/Resources/Info.plist"
-                if [ -f "$src_plist" ]; then
-                  cp "$src_plist" "$ver_dir/Resources/Info.plist"
-                else
-                  cat > "$ver_dir/Resources/Info.plist" <<EOF
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>CFBundleExecutable</key><string>${name}</string>
-            <key>CFBundleIdentifier</key><string>org.qt-project.${name}</string>
-            <key>CFBundleName</key><string>${name}</string>
-            <key>CFBundlePackageType</key><string>FMWK</string>
-            <key>CFBundleShortVersionString</key><string>4.8.7</string>
-            <key>CFBundleVersion</key><string>4.8.7</string>
-          </dict>
-          </plist>
-          EOF
-                fi
-              fi
-              /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$ver_dir/Resources/Info.plist" >/dev/null 2>&1 || \
-                /usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string org.qt-project.${name}" "$ver_dir/Resources/Info.plist"
-              ln -sfn 4 "$fw/Versions/Current"
-              ln -sfn "Versions/Current/${name}" "$fw/${name}"
-              ln -sfn "Versions/Current/Resources" "$fw/Resources"
-              codesign --force --sign - "$fw/Versions/4"
-            fi
-          done
-
-          # Sign bundled dylibs and plugins, then the outer app bundle (inside-out)
-          for dir in tmp/CARA.app/Contents/Frameworks tmp/CARA.app/Contents/PlugIns; do
-            [ -d "$dir" ] || continue
-            find "$dir" -type f \( -name '*.dylib' -o -name '*.so' \) -print -exec codesign --force --sign - {} \;
-          done
-          codesign --force --sign - tmp/CARA.app
-          codesign --verify --verbose=1 tmp/CARA.app
+      - name: Bundle Qt 6 frameworks and ad-hoc sign CARA.app
+        run: |
+          "${QT_PREFIX}/bin/macdeployqt" build-macos/CARA.app -verbose=1
+          codesign --force --deep --sign - build-macos/CARA.app
+          codesign --verify --verbose=1 build-macos/CARA.app
 
       - name: Package macOS ZIP and DMG
         run: |
-          ARCH="${{ steps.macos.outputs.arch }}"
-          ditto -c -k --sequesterRsrc --keepParent build-macos/tmp/CARA.app "CARA-macos-${ARCH}.zip"
+          ARCH="${{ matrix.arch }}"
+          ditto -c -k --sequesterRsrc --keepParent build-macos/CARA.app "CARA-macos-${ARCH}.zip"
           mkdir -p dist-dmg
-          cp -R build-macos/tmp/CARA.app dist-dmg/
+          cp -R build-macos/CARA.app dist-dmg/
           ln -s /Applications dist-dmg/Applications
           hdiutil create -volname "CARA" -srcfolder dist-dmg -ov -format UDZO "CARA-macos-${ARCH}.dmg"
           ls -lh "CARA-macos-${ARCH}.zip" "CARA-macos-${ARCH}.dmg"
@@ -153,15 +74,15 @@ jobs:
       - name: Upload macOS build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: CARA-macos-${{ steps.macos.outputs.arch }}
+          name: CARA-macos-${{ matrix.arch }}
           path: |
-            CARA-macos-*.zip
-            CARA-macos-*.dmg
+            CARA-macos-${{ matrix.arch }}.zip
+            CARA-macos-${{ matrix.arch }}.dmg
 
       - name: Attach to GitHub Release (on tag)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            CARA-macos-*.zip
-            CARA-macos-*.dmg
+            CARA-macos-${{ matrix.arch }}.zip
+            CARA-macos-${{ matrix.arch }}.dmg

@@ -20,7 +20,7 @@
 
 #include <QStringList>
 #include <QString>
-#include <QRegExp>
+#include <QRegularExpression>
 #include "QtlStringList.h"
 #include <Script2/QtValue.h>
 #include <Script/Util.h>
@@ -54,9 +54,9 @@ int StringList::filter ( lua_State * L )
 {
     QStringList* lhs = QtValue<QStringList>::check( L, 1 );
     QStringList* res = QtValue<QStringList>::create( L );
-    if ( const QRegExp* rx = QtValue<QRegExp>::cast( L, 2 ) )
+    if ( const QRegularExpression* rx = QtValue<QRegularExpression>::cast( L, 2 ) )
 	{
-		*res = lhs->filter( *rx );//( const QRegExp & rx ) const QStringList
+		*res = lhs->filter( *rx );//( const QRegularExpression & rx ) const QStringList
 	}
 	else
 	{
@@ -67,10 +67,10 @@ int StringList::filter ( lua_State * L )
 	}
 	return 1;
 }
-int StringList::indexOf ( lua_State * L )//( const QRegExp & rx, int from = 0 ) int
+int StringList::indexOf ( lua_State * L )//( const QRegularExpression & rx, int from = 0 ) int
 {
     QStringList* lhs = QtValue<QStringList>::check( L, 1 );
-    QRegExp* rx = QtValue<QRegExp>::check( L, 2 );
+    QRegularExpression* rx = QtValue<QRegularExpression>::check( L, 2 );
 	int from = 0;
 	if (Util::isNum( L, 3 ) )
 	{
@@ -95,10 +95,10 @@ int StringList::join ( lua_State * L )//( const QString & separator ) const QStr
     Util::push( L, lhs->join( QtValueBase::toString( L, 2 ) ) );
 	return 1;
 }
-int StringList::lastIndexOf ( lua_State * L )//( const QRegExp & rx, int from = -1 ) int
+int StringList::lastIndexOf ( lua_State * L )//( const QRegularExpression & rx, int from = -1 ) int
 {
     QStringList* lhs = QtValue<QStringList>::check( L, 1 );
-    QRegExp* rx = QtValue<QRegExp>::check( L, 2 );
+    QRegularExpression* rx = QtValue<QRegularExpression>::check( L, 2 );
 	int from = -1;
 	if (Util::isNum( L, 3 ) )
 	{
@@ -127,9 +127,9 @@ int StringList::replaceInStrings ( lua_State * L )
 	}
 	else
 	{
-        QRegExp* rx = QtValue<QRegExp>::check( L, 2 );
+        QRegularExpression* rx = QtValue<QRegularExpression>::check( L, 2 );
         //QString* after = QtValue<QString>::check( L, 3 );
-        *res = lhs->replaceInStrings( *rx, QtValueBase::toString( L, 3 ) );//QStringList & replaceInStrings ( const QRegExp & rx, const QString & after )
+        *res = lhs->replaceInStrings( *rx, QtValueBase::toString( L, 3 ) );//QStringList & replaceInStrings ( const QRegularExpression & rx, const QString & after )
 	}
 	return 1;
 }

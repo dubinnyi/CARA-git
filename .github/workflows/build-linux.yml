@@ -2,10 +2,10 @@ name: Build CARA (Linux x86_64)
 
 on:
   push:
-    branches: [ master, main ]
+    branches: [ master, main, qt6-modernize ]
     tags: [ 'v*' ]
   pull_request:
-    branches: [ master, main ]
+    branches: [ master, main, qt6-modernize ]
   workflow_dispatch:
 
 permissions:
@@ -13,38 +13,34 @@ permissions:
 
 jobs:
   build-linux:
-    name: Linux x86_64 (Fedora 42 / Qt 4.8.7)
-    runs-on: ubuntu-latest
-    container:
-      image: fedora:42
+    name: Linux x86_64 (Ubuntu 24.04 / Qt 6 / CMake)
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Qt 4.8.7 and build tools
+      - name: Install Qt 6 and build tools
         run: |
-          dnf install -y \
-            gcc-c++ \
-            make \
-            qt-devel \
-            xorg-x11-server-Xvfb \
-            file \
-            tar \
-            gzip
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            cmake \
+            ninja-build \
+            qt6-base-dev \
+            libqt6svg6-dev \
+            file
 
       - name: Configure and build CARA (x86_64 Release)
         run: |
-          mkdir -p build-linux-x86_64
-          cd build-linux-x86_64
-          /usr/lib64/qt4/bin/qmake-qt4 ../CARA/Cara2.pro CONFIG+=release CONFIG-=debug
-          make -j"$(nproc)"
-          file tmp/CARA
-          ls -lh tmp/CARA
+          cmake -S . -B build-linux-x86_64 -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-linux-x86_64 --parallel
+          file build-linux-x86_64/CARA
+          ls -lh build-linux-x86_64/CARA
 
-      - name: Headless smoke test
+      - name: Headless smoke test (Qt 6 offscreen)
         run: |
-          xvfb-run -a ./build-linux-x86_64/tmp/CARA -b -a '
+          QT_QPA_PLATFORM=offscreen ./build-linux-x86_64/CARA -b -a '
             local p = cara:createProject("ci_test")
             local sys = p:createSystem()
             local spin = p:createSpin("H", 8.123)
@@ -52,18 +48,18 @@ jobs:
             spin:setAttr("ci_key", "ok")
             cara:save("/tmp/ci_test.cara")
           '
-          xvfb-run -a ./build-linux-x86_64/tmp/CARA /tmp/ci_test.cara -b -a '
+          QT_QPA_PLATFORM=offscreen ./build-linux-x86_64/CARA /tmp/ci_test.cara -b -a '
             local p = cara:getProject("ci_test")
             assert(p ~= nil, "Project not loaded")
             assert(p:getSpin(1):getAttr("ci_key") == "ok", "Attribute mismatch")
-            print("LINUX_CI_SMOKE_OK")
+            print("LINUX_QT6_CI_SMOKE_OK")
           '
           rm -f /tmp/ci_test.cara
 
       - name: Package Linux archive
         run: |
           mkdir -p dist/CARA-linux-x86_64
-          cp build-linux-x86_64/tmp/CARA dist/CARA-linux-x86_64/
+          cp build-linux-x86_64/CARA dist/CARA-linux-x86_64/
           cp CARA/README.md CARA/LICENSE.GPL2 CARA/LICENSE.GPL3 dist/CARA-linux-x86_64/
           tar -czf CARA-linux-x86_64.tar.gz -C dist CARA-linux-x86_64
           ls -lh CARA-linux-x86_64.tar.gz

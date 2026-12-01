@@ -21,6 +21,8 @@
 #include "StarLexer.h"
 #include <QtDebug>
 #include <QTextStream>
+#include <QIODevice>
+#include <QStringConverter>
 using namespace Star;
 
 enum { BEL = 7,
@@ -75,7 +77,10 @@ bool StarLexer::setStream(QIODevice *in, const char *codec)
 		d_in = new QTextStream();
 	d_in->setAutoDetectUnicode(false);
 	d_in->setDevice( in );
-	d_in->setCodec( codec );
+	if( auto enc = QStringConverter::encodingForName( codec ) )
+		d_in->setEncoding( *enc );
+	else
+		d_in->setEncoding( QStringConverter::Latin1 );
 	d_in->setAutoDetectUnicode(true);
 	d_lineNr = 0;
 	d_colNr = 0;

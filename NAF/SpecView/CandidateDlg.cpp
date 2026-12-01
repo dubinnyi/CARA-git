@@ -23,10 +23,11 @@
 #include <qlayout.h>
 #include <qlabel.h>
 #include <qpushbutton.h>
-#include <q3groupbox.h> 
+#include <QGroupBox>
+#include <QGridLayout>
 //Added by qt3to4:
-#include <Q3HBoxLayout>
-#include <Q3VBoxLayout>
+#include <QHBoxLayout>
+#include <QVBoxLayout>
 #include <Spec/Repository.h>
 using namespace Spec;
 
@@ -39,7 +40,7 @@ public:
 };
 
 CandidateDlg::CandidateDlg(QWidget * parent, Repository* rep ):
-	QDialog( parent, "", true ), d_rep( rep ) 
+	QDialog( parent ), d_rep( rep ) 
 {
 	assert( rep );
 }
@@ -49,13 +50,14 @@ CandidateDlg::~CandidateDlg()
 
 }
 
-bool CandidateDlg::exec()
+int CandidateDlg::exec()
 {
-	Q3VBoxLayout* top = new Q3VBoxLayout(this, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
+	QVBoxLayout* top = new QVBoxLayout( this ); (void)(10);
+	QHBoxLayout* buttons = new QHBoxLayout();
 
-	Q3GroupBox* group = new Q3GroupBox( 4, Qt::Horizontal, 
-		"Restrict assignment of this object to the selected residue types:", this );
+	QGroupBox* group = new QGroupBox( "Restrict assignment of this object to the selected residue types:", this );
+	QGridLayout* gl = new QGridLayout( group );
+	int gIdx = 0;
 
 	typedef std::map<QByteArray ,ResidueType*> Sorter;
 	Sorter sort;
@@ -70,9 +72,11 @@ bool CandidateDlg::exec()
 	{
 		_ResiTypeCheck* box = new _ResiTypeCheck( group, (*k).second );
 		box->setChecked( d_cands.count( (*k).second ) > 0 );
+		gl->addWidget( box, gIdx / 4, gIdx % 4 ); gIdx++;
 		d_checks.push_back( box );
 	}
 	QCheckBox* all = new QCheckBox( "&All", group );
+	gl->addWidget( all, gIdx / 4, gIdx % 4 );
 	connect( all, SIGNAL( toggled(bool) ), SLOT( handleAll(bool) ) );
 
 	QPushButton* ok = new QPushButton( "&OK", this );
@@ -95,9 +99,9 @@ bool CandidateDlg::exec()
 			if( d_checks[ i ]->isChecked() )
 				d_cands.insert( d_checks[ i ]->d_acid.deref() );
 		}
-		return true;
+		return QDialog::Accepted;
 	}else
-		return false;
+		return QDialog::Rejected;
 }
 
 void CandidateDlg::handleAll(bool on)
@@ -112,8 +116,8 @@ void CandidateDlg::setTitle(SpinSystem * sys)
 {
 	assert( sys );
 	QString str;
-	str.sprintf( "Assignment Candidates - Spin System %d", sys->getId() );
-	setCaption( str );
+	str = QString::asprintf( "Assignment Candidates - Spin System %d", sys->getId() );
+	setWindowTitle( str );
 	d_cands = sys->getCands();
 }
 
@@ -129,6 +133,6 @@ void CandidateDlg::setTitle(SystemType * st)
 			d_cands.insert( rt );
 	}
 	QString str;
-	str.sprintf( "Assignment Candidates - Spin System Type '%s'", st->getName().data() );
-	setCaption( str );
+	str = QString::asprintf( "Assignment Candidates - Spin System Type '%s'", st->getName().data() );
+	setWindowTitle( str );
 }

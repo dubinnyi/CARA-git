@@ -19,6 +19,7 @@
  */
 
 #include <QDate>
+#include <QLocale>
 #include "QtlDate.h"
 #include <Script2/QtValue.h>
 #include <Script/Util.h>
@@ -60,22 +61,22 @@ int Date::isLeapYear(lua_State * L) // ( int ) : bool
 }
 int Date::longDayName(lua_State * L) // ( int ) : QString 
 {
-    *QtValue<QString>::create( L ) = QDate::longDayName( Util::toInt( L, 1 ) );
+    *QtValue<QString>::create( L ) = QLocale().dayName( Util::toInt( L, 1 ) );
 	return 1;
 }
 int Date::longMonthName(lua_State * L) // ( int ) : QString 
 {
-    *QtValue<QString>::create( L ) = QDate::longMonthName( Util::toInt( L, 1 ) );
+    *QtValue<QString>::create( L ) = QLocale().monthName( Util::toInt( L, 1 ) );
 	return 1;
 }
 int Date::shortDayName(lua_State * L) // ( int ) : QString 
 {
-    *QtValue<QString>::create( L ) = QDate::shortDayName( Util::toInt( L, 1 ) );
+    *QtValue<QString>::create( L ) = QLocale().dayName( Util::toInt( L, 1 ), QLocale::ShortFormat );
 	return 1;
 }
 int Date::shortMonthName(lua_State * L) // ( int ) : QString 
 {
-    *QtValue<QString>::create( L ) = QDate::shortMonthName( Util::toInt( L, 1 ) );
+    *QtValue<QString>::create( L ) = QLocale().monthName( Util::toInt( L, 1 ), QLocale::ShortFormat );
 	return 1;
 }
 
@@ -118,10 +119,10 @@ int Date::month(lua_State * L) { return QtValue<QDate>::getInt( L, &QDate::month
 int Date::setYMD(lua_State * L) // ( int, int, int ) : bool 
 {
     QDate* obj = QtValue<QDate>::check( L, 1);
-	Util::push( L, obj->setYMD( Util::toInt( L, 2 ), Util::toInt( L, 3 ), Util::toInt( L, 4 ) ) );
+	Util::push( L, obj->setDate( Util::toInt( L, 2 ), Util::toInt( L, 3 ), Util::toInt( L, 4 ) ) );
 	return 1;
 }
-int Date::toJulianDay(lua_State * L) { return QtValue<QDate>::getInt( L, &QDate::toJulianDay ); }
+int Date::toJulianDay(lua_State * L) { Util::push( L, QtValue<QDate>::check( L, 1 )->toJulianDay() ); return 1; }
 // int toString(lua_State * L) // ( const QString & ) const : QString 
 int Date::toString(lua_State * L) // ( Qt::DateFormat ) const : QString 
 {

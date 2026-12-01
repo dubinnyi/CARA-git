@@ -19,6 +19,7 @@
  */
 
 #include <QBitmap>
+#include <QTransform>
 #include "QtlBitmap.h"
 #include <Script2/QtValue.h>
 #include <Script/Util.h>
@@ -31,10 +32,10 @@ int Bitmap::clear(lua_State * L)
 	obj->clear();
 	return 0;
 }
-int Bitmap::transformed(lua_State * L) // ( const QMatrix & ) const : QBitmap 
+int Bitmap::transformed(lua_State * L) // ( const QTransform & ) const : QBitmap 
 {
     QBitmap* obj = QtValue<QBitmap>::check( L, 1 );
-    QMatrix* m = QtValue<QMatrix>::check( L, 2 );
+    QTransform* m = QtValue<QTransform>::check( L, 2 );
     QBitmap* res = QtValue<QBitmap>::create( L );
 	*res = obj->transformed( *m );
 	return 1;

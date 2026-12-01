@@ -198,13 +198,13 @@ QByteArray  Residue::getInstanceName(bool sort) const
 {
 	QString str;
 	if( sort )
-		str.sprintf( "%09d", getId() );
+		str = QString::asprintf( "%09d", getId() );
 	else
 	{
 		if( !d_chain.isNull() )
-			str.sprintf( "%d %s:%d %s", getId(), d_chain.data(), getNr(), getType()->getShort().data() );
+			str = QString::asprintf( "%d %s:%d %s", getId(), d_chain.data(), getNr(), getType()->getShort().data() );
 		else
-			str.sprintf( "%d %s%d", getId(), getType()->getShort().data(), getNr() );
+			str = QString::asprintf( "%d %s%d", getId(), getType()->getShort().data(), getNr() );
 	}
 	return str.toLatin1();
 }

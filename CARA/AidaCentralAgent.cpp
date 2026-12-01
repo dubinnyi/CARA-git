@@ -183,7 +183,7 @@ AidaCentralAgent::AidaCentralAgent(AidaCentral* p):
     QWidget* pane = new QWidget( this );
     d_hbox = new QHBoxLayout( pane );
 	d_hbox->setSpacing( 0 );
-	d_hbox->setMargin( 0 );
+	d_hbox->setContentsMargins( 0, 0, 0, 0 );
     addWidget( pane );
 
     // NOTE: Splitterposition wird in initialize() gesetzt!
@@ -238,13 +238,13 @@ void AidaCentralAgent::buildPopups()
 	popProject->addSeparator();
 
 	Gui::Menu* subImport = new Gui::Menu( popProject );
-	popProject->insertItem( "Import", subImport );
+	{ subImport->setTitle( "Import" ); popProject->addMenu( subImport ); }
 	Gui::Menu::item( subImport, this, "&Atom List...", 
 		AidaCentralAgent::ImportAtomList, false );
 	Gui::Menu::item( subImport, this, "&Sequence Values...", 
 		AidaCentralAgent::ImportSeqVals, false );
 	Gui::Menu* subExport = new Gui::Menu( popProject );
-	popProject->insertItem( "Export", subExport );
+	{ subExport->setTitle( "Export" ); popProject->addMenu( subExport ); }
 	Gui::Menu::item( subExport, this, "&Mapper File...", 
 		AidaCentralAgent::ExportMapper, false );
 	Gui::Menu::item( subExport, this, "&Sequence...", 
@@ -617,9 +617,7 @@ void AidaCentralAgent::handleNewProject(Root::Action& a)
 	ACTION_ENABLED_IF( a, true );
 
 	bool ok;
-	QString res = QInputDialog::getText( "New Project", 
-		"Please enter a unique short name:", QLineEdit::Normal, 
-		"", &ok, this );
+	QString res = QInputDialog::getText( this, "New Project", "Please enter a unique short name:", QLineEdit::Normal, "", &ok );
 	if( !ok || res.isEmpty() )
 		return;
 	
@@ -637,7 +635,7 @@ void AidaCentralAgent::handleNewProject(Root::Action& a)
 		return;	// Cancel
 	}
 
-	createProject( res, loadSeq );
+	createProject( res.toLatin1().constData(), loadSeq );
 }
 
 void AidaCentralAgent::createProject(const char *_name, bool loadSeq )
@@ -659,7 +657,7 @@ void AidaCentralAgent::createProject(const char *_name, bool loadSeq )
 				// Wenn man Cancel drckt, wird ein Projekt ohne Sequenz angelegt.
 
 				QFileInfo info( fileName );
-				Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+				Root::AppAgent::setCurrentDir( info.absolutePath() );
 				if( name.isNull() )
 				{
 					name = info.baseName().toLatin1();
@@ -678,9 +676,7 @@ void AidaCentralAgent::createProject(const char *_name, bool loadSeq )
 		if( pm.find( name ) != pm.end() )
 		{
 			bool ok;
-			QString res = QInputDialog::getText( "New Project", 
-				"Name is not unique. Please enter a unique name:", QLineEdit::Normal, 
-				name.data(), &ok, this );
+			QString res = QInputDialog::getText( this, "New Project", "Name is not unique. Please enter a unique name:", QLineEdit::Normal, name.data(), &ok );
 			if( !ok || res.isEmpty() )
 				return;
 			name = res.toLatin1();
@@ -729,7 +725,7 @@ void AidaCentralAgent::createProject(const char *_name, bool loadSeq )
 		}
 	}
 
-	QApplication::setOverrideCursor( Qt::waitCursor );
+	QApplication::setOverrideCursor( Qt::WaitCursor );
 	Root::Ref<Project> pro;
 	try
 	{
@@ -774,7 +770,7 @@ void AidaCentralAgent::importAtomList(Project* pro, EasyProtonList* pl, bool fra
 			if( spin.count( a.d_spin ) != 0 )
 			{
 				QApplication::restoreOverrideCursor();
-				str.sprintf( "Atom %d not unique within atom list!", a.d_spin );
+				str = QString::asprintf(  "Atom %d not unique within atom list!", a.d_spin  );
 				QMessageBox::critical( this, "Import Atom List", 
 					str, "&Cancel" );
 				return;
@@ -790,8 +786,8 @@ void AidaCentralAgent::importAtomList(Project* pro, EasyProtonList* pl, bool fra
 			if( t.isNone() )
 			{
 				QApplication::restoreOverrideCursor();
-				str.sprintf( "Cannot guess atom type %s of atom %d!", 
-					a.d_label.data(), a.d_spin );
+				str = QString::asprintf(  "Cannot guess atom type %s of atom %d!", 
+					a.d_label.data(), a.d_spin  );
 				QMessageBox::critical( this, "Import Atom List", 
 					str, "&Cancel" );
 				return;
@@ -806,8 +802,8 @@ void AidaCentralAgent::importAtomList(Project* pro, EasyProtonList* pl, bool fra
 					if( r == 0 )
 					{
 						QApplication::restoreOverrideCursor();
-						str.sprintf( "Residue %d of atom %d does not exist!", 
-							a.d_sys, a.d_spin );
+						str = QString::asprintf(  "Residue %d of atom %d does not exist!", 
+							a.d_sys, a.d_spin  );
 						QMessageBox::critical( this, "Import Atom List", 
 							str, "&Cancel" );
 						return;
@@ -821,8 +817,8 @@ void AidaCentralAgent::importAtomList(Project* pro, EasyProtonList* pl, bool fra
 								if( r->getPred()->getSystem()->getSucc() != 0 )
 								{
 									QApplication::restoreOverrideCursor();
-									str.sprintf( "System %d of pred. residue %d of atom %d is already occupied.", 
-										r->getPred()->getSystem()->getId(), r->getPred()->getId(), a.d_spin );
+									str = QString::asprintf(  "System %d of pred. residue %d of atom %d is already occupied.", 
+										r->getPred()->getSystem()->getId(), r->getPred()->getId(), a.d_spin  );
 									QMessageBox::critical( this, "Import Atom List", 
 										str, "&Cancel" );
 									return;
@@ -833,8 +829,8 @@ void AidaCentralAgent::importAtomList(Project* pro, EasyProtonList* pl, bool fra
 								if( r->getSucc()->getSystem()->getPred() != 0 )
 								{
 									QApplication::restoreOverrideCursor();
-									str.sprintf( "System %d of succ. residue %d of atom %d is already occupied.", 
-										r->getSucc()->getSystem()->getId(), r->getSucc()->getId(), a.d_spin );
+									str = QString::asprintf(  "System %d of succ. residue %d of atom %d is already occupied.", 
+										r->getSucc()->getSystem()->getId(), r->getSucc()->getId(), a.d_spin  );
 									QMessageBox::critical( this, "Import Atom List", 
 										str, "&Cancel" );
 									return;
@@ -848,8 +844,8 @@ void AidaCentralAgent::importAtomList(Project* pro, EasyProtonList* pl, bool fra
 				if( !a.d_label.isNull() && sys[ a.d_sys ].count( a.d_label ) != 0 )
 				{
 					QApplication::restoreOverrideCursor();
-					str.sprintf( "Label %s not unique within system of atom %d!", 
-						a.d_label.data(), a.d_spin );
+					str = QString::asprintf(  "Label %s not unique within system of atom %d!", 
+						a.d_label.data(), a.d_spin  );
 					QMessageBox::critical( this, "Import Atom List", 
 						str, "&Cancel" );
 					return;
@@ -874,10 +870,10 @@ void AidaCentralAgent::importAtomList(Project* pro, EasyProtonList* pl, bool fra
 			str += " ";
 		}
 		Root::MessageLog::inst()->warning( "Import Atom List", str );
-		str.sprintf( "The atom list contains %d spins which are already defined in project. "
-			"Continue anyway?", int( doubles.size() ) );
+		str = QString::asprintf(  "The atom list contains %d spins which are already defined in project. "
+			"Continue anyway?", int( doubles.size() )  );
 		if( QMessageBox::warning( this, "Import Atom List", str, 
-			"&Import", "&Cancel", QString::null, 1, 1 ) != 0 )		
+			"&Import", "&Cancel", QString(), 1, 1 ) != 0 )		
 			return;	// Cancel
 	}
 	doubles.clear();
@@ -908,10 +904,10 @@ void AidaCentralAgent::importAtomList(Project* pro, EasyProtonList* pl, bool fra
 		}
 		if( parseLabels && incompatibleSyntax > 0 )
 		{
-			str.sprintf( "The atom list contains %d spins with incompatible label syntax. "
-				"Continue anyway (ignoring the incompatible ones)?", incompatibleSyntax );
+			str = QString::asprintf(  "The atom list contains %d spins with incompatible label syntax. "
+				"Continue anyway (ignoring the incompatible ones)?", incompatibleSyntax  );
 			if( QMessageBox::warning( this, "Import Atom List", str, 
-				"&Import", "&Cancel", QString::null, 1, 1 ) != 0 )		
+				"&Import", "&Cancel", QString(), 1, 1 ) != 0 )		
 				return;	// Cancel
 		}
 	}
@@ -1000,9 +996,9 @@ void AidaCentralAgent::importAtomList(Project* pro, EasyProtonList* pl, bool fra
 			str += " ";
 		}
 		Root::MessageLog::inst()->warning( "Import Atom List", str );
-		str.sprintf( "%d spins could not be assigned to their spin system "
+		str = QString::asprintf(  "%d spins could not be assigned to their spin system "
 			"due to label uniqueness violation. Check message log for details.", 
-			int( doubles.size() ) );
+			int( doubles.size() )  );
 		QMessageBox::warning( this, "Import Atom List", 
 			str, "&OK" );
 	}
@@ -1023,7 +1019,7 @@ void AidaCentralAgent::handleImportAtomList(Action & a)
 		if( QMessageBox::warning( this, "Import Atom List", 
 			"The project already contains spins. "
 			"Do you really wand to continue (cannot be undone)?", 
-			"&OK", "&Cancel", QString::null, 1, 1 ) != 0 )		
+			"&OK", "&Cancel", QString(), 1, 1 ) != 0 )		
 			return;	// Cancel
 	}
 
@@ -1033,7 +1029,7 @@ void AidaCentralAgent::handleImportAtomList(Action & a)
 		return;
 
 	QFileInfo info( fileName );
-	Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+	Root::AppAgent::setCurrentDir( info.absolutePath() );
 
 	bool fragId = true;
 	switch( QMessageBox::information( this, "Import Atom List",
@@ -1051,7 +1047,7 @@ void AidaCentralAgent::handleImportAtomList(Action & a)
 		return;	// Cancel
 	}
 
-	QApplication::setOverrideCursor( Qt::waitCursor );
+	QApplication::setOverrideCursor( Qt::WaitCursor );
 
 	Root::Ref<EasyProtonList> pl;
 	try
@@ -1092,7 +1088,7 @@ void AidaCentralAgent::handleExportSequence(Action & a)
 
 	QFileInfo info( fileName );
 
-	if( info.extension( false ).upper() != "SEQ" )
+	if( info.suffix().toUpper() != "SEQ" )
 		fileName += ".seq";
 	info.setFile( fileName );
 	if( info.exists() )
@@ -1113,7 +1109,7 @@ void AidaCentralAgent::handleExportSequence(Action & a)
 			( (*i).second->getSystem() )?(*i).second->getSystem()->getId():0 );
 	try
 	{
-		sf->writeToFile( fileName );
+		sf->writeToFile( QFile::encodeName( fileName ).constData() );
 	}catch( Root::Exception& e )
 	{
 		QMessageBox::critical( this, "Export Sequence File", e.what(), "&Cancel" );
@@ -1132,7 +1128,7 @@ void AidaCentralAgent::handleExportMapper(Action & a)
 
 	QFileInfo info( fileName );
 
-	if( info.extension( false ).upper() != "FRA" )
+	if( info.suffix().toUpper() != "FRA" )
 		fileName += ".fra";
 	info.setFile( fileName );
 	if( info.exists() )
@@ -1142,7 +1138,7 @@ void AidaCentralAgent::handleExportMapper(Action & a)
 			"&OK", "&Cancel" ) != 0 )
 			return;
 	}
-	Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+	Root::AppAgent::setCurrentDir( info.absolutePath() );
 
 	Root::SymbolString CA = "CA";
 	Root::SymbolString CB = "CB";
@@ -1152,7 +1148,7 @@ void AidaCentralAgent::handleExportMapper(Action & a)
 	assert( pro );
 	Root::Ref<Fragmenter> f = new Fragmenter( pro->getSpins() );
 	f->rebuildAll();
-	if( !f->writeMapperFile( fileName, 0, CA, CB ) )
+	if( !f->writeMapperFile( QFile::encodeName( fileName ).constData(), 0, CA, CB ) )
 		QMessageBox::critical( this, "Export Mapper File", 
 			"Cannot write to selected file!", "&Cancel" );
 }
@@ -1177,12 +1173,11 @@ void AidaCentralAgent::handleRenameProject(Action & a)
 
 	Project* pro = d_parent->getRep()->findProject( d_menuTree->currentItem()->text(0).toLatin1() );
 	assert( pro );
-	bool ok	= FALSE;
-	QString res = QInputDialog::getText( "Rename Project", "Please enter a unique name:", QLineEdit::Normal, 
-		pro->getName().data(), &ok, this );
+	bool ok	= false;
+	QString res = QInputDialog::getText( this, "Rename Project", "Please enter a unique name:", QLineEdit::Normal, pro->getName().data(), &ok );
 	if( !ok )
 		return;
-	if( !d_parent->getRep()->rename( pro, res ) )
+	if( !d_parent->getRep()->rename( pro, res.toLatin1().constData() ) )
 		QMessageBox::critical( this, "Rename Project", 
 			"Cannot rename project to the given name!", "&Cancel" );
 }
@@ -1193,9 +1188,8 @@ void AidaCentralAgent::handleDuplicatePro(Action & a)
 
 	Project* pro = d_parent->getRep()->findProject( d_menuTree->currentItem()->text(0).toLatin1() );
 	assert( pro );
-	bool ok	= FALSE;
-	QString res = QInputDialog::getText( "Duplicate Project", "Please enter a unique name:", QLineEdit::Normal, 
-		pro->getName().data(), &ok, this );
+	bool ok	= false;
+	QString res = QInputDialog::getText( this, "Duplicate Project", "Please enter a unique name:", QLineEdit::Normal, pro->getName().data(), &ok );
 	if( !ok )
 		return;
 	Repository* rep = d_parent->getRep();
@@ -1248,9 +1242,7 @@ void AidaCentralAgent::handleImportProject(Action & a)
 			if( pm.find( name.toLatin1() ) != pm.end() )
 			{
 				bool ok;
-				QString res = QInputDialog::getText( "New Project", 
-					"Name is not unique. Please enter a unique name:", QLineEdit::Normal, 
-					name, &ok, this );
+				QString res = QInputDialog::getText( this, "New Project", "Name is not unique. Please enter a unique name:", QLineEdit::Normal, name, &ok );
 				if( !ok || res.isEmpty() )
 					return;
 				name = res;
@@ -1258,11 +1250,11 @@ void AidaCentralAgent::handleImportProject(Action & a)
 				break;
 		}
 
-		Root::AppAgent::setCurrentDir( info.dirPath( true ) );
-		QApplication::setOverrideCursor( Qt::waitCursor );
+		Root::AppAgent::setCurrentDir( info.absolutePath() );
+		QApplication::setOverrideCursor( Qt::WaitCursor );
 
-        str.sprintf( "Opening %s", fileName.toLatin1().data() );
-		d_parent->setStatusMessage( str );
+        str = QString::asprintf(  "Opening %s", fileName.toLatin1().data()  );
+		d_parent->setStatusMessage( str.toLatin1().constData() );
 
 		StarFile sf( QFile::encodeName( fileName ).constData() );
 		sf.parse();

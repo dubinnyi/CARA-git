@@ -401,8 +401,8 @@ FourDScope::~FourDScope()
 void FourDScope::updateCaption()
 {
 	QString str;
-	str.sprintf( "FourDScope - %s", d_agent->getSpec()->getName() );
-	getQt()->setCaption( str );
+	str = QString::asprintf(  "FourDScope - %s", d_agent->getSpec()->getName()  );
+	getQt()->setWindowTitle( str );
 }
 
 void FourDScope::buildMenus()
@@ -416,15 +416,15 @@ void FourDScope::buildMenus()
 	Gui::Menu::item( sub, this, "&Ortho Peaklist...", ExportStripPeaks, false );
 	Gui::Menu::item( sub, this, "Ortho peaks to &MonoScope...", ToMonoScope, false );
 	Gui::Menu::item( sub, this, "Plane peaks to &MonoScope...", ToMonoScope2D, false );
-	menuFile->insertItem( "Export", sub );
-	menuFile->insertSeparator();
+	{ sub->setTitle( "Export" ); menuFile->addMenu( sub ); }
+	menuFile->addSeparator();
     Gui::Menu::item( menuFile, this, Root::Action::WindowClose, Qt::CTRL+Qt::Key_W );
-	menuBar()->insertItem( "&File", menuFile );
+	{ menuFile->setTitle( "&File" ); menuBar()->addMenu( menuFile ); }
 
 	Gui::Menu* menuEdit = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuEdit, this, Root::Action::EditUndo, Qt::CTRL+Qt::Key_Z );
 	Gui::Menu::item( menuEdit, this, Root::Action::EditRedo, Qt::CTRL+Qt::Key_Y );
-	menuBar()->insertItem( "&Edit", menuEdit );
+	{ menuEdit->setTitle( "&Edit" ); menuBar()->addMenu( menuEdit ); }
 
 	Gui::Menu* menuView = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuView, d_agent, "Backward", 
@@ -438,12 +438,12 @@ void FourDScope::buildMenus()
 		FourDScopeAgent::GotoSystem, false, Qt::CTRL+Qt::Key_G );
 	Gui::Menu::item( menuView, d_agent, "Goto Point...", 
 		FourDScopeAgent::GotoPoint, false );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, d_agent, "Set Resolution...", 
 		FourDScopeAgent::SetResolution, false );
 	Gui::Menu::item( menuView, d_agent, "Show Low Resolution", 
 		FourDScopeAgent::ShowLowRes, true );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, d_agent, "Do Pathway Simulation", 
 		FourDScopeAgent::ForceCross, true );
 	Gui::Menu::item( menuView, d_agent, "Show Ghost Peaks", 
@@ -452,7 +452,7 @@ void FourDScope::buildMenus()
 		FourDScopeAgent::GhostLabels, true );
 	Gui::Menu::item( menuView, d_agent, "Show Hidden Links", 
 		FourDScopeAgent::ShowAllPeaks, true );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, d_agent, "Hide 4D Slices",
 		FourDScopeAgent::AutoHide, true );
 	Gui::Menu::item( menuView, d_agent, "Show Folded", 
@@ -467,7 +467,7 @@ void FourDScope::buildMenus()
 		FourDScopeAgent::AutoCenter, true );
 	Gui::Menu::item( menuView, d_agent, "Show List", ShowList, true );
 
-	menuBar()->insertItem( "&View", menuView );
+	{ menuView->setTitle( "&View" ); menuBar()->addMenu( menuView ); }
 
 	Gui::Menu* menuPicking = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuPicking, d_agent, "&Pick New System", 
@@ -492,12 +492,12 @@ void FourDScope::buildMenus()
 		FourDScopeAgent::HidePeak, false );
 	Gui::Menu::item( menuPicking, d_agent, "Set Link Params...", 
 		FourDScopeAgent::SetLinkParams, false );
-	menuPicking->insertSeparator();
+	menuPicking->addSeparator();
 	Gui::Menu::item( menuPicking, this, "Set Verti. Tolerance...", 
 		FourDScope::SetTolVerti, false );
 	Gui::Menu::item( menuPicking, this, "Set Hori. Tolerance...", 
 		FourDScope::SetTolHori, false );
-	menuPicking->insertSeparator();
+	menuPicking->addSeparator();
 	Gui::Menu::item( menuPicking, d_agent, "Un-Alias Peaks", 
 		FourDScopeAgent::DeleteAliasPeak, false );
 	Gui::Menu::item( menuPicking, d_agent, "Delete Peaks", 
@@ -516,7 +516,7 @@ void FourDScope::buildMenus()
 		FourDScopeAgent::UnlinkPred, false );
 	Gui::Menu::item( menuAssig, d_agent, "Unlink &Successor", 
 		FourDScopeAgent::UnlinkSucc, false );
-	menuAssig->insertSeparator();
+	menuAssig->addSeparator();
 	Gui::Menu::item( menuAssig, d_agent, "&Assign System...", 
 		FourDScopeAgent::Assign, false );
 	Gui::Menu::item( menuAssig, d_agent, "&Unassign System",
@@ -573,9 +573,9 @@ void FourDScope::buildMenus()
 	Gui::Menu* menuPlane = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuPlane, d_agent, "&Calibrate", 
 		FourDScopeAgent::SpecCalibrate, false );
-	menuPlane->insertItem( "Select Spectrum", d_agent->getPopSpec2D() );
-	menuPlane->insertItem( "&Overlay", menuOverlay );
-	menuPlane->insertSeparator();
+	{ d_agent->getPopSpec2D()->setTitle( "Select Spectrum" ); menuPlane->addMenu( d_agent->getPopSpec2D() ); }
+	{ menuOverlay->setTitle( "&Overlay" ); menuPlane->addMenu( menuOverlay ); }
+	menuPlane->addSeparator();
 	Gui::Menu::item( menuPlane, d_agent, "Show Contour", 
 		FourDScopeAgent::ShowContour, true );
 	Gui::Menu::item( menuPlane, d_agent, "Show Intensity", 
@@ -584,17 +584,17 @@ void FourDScope::buildMenus()
 		FourDScopeAgent::AutoContour, true );
 	Gui::Menu::item( menuPlane, d_agent, "Set Contour Parameters...", 
 		FourDScopeAgent::ContourParams, false );
-	menuPlane->insertSeparator();
-	menuPlane->insertItem( "&Picking", menuPicking );
-	menuPlane->insertItem( "&Assignment", menuAssig );
-	menuPlane->insertItem( "&Ruler", menuRuler );
-	menuPlane->insertItem( "&Edit Attributes", menuAtts );
-	menuPlane->insertSeparator();
+	menuPlane->addSeparator();
+	{ menuPicking->setTitle( "&Picking" ); menuPlane->addMenu( menuPicking ); }
+	{ menuAssig->setTitle( "&Assignment" ); menuPlane->addMenu( menuAssig ); }
+	{ menuRuler->setTitle( "&Ruler" ); menuPlane->addMenu( menuRuler ); }
+	{ menuAtts->setTitle( "&Edit Attributes" ); menuPlane->addMenu( menuAtts ); }
+	menuPlane->addSeparator();
 	Gui::Menu::item( menuPlane, d_agent, "Hold Reference", 
 		FourDScopeAgent::HoldReference, false );
 	Gui::Menu::item( menuPlane, d_agent, "Auto Hold", 
 		FourDScopeAgent::AutoHold, true );
-	menuPlane->insertSeparator();
+	menuPlane->addSeparator();
 	Gui::Menu::item( menuPlane, d_agent, "Show 4D Plane",
 		FourDScopeAgent::Show4dPlane, true, Qt::CTRL+Qt::Key_3 );
 	Gui::Menu::item( menuPlane, d_agent, "Show Spin Links", 
@@ -610,27 +610,27 @@ void FourDScope::buildMenus()
 	Gui::Menu::item( menuPlane, d_agent, "Use Link Color Codes", 
 		FourDScopeAgent::UseLinkColors, true );
 	sub = new Gui::Menu( menuBar() );
-	menuPlane->insertItem( "Show Labels", sub );
+	{ sub->setTitle( "Show Labels" ); menuPlane->addMenu( sub ); }
 	short i;
 	for( i = SpinPointView::None; i < SpinPointView::End; i++ )
 	{
 		Gui::Menu::item( sub, d_agent, SpinPointView::menuText[ i ], 
 			FourDScopeAgent::ViewLabels, true )->addParam( i );
 	}
-	menuBar()->insertItem( "&Plane", menuPlane );
+	{ menuPlane->setTitle( "&Plane" ); menuBar()->addMenu( menuPlane ); }
 
 	Gui::Menu* menuStrip = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuStrip, d_agent, "Calibrate Orthogonal",
 		FourDScopeAgent::StripCalibrate, false );
 	Gui::Menu::item( menuStrip, d_agent, "Set Tolerance...", SetTolStrip, false );
-	menuStrip->insertSeparator();
+	menuStrip->addSeparator();
 	Gui::Menu::item( menuStrip, d_agent, "Auto Contour Level", 
 		FourDScopeAgent::AutoContour2, true );
 	Gui::Menu::item( menuStrip, d_agent, "Set Contour Parameters...", 
 		FourDScopeAgent::ContourParams2, false );
 
-	menuStrip->insertItem( "Select Spectrum", d_agent->getPopSpec4D() );
-	menuStrip->insertSeparator();
+	{ d_agent->getPopSpec4D()->setTitle( "Select Spectrum" ); menuStrip->addMenu( d_agent->getPopSpec4D() ); }
+	menuStrip->addSeparator();
 	Gui::Menu::item( menuStrip, d_agent, "&Pick Spins",
 		FourDScopeAgent::PickSpin4D, false );
 	Gui::Menu::item( menuStrip, d_agent, "Pick Labels...",
@@ -663,8 +663,8 @@ void FourDScope::buildMenus()
 		FourDScopeAgent::EditAttsSys4D, false );
 	Gui::Menu::item( menuAtts, d_agent, "Spin Link...", 
 		FourDScopeAgent::EditAttsLink4D, false );
-	menuStrip->insertItem( "&Edit Attributes", menuAtts );
-	menuStrip->insertSeparator();
+	{ menuAtts->setTitle( "&Edit Attributes" ); menuStrip->addMenu( menuAtts ); }
+	menuStrip->addSeparator();
 	Gui::Menu::item( menuStrip, d_agent, "Show Spin Links", 
 		FourDScopeAgent::ShowLinks2, true );
 	Gui::Menu::item( menuStrip, d_agent, "Show Infered Peaks",
@@ -680,13 +680,13 @@ void FourDScope::buildMenus()
 	Gui::Menu::item( menuStrip, d_agent, "Fit Window", 
 		FourDScopeAgent::FitWindow4D, false, Qt::Key_Home );
 	sub = new Gui::Menu( menuBar() );
-	menuStrip->insertItem( "Show Labels", sub );
+	{ sub->setTitle( "Show Labels" ); menuStrip->addMenu( sub ); }
 	for( i = SpinPointView::None; i < SpinPointView::End; i++ )
 	{
 		Gui::Menu::item( sub, d_agent, SpinPointView::menuText[ i ], 
 			FourDScopeAgent::ViewLabels4D, true )->addParam( i );
 	}
-	menuBar()->insertItem( "&Orthogonal", menuStrip );
+	{ menuStrip->setTitle( "&Orthogonal" ); menuBar()->addMenu( menuStrip ); }
 
 	Gui::Menu* menuPeaks = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuPeaks, d_agent, "&New Peaklist", 
@@ -700,13 +700,13 @@ void FourDScope::buildMenus()
 	Gui::Menu::item( menuPeaks, d_agent, "Select Color...", 
 		FourDScopeAgent::SetPlColor, false );
 	sub = new Gui::Menu( menuBar() );
-	menuPeaks->insertItem( "Show Labels", sub );
+	{ sub->setTitle( "Show Labels" ); menuPeaks->addMenu( sub ); }
 	for( i = PeakPlaneView::NONE; i < PeakPlaneView::END; i++ )
 	{
 		Gui::Menu::item( sub, d_agent, PeakPlaneView::menuText[ i ], 
 			FourDScopeAgent::ViewPlLabels, true )->addParam( i );
 	}
-	menuPeaks->insertSeparator();
+	menuPeaks->addSeparator();
 	Gui::Menu::item( menuPeaks, d_agent, "&Pick Peak", 
 		FourDScopeAgent::PickPlPeak, false );
 	Gui::Menu::item( menuPeaks, d_agent, "&Move Peak", 
@@ -719,11 +719,11 @@ void FourDScope::buildMenus()
 		FourDScopeAgent::DeletePlPeaks, false );
 	Gui::Menu::item( menuPeaks, d_agent, "&Edit Attributes...", 
 		FourDScopeAgent::EditPlPeakAtts, false );
-	menuBar()->insertItem( "&Peaks", menuPeaks );
+	{ menuPeaks->setTitle( "&Peaks" ); menuBar()->addMenu( menuPeaks ); }
 
 	Gui::Menu* menuHelp = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuHelp, this, Root::Action::HelpAbout );
-	menuBar()->insertItem( "&?", menuHelp );
+	{ menuHelp->setTitle( "&?" ); menuBar()->addMenu( menuHelp ); }
 
 }
 
@@ -988,7 +988,7 @@ void FourDScope::handleExportPeaklist(Action & a)
 		return;
 
 	QFileInfo info( fileName );
-	if( info.extension( false ).upper() != "PEAKS" )
+	if( info.suffix().toUpper() != "PEAKS" )
 		fileName += ".peaks";
 	info.setFile( fileName );
 	if( info.exists() )
@@ -998,11 +998,11 @@ void FourDScope::handleExportPeaklist(Action & a)
 			"&OK", "&Cancel" ) != 0 )
 			return;
 	}
-	Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+	Root::AppAgent::setCurrentDir( info.absolutePath() );
 	try
 	{
 		Root::Ref<PointSet> ps = createPlanePeaks();
-		ps->saveToFile( fileName.toAscii().data() );
+		ps->saveToFile( fileName.toLatin1().data() );
 	}catch( Root::Exception& e )
 	{
 		Root::ReportToUser::alert( this, "Error Exporting Peaklist", e.what() );
@@ -1050,12 +1050,12 @@ void FourDScope::handleSetTolHori(Action & a)
 	AtomType atom;
 	atom = d_agent->getSpec()->getColor( DimX );
 
-	bool ok	= FALSE;
+	bool ok	= false;
 	QString res;
 	QString str;
-	str.sprintf( "Please enter atom positive PPM value for %s:", atom.getIsoLabel() );
-	res.sprintf( "%0.3f", d_agent->getProject()->getMatcher()->getTol( atom ) );
-	res	= QInputDialog::getText( "Set Matching Tolerance", str, QLineEdit::Normal, res, &ok, getQt() );
+	str = QString::asprintf(  "Please enter atom positive PPM value for %s:", atom.getIsoLabel()  );
+	res = QString::asprintf(  "%0.3f", d_agent->getProject()->getMatcher()->getTol( atom )  );
+	res	= QInputDialog::getText( getQt(), "Set Matching Tolerance", str, QLineEdit::Normal, res, &ok );
 	if( !ok )
 		return;
 	PPM w = res.toFloat( &ok );
@@ -1075,12 +1075,12 @@ void FourDScope::handleSetTolVerti(Action & a)
 	AtomType atom;
 	atom = d_agent->getSpec()->getColor( DimY );
 
-	bool ok	= FALSE;
+	bool ok	= false;
 	QString res;
-	res.sprintf( "%0.3f", d_agent->getProject()->getMatcher()->getTol( atom ) );
+	res = QString::asprintf(  "%0.3f", d_agent->getProject()->getMatcher()->getTol( atom )  );
 	QString str;
-	str.sprintf( "Please enter atom positive PPM value for %s:", atom.getIsoLabel() );
-	res	= QInputDialog::getText( "Set Vertical Spin Tolerance", str, QLineEdit::Normal, res, &ok, getQt() );
+	str = QString::asprintf(  "Please enter atom positive PPM value for %s:", atom.getIsoLabel()  );
+	res	= QInputDialog::getText( getQt(), "Set Vertical Spin Tolerance", str, QLineEdit::Normal, res, &ok );
 	if( !ok )
 		return;
 	PPM w = res.toFloat( &ok );
@@ -1100,12 +1100,12 @@ void FourDScope::handleSetTolStrip(Action & a)
 	AtomType atom;
 	atom = d_agent->getSpec4D()->getColor( DimZ );
 
-	bool ok	= FALSE;
+	bool ok	= false;
 	QString res;
-	res.sprintf( "%0.3f", d_agent->getProject()->getMatcher()->getTol( atom ) );
+	res = QString::asprintf(  "%0.3f", d_agent->getProject()->getMatcher()->getTol( atom )  );
 	QString str;
-	str.sprintf( "Please enter atom positive PPM value for %s:", atom.getIsoLabel() );
-	res	= QInputDialog::getText( "Set Orthogonal Tolerance", str, QLineEdit::Normal, res, &ok, getQt() );
+	str = QString::asprintf(  "Please enter atom positive PPM value for %s:", atom.getIsoLabel()  );
+	res	= QInputDialog::getText( getQt(), "Set Orthogonal Tolerance", str, QLineEdit::Normal, res, &ok );
 	if( !ok )
 		return;
 	PPM w = res.toFloat( &ok );
@@ -1130,7 +1130,7 @@ void FourDScope::handleExportStripPeaks(Action & a)
 
 	QFileInfo info( fileName );
 
-	if( info.extension( false ).upper() != "PEAKS" )
+	if( info.suffix().toUpper() != "PEAKS" )
 		fileName += ".peaks";
 	info.setFile( fileName );
 	if( info.exists() )
@@ -1140,13 +1140,13 @@ void FourDScope::handleExportStripPeaks(Action & a)
 			"&OK", "&Cancel" ) != 0 )
 			return;
 	}
-	Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+	Root::AppAgent::setCurrentDir( info.absolutePath() );
 	try
 	{
 		Root::Ref<PointSet> ps = createStripPeaks();
 		if( ps.isNull() )
 			throw Root::Exception( "Cannot create Peaklist" );
-		ps->saveToFile( fileName.toAscii().data() );
+		ps->saveToFile( fileName.toLatin1().data() );
 	}catch( Root::Exception& e )
 	{
 		Root::ReportToUser::alert( this, "Error Exporting Peaklist", e.what() );
@@ -1213,10 +1213,8 @@ void FourDScope::handleGotoResidue(Action & a)
 	Root::Index id;
 	if( a.getParam( 0 ).isNull() )
 	{
-		bool ok	= FALSE;
-		id	= QInputDialog::getInteger( "Goto Residue", 
-			"Please	enter a residue number:", 
-			0, -999999, 999999, 1, &ok, getQt() );
+		bool ok	= false;
+		id	= QInputDialog::getInt( getQt(), "Goto Residue", "Please	enter a residue number:", 0, -999999, 999999, 1, &ok );
 		if( !ok )
 			return;
 	}else
@@ -1243,11 +1241,10 @@ void FourDScope::handleSetWidthFactor(Action & a)
 	float g;
 	if( a.getParam( 0 ).isNull() )
 	{
-		bool ok	= FALSE;
+		bool ok	= false;
 		QString res;
-		res.sprintf( "%0.2f", d_agent->getProject()->getWidthFactor() );
-		res	= QInputDialog::getText( "Set Orthogonal Width Factor",
-			"Please	enter a positive factor:", QLineEdit::Normal, res, &ok, getQt() );
+		res = QString::asprintf(  "%0.2f", d_agent->getProject()->getWidthFactor()  );
+		res	= QInputDialog::getText( getQt(), "Set Orthogonal Width Factor", "Please	enter a positive factor:", QLineEdit::Normal, res, &ok );
 		if( !ok )
 			return;
 		g = res.toFloat( &ok );

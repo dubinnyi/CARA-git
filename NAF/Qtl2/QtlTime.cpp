@@ -59,7 +59,7 @@ int Time::addSecs(lua_State * L) // ( int ) const : QTime
 	*res = obj->addSecs( Util::toInt( L, 2 ) );
 	return 1;
 }
-int Time::elapsed(lua_State * L) { return QtValue<QTime>::getInt( L, &QTime::elapsed ); }
+int Time::elapsed(lua_State * L) { QTime* obj = QtValue<QTime>::check( L, 1 ); Util::push( L, obj->msecsTo( QTime::currentTime() ) ); return 1; }
 int Time::hour(lua_State * L) { return QtValue<QTime>::getInt( L, &QTime::hour ); }
 int Time::isNull(lua_State * L) { return QtValue<QTime>::getBool( L, &QTime::isNull ); }
 int Time::isValid(lua_State * L) { return QtValue<QTime>::getBool( L, &QTime::isValid ); }
@@ -75,7 +75,7 @@ int Time::msecsTo(lua_State * L) // ( const QTime & ) const : int
 int Time::restart(lua_State * L)
 {
     QTime* obj = QtValue<QTime>::check( L, 1);
-	obj->restart();
+	*obj = QTime::currentTime();
 	return 0;
 }
 int Time::second(lua_State * L) { return QtValue<QTime>::getInt( L, &QTime::second ); }
@@ -99,7 +99,7 @@ int Time::setHMS(lua_State * L) // ( int, int, int, int ) : bool
 int Time::start(lua_State * L) // () 
 {
     QTime* obj = QtValue<QTime>::check( L, 1);
-	obj->start();
+	*obj = QTime::currentTime();
 	return 0;
 }
 int Time::toString(lua_State * L) // ( Qt::DateFormat ) const : QString 

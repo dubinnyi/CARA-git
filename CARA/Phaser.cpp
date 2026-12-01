@@ -165,8 +165,8 @@ Phaser::~Phaser()
 void Phaser::updateCaption()
 {
 	QString str;
-	str.sprintf( "Phaser - %s", d_agent->getSpec()->getName() );
-	getQt()->setCaption( str );
+	str = QString::asprintf(  "Phaser - %s", d_agent->getSpec()->getName()  );
+	getQt()->setWindowTitle( str );
 }
 
 void Phaser::buildMenus()
@@ -175,14 +175,14 @@ void Phaser::buildMenus()
 	Gui::Menu::item( menuFile, this, "Open Imag. Dim. X", Phaser::LoadImagX, true );
 	Gui::Menu::item( menuFile, this, "Open Imag. Dim. Y", Phaser::LoadImagY, true );
 	Gui::Menu::item( menuFile, this, "Open Imag. Dim. Z", Phaser::LoadImagZ, true );
-	menuFile->insertSeparator();
+	menuFile->addSeparator();
     Gui::Menu::item( menuFile, this, Root::Action::WindowClose, Qt::CTRL+Qt::Key_W );
-	menuBar()->insertItem( "&File", menuFile );
+	{ menuFile->setTitle( "&File" ); menuBar()->addMenu( menuFile ); }
 
 	Gui::Menu* menuEdit = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuEdit, this, Root::Action::EditUndo, Qt::CTRL+Qt::Key_Z );
 	Gui::Menu::item( menuEdit, this, Root::Action::EditRedo, Qt::CTRL+Qt::Key_Y );
-	menuBar()->insertItem( "&Edit", menuEdit );
+	{ menuEdit->setTitle( "&Edit" ); menuBar()->addMenu( menuEdit ); }
 
 	Gui::Menu* menuView = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuView, d_agent, "Backward", 
@@ -193,7 +193,7 @@ void Phaser::buildMenus()
 		PhaserAgent::FitWindow, false, Qt::Key_Home );
 	Gui::Menu::item( menuView, d_agent, "Goto...", 
 		PhaserAgent::Goto, false );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, d_agent, "Show Contour", 
 		PhaserAgent::ShowContour, true );
 	Gui::Menu::item( menuView, d_agent, "Show Intensity", 
@@ -202,27 +202,27 @@ void Phaser::buildMenus()
 		PhaserAgent::AutoContour, true );
 	Gui::Menu::item( menuView, d_agent, "Set Contour Parameters...", 
 		PhaserAgent::ContourParams, false );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, d_agent, "Set Resolution...", 
 		PhaserAgent::SetResolution, false );
 	Gui::Menu::item( menuView, d_agent, "Show Low Resolution", 
 		PhaserAgent::ShowLowRes, true );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, d_agent, "Show Folded", 
 		PhaserAgent::ShowFolded, true );
-	menuBar()->insertItem( "&View", menuView );
+	{ menuView->setTitle( "&View" ); menuBar()->addMenu( menuView ); }
 
 	Gui::Menu* menuSpec = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuSpec, d_agent, "&Rotate...", 
 		PhaserAgent::SpecRotate, false );
-	menuBar()->insertItem( "&Spectrum", menuSpec );
+	{ menuSpec->setTitle( "&Spectrum" ); menuBar()->addMenu( menuSpec ); }
 
 	Gui::Menu* menuSlices = new Gui::Menu( menuBar() );
  	Gui::Menu::item( menuSlices, d_agent, "Set Phase...", 
 		PhaserAgent::SetPhase, false );
  	Gui::Menu::item( menuSlices, d_agent, "Set Pivot...", 
 		PhaserAgent::SetPivot, false );
-	menuSlices->insertSeparator();
+	menuSlices->addSeparator();
 	Gui::Menu::item( menuSlices, d_agent, "Set Bounds...", 
 		PhaserAgent::SetSliceMinMax, false );
  	Gui::Menu::item( menuSlices, d_agent, "Pick Bounds", 
@@ -231,18 +231,18 @@ void Phaser::buildMenus()
 		PhaserAgent::PickBoundsSym, false );
  	Gui::Menu::item( menuSlices, d_agent, "Auto Scale", 
 		PhaserAgent::SliceAutoScale, true, Qt::CTRL+Qt::Key_A );
-	menuSlices->insertSeparator();
+	menuSlices->addSeparator();
 	Gui::Menu::item( menuSlices, d_agent, "Use Dim. X", 
 		PhaserAgent::UseDimX, true );
 	Gui::Menu::item( menuSlices, d_agent, "Use Dim. Y", 
 		PhaserAgent::UseDimY, true );
 	Gui::Menu::item( menuSlices, d_agent, "Use Dim. Z", 
 		PhaserAgent::UseDimZ, true );
-	menuBar()->insertItem( "&Slices", menuSlices );
+	{ menuSlices->setTitle( "&Slices" ); menuBar()->addMenu( menuSlices ); }
 
 	Gui::Menu* menuHelp = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuHelp, this, Root::Action::HelpAbout );
-	menuBar()->insertItem( "&?", menuHelp );
+	{ menuHelp->setTitle( "&?" ); menuBar()->addMenu( menuHelp ); }
 
 }
 
@@ -308,18 +308,18 @@ void Phaser::buildViews( bool rebuild )
 void Phaser::openImag(Dimension d)
 {
 	QString fileName;
-	fileName.sprintf( "Select Imaginary Part Spectrum Dim. %c", char( 'X' + d ) );
+	fileName = QString::asprintf(  "Select Imaginary Part Spectrum Dim. %c", char( 'X' + d )  );
 	fileName= Gui::getOpenFileName( getQt(), fileName, AppAgent::getCurrentDir(),
         Spectrum::s_fileFilter );
     if( fileName.isNull() ) 
 		return;
 
 	QFileInfo info( fileName );
-	AppAgent::setCurrentDir( info.dirPath( true ) );
+	AppAgent::setCurrentDir( info.absolutePath() );
 
 	try
 	{
-		QApplication::setOverrideCursor( Qt::waitCursor );
+		QApplication::setOverrideCursor( Qt::WaitCursor );
 		Spectrum* spec = Factory::createSpectrum( QFile::encodeName( fileName ).constData() );
 		if( spec == 0 )
 			Root::ReportToUser::alert( this, "Error opening spectrum",

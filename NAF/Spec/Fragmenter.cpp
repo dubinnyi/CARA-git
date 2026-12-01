@@ -328,7 +328,7 @@ void Fragmenter::dump(int i, const char* title)
 	QString str1;
 	QString str2;
 	const Fragment& frag = d_frags[ i ];
-	str1.sprintf( "%s Frag %d: ", title, i );
+	str1 = QString::asprintf( "%s Frag %d: ", title, i );
 	for( int j = 0; j < frag.size(); j++ )
 	{
 		str2.setNum( frag[ j ]->getId() );
@@ -426,19 +426,19 @@ bool Fragmenter::writeMapperFile(const char *path, Spectrum* spec,
 				}
 				if( ca_ != 0.0 || cb_ != 0.0 )
 				{
-					str.sprintf( "fragment %d\n", f[0]->getId() );	
+					str = QString::asprintf( "fragment %d\n", f[0]->getId() );	
 						// RISK Erstes System links
 					os << str;
 					header = true;
 					if( ca_ != 0.0 )
 					{
-						str.sprintf( "%8.2f", ca_ );
+						str = QString::asprintf( "%8.2f", ca_ );
 						os << str;
 					}else
 						os << "        ";
 					if( cb_ != 0.0 )
 					{
-						str.sprintf( "%8.2f", cb_ );
+						str = QString::asprintf( "%8.2f", cb_ );
 						os << str;
 					}else
 						os << "        ";
@@ -479,28 +479,28 @@ bool Fragmenter::writeMapperFile(const char *path, Spectrum* spec,
 			{
 				if( !header )
 				{
-					str.sprintf( "fragment %d\n", (*i).first );
+					str = QString::asprintf( "fragment %d\n", (*i).first );
 					os << str;
 					header = true;
 				}
 
 				if( ca != 0.0 )
 				{
-					str.sprintf( "%8.2f", ca );
+					str = QString::asprintf( "%8.2f", ca );
 					os << str;
 				}else if( ca_ != 0.0 )
 				{
-					str.sprintf( "%8.2f", ca_ );
+					str = QString::asprintf( "%8.2f", ca_ );
 					os << str;
 				}else
 					os << "        ";
 				if( cb != 0.0 )
 				{
-					str.sprintf( "%8.2f", cb );
+					str = QString::asprintf( "%8.2f", cb );
 					os << str;
 				}else if( cb_ != 0.0 )
 				{
-					str.sprintf( "%8.2f", cb_ );
+					str = QString::asprintf( "%8.2f", cb_ );
 					os << str;
 				}else
 					os << "        ";
@@ -508,7 +508,7 @@ bool Fragmenter::writeMapperFile(const char *path, Spectrum* spec,
 				if( ass != 0 )
 				{
 					str = ass->getType()->getShort().data();
-					os << str.upper() << " " << ass->getId() << "\n";
+					os << str.toUpper() << " " << ass->getId() << "\n";
 				}else
 				{
 					const SpinSystem::Candidates& ex = f[ j ]->getCands();
@@ -519,7 +519,7 @@ bool Fragmenter::writeMapperFile(const char *path, Spectrum* spec,
 						for( pos = ex.begin(); pos != ex.end(); ++pos )
 						{
 							str = (*pos)->getShort().data();
-							os << str.upper() << " ";
+							os << str.toUpper() << " ";
 						}
 					}
 					if( j == f.size() - 1 )

@@ -275,7 +275,7 @@ void PhaserAgent::buildPopup()
 	d_popSlice = new Gui::Menu();
 	Gui::Menu::item( d_popSlice, this, "Set Phase...", SetPhase, false );
 	Gui::Menu::item( d_popSlice, this, "Set Pivot...", SetPivot, false );
-	d_popSlice->insertSeparator();
+	d_popSlice->addSeparator();
 	Gui::Menu::item( d_popSlice, this, "Set Bounds...", SetSliceMinMax, false );
 	Gui::Menu::item( d_popSlice, this, "Pick Bounds", PickBounds, false );
 	Gui::Menu::item( d_popSlice, this, "Pick Bounds Sym.", PickBoundsSym, false );
@@ -284,7 +284,7 @@ void PhaserAgent::buildPopup()
 	d_popPane = new Gui::Menu();
 	Gui::Menu::item( d_popPane, this, "Set Phase...", SetPhase, false );
 	Gui::Menu::item( d_popSlice, this, "Set Pivot...", SetPivot, false );
-	d_popPane->insertSeparator();
+	d_popPane->addSeparator();
 	Gui::Menu::item( d_popPane, this, "Use Dim. X", UseDimX, true );
 	Gui::Menu::item( d_popPane, this, "Use Dim. Y", UseDimY, true );
 	Gui::Menu::item( d_popPane, this, "Use Dim. Z", UseDimZ, true );
@@ -590,8 +590,8 @@ void PhaserAgent::notifyCursor()
 	QString str;
     QTextStream ts( &str, QIODevice::WriteOnly );
 
-	ts.setf( QTextStream::fixed );
-	ts.precision( 3 );
+	ts.setRealNumberNotation( QTextStream::FixedNotation );
+	ts.setRealNumberPrecision( 3  );
 
 	ts <<  "Cursor:  ";
 
@@ -609,14 +609,14 @@ void PhaserAgent::notifyCursor()
 	try
 	{
 		Amplitude val = d_spec->Spectrum::getAt( d_cursor, d_folding, d_folding );
-		ts.setf( QTextStream::showpos );
-		ts.precision( 0 );
+		ts.setNumberFlags( ts.numberFlags() | QTextStream::ForceSign );
+		ts.setRealNumberPrecision( 0  );
 		ts << "Level=" << val;
 	}catch( ... )
 	{
 		ts << " Out of Spectrum";
 	}
-	Lexi::ShowStatusMessage msg( str );
+	Lexi::ShowStatusMessage msg( str.toLatin1().constData() );
 	traverseUp( msg );
 }
 
@@ -725,12 +725,12 @@ void PhaserAgent::updatePane()
 	QString str;
 	if( d_curDim != -1 )
 	{
-		str.sprintf( "Dim. %c\nPhi 0: %0.1f\nPhi 1: %0.1f\nPivot: %0.1f",
+		str = QString::asprintf(  "Dim. %c\nPhi 0: %0.1f\nPhi 1: %0.1f\nPivot: %0.1f",
 			char( 'x' + d_curDim ), 
 			d_spec->getPhi( d_curDim ), d_spec->getPsi( d_curDim ),
-			d_spec->getPivot( d_curDim ) );
+			d_spec->getPivot( d_curDim )  );
 	}
-	d_phaser.d_label->setText( str );
+	d_phaser.d_label->setText( str.toLatin1().constData() );
 	d_phaser.d_viewer->redraw();
 }
 
@@ -749,10 +749,8 @@ void PhaserAgent::handleSetResolution(Action & a)
 {
 	ACTION_ENABLED_IF( a, true );
 
-	bool ok	= FALSE;
-	int res	= QInputDialog::getInteger( "Set Resolution", 
-		"Please	enter the minimal number of pixels per sample:", 
-		d_resol, 1, 20, 1,	&ok, MW );
+	bool ok	= false;
+	int res	= QInputDialog::getInt( MW, "Set Resolution", "Please	enter the minimal number of pixels per sample:", d_resol, 1, 20, 1, &ok );
 	if( ok )
 	{
 		d_resol = res;
@@ -928,11 +926,11 @@ void PhaserAgent::handleSpecRotate(Root::Action & a)
 	QString s1, s2;
 	for( Dimension d = 0; d < spec->getDimCount(); d++ )
 	{
-		s1.sprintf( "%s (%s)", 
+		s1 = QString::asprintf(  "%s (%s)", 
 			spec->getSpectrum()->getScale( d ).getColor().getIsoLabel(), 
-			spec->getSpectrum()->getLabel( d ) );
-		s2.sprintf( "%s (%s)", st->getColor( d ).getIsoLabel(), st->getName( d ).data() );
-		dlg.addDimension( s1, s2 );
+			spec->getSpectrum()->getLabel( d )  );
+		s2 = QString::asprintf(  "%s (%s)", st->getColor( d ).getIsoLabel(), st->getName( d ).data()  );
+		dlg.addDimension( s1.toLatin1().constData(), s2.toLatin1().constData() );
 	}
 	if( dlg.rotate( rot ) )
 	{
@@ -1082,12 +1080,10 @@ void PhaserAgent::handleSetPivot(Action & a)
 	ACTION_ENABLED_IF( a, d_curDim != -1 ); 
 
 	PPM pivot = d_spec->getPivot( d_curDim );
-	bool ok	= FALSE;
+	bool ok	= false;
 	QString res;
-	res.sprintf( "%0.3f", double( d_cursor[ d_curDim ] ) );
-	res	= QInputDialog::getText( "Set Pivot", 
-		"Please	enter a PPM value:", QLineEdit::Normal, 
-		res, &ok, MW );
+	res = QString::asprintf(  "%0.3f", double( d_cursor[ d_curDim ] )  );
+	res	= QInputDialog::getText( MW, "Set Pivot", "Please	enter a PPM value:", QLineEdit::Normal, res, &ok );
 	if( !ok )
 		return;
 	pivot = res.toFloat( &ok );

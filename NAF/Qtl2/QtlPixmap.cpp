@@ -19,6 +19,9 @@
  */
 
 #include <QPixmap>
+#include <QIODevice>
+#include <QTransform>
+#include <QPainter>
 #include <QBitmap>
 #include "QtlPixmap.h"
 #include "QtlWidget.h"
@@ -64,7 +67,7 @@ int Pixmap::fill(lua_State * L) // ( const QColor & ) und ( const QWidget *, int
 	{
 		Util::expect( L, 4 );
         QWidget* w = QtObject<QWidget>::check( L, 2 );
-        obj->fill( w, Util::toDbl( L, 3 ), Util::toDbl( L, 4 ) );
+        obj->fill( w->palette().color( w->backgroundRole() ) );
 	}
 	return 0;
 }
@@ -166,14 +169,14 @@ int Pixmap::alphaChannel(lua_State * L) // () const : QPixmap
 {
     QPixmap* obj = QtValue<QPixmap>::check( L, 1 );
     QPixmap* res = QtValue<QPixmap>::create( L );
-	*res = obj->alphaChannel();
+	*res = QPixmap::fromImage( obj->toImage().convertToFormat( QImage::Format_Alpha8 ) );
 	return 1;
 }
 int Pixmap::setAlphaChannel(lua_State * L) // ( const QPixmap & alpha )
 {
     QPixmap* obj = QtValue<QPixmap>::check( L, 1 );
     QPixmap* p = QtValue<QPixmap>::check( L, 2 );
-	obj->setAlphaChannel( *p );
+	{ QImage img = obj->toImage().convertToFormat( QImage::Format_ARGB32 ); QPainter pt( &img ); pt.setCompositionMode( QPainter::CompositionMode_DestinationIn ); pt.drawPixmap( 0, 0, *p ); *obj = QPixmap::fromImage( img ); }
 	return 0;
 }
 int Pixmap::copy(lua_State * L) // ( const QRect & rect = QRect() ) const : QPixmap
@@ -186,7 +189,7 @@ int Pixmap::copy(lua_State * L) // ( const QRect & rect = QRect() ) const : QPix
 	*res = obj->copy( rect );
 	return 1;
 }
-int Pixmap::serialNumber(lua_State * L) { return QtValue<QPixmap>::getInt( L, &QPixmap::serialNumber ); }
+int Pixmap::serialNumber(lua_State * L) { Util::push( L, (long long)QtValue<QPixmap>::check( L, 1 )->cacheKey() ); return 1; }
 // int Pixmap::setDefaultOptimization(lua_State * L) { return QtValue<QPixmap>::setEnum( L, &QPixmap::setDefaultOptimization ); }
 int Pixmap::setMask(lua_State * L) // ( const QBitmap & ) 
 {
@@ -209,13 +212,13 @@ int Pixmap::toImage(lua_State * L) // () const : QImage
 	*res = obj->toImage();
 	return 1;
 }
-int Pixmap::transformed(lua_State * L) // ( const QMatrix &, Qt::TransformationMode ) const : QPixmap 
+int Pixmap::transformed(lua_State * L) // ( const QTransform &, Qt::TransformationMode ) const : QPixmap 
 {
     QPixmap* obj = QtValue<QPixmap>::check( L, 1 );
 	Qt::TransformationMode tm = Qt::FastTransformation;
 	if( Util::top( L ) == 3 )
 		tm = (Qt::TransformationMode)Util::toInt( L, 3 );
-    QMatrix* m = QtValue<QMatrix>::check( L, 2 );
+    QTransform* m = QtValue<QTransform>::check( L, 2 );
     QPixmap* res = QtValue<QPixmap>::create( L );
 	*res = obj->transformed( *m, tm );
 	return 1;

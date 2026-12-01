@@ -129,13 +129,13 @@ SingleAlignmentView::SingleAlignmentView(Root::Agent * a, Spec::FragmentAssignme
 	setAttribute(Qt::WA_DeleteOnClose);
 	assert( a );
 	QVBoxLayout* vbox = new QVBoxLayout(this);
-	vbox->setMargin( 1 );
+	vbox->setContentsMargins( 1, 1, 1, 1 );
 	vbox->setSpacing( 1 );
 	QHBoxLayout* hbox = new QHBoxLayout();
-	hbox->setMargin( 0 );
+	hbox->setContentsMargins( 0, 0, 0, 0 );
 	hbox->setSpacing( 0 );
 
-	d_edit = new QSpinBox( 0, 100, 1, this );
+	d_edit = new QSpinBox( this ); d_edit->setRange( 0, 100 ); d_edit->setSingleStep( 1 );
 	d_list = new _SingleAlignmentList( this );
 	d_list->setAllColumnsShowFocus( true );
 	d_list->setShowSortIndicator( true );
@@ -147,13 +147,13 @@ SingleAlignmentView::SingleAlignmentView(Root::Agent * a, Spec::FragmentAssignme
 	d_list->setUniformRowHeights( true );
 	d_list->setItemsExpandable( false );
 	d_list->header()->setStretchLastSection( false );
-	d_list->header()->setMovable( false );
+	d_list->header()->setSectionsMovable( false );
 
-	g_textWidth = d_list->fontMetrics().width( "(W000)" );	// RISK
+	g_textWidth = d_list->fontMetrics().horizontalAdvance( "(W000)" );	// RISK
 	if( ass->getMatchCount() > 0 )
 	{
 		ass->getMatch(0).d_start->formatLabel( s_buf, sizeof(s_buf) );
-		int w = d_list->fontMetrics().width( s_buf );
+		int w = d_list->fontMetrics().horizontalAdvance( s_buf );
 		if( w > g_textWidth )
 			g_textWidth = w + w * 0.5;
 	}
@@ -183,11 +183,11 @@ SingleAlignmentView::SingleAlignmentView(Root::Agent * a, Spec::FragmentAssignme
 
 	QString str = "Fragment Alignment";
 	if( ass )
-		str.sprintf( "Fragment Alignment: #%d - #%d", 
-		ass->getFragment().front()->getId(), ass->getFragment().back()->getId() );
-	setCaption( str );
+		str = QString::asprintf(  "Fragment Alignment: #%d - #%d", 
+		ass->getFragment().front()->getId(), ass->getFragment().back()->getId()  );
+	setWindowTitle( str );
 
-    d_list->header()->setResizeMode( 0, QHeaderView::Fixed );
+    d_list->header()->setSectionResizeMode( 0, QHeaderView::Fixed );
     d_list->setColumnWidth(0, d_header->sizeHint().width() );
     d_list->resizeColumnToContents( 1 );
     d_list->resizeColumnToContents( 2 );
@@ -195,26 +195,26 @@ SingleAlignmentView::SingleAlignmentView(Root::Agent * a, Spec::FragmentAssignme
 	connect( d_edit, SIGNAL( valueChanged ( int ) ), this, SLOT( handleValueChanged ( int ) ) );
 
 	QMenu* pop = new Gui::Menu( d_list, true ); 
-	pop->insertItem( "Assign", this, SLOT( handleAssign() ) );
+	pop->addAction( "Assign", this, SLOT( handleAssign() ) );
 	d_geom = new QAction( this ); 
 	d_geom->setCheckable( true );
 	d_geom->setText( "Geometric Mapping" );
-	d_geom->setOn( true );
+	d_geom->setChecked( true );
 	connect( d_geom, SIGNAL( toggled ( bool ) ), this, SLOT( handleGeom(bool) ) );
-	d_geom->addTo( pop );
+	pop->addAction( d_geom );
 	d_exp = new QAction( this ); 
 	d_exp->setText( "Use Neighbours" );
 	d_exp->setCheckable( true );
-	d_exp->setOn( true );
+	d_exp->setChecked( true );
 	connect( d_exp, SIGNAL( toggled ( bool ) ), this, SLOT( handleExp(bool) ) );
-	d_exp->addTo( pop );
+	pop->addAction( d_exp );
 	d_strict = new QAction( this ); 
 	d_strict->setText( "Drop Zero-Peaks" );
 	d_strict->setCheckable( true );
-	d_strict->setOn( true );
+	d_strict->setChecked( true );
 	connect( d_strict, SIGNAL( toggled ( bool ) ), this, SLOT( handleStrict(bool) ) );
-	d_strict->addTo( pop );
-	pop->insertItem( "Update", this, SLOT( handleUpdate() ) );
+	pop->addAction( d_strict );
+	pop->addAction( "Update", this, SLOT( handleUpdate() ) );
 }
 
 SingleAlignmentView::~SingleAlignmentView()
@@ -251,8 +251,8 @@ void SingleAlignmentView::load()
 		}
 	}
 
-	g_temp.sprintf( "%d Matches out of %d possible", count, // d_ass->getMatchCount(), 
-		int( d_ass->getBase()->getSeq()->getResi().size() - d_ass->getFragment().size() + 1 ) );
+	g_temp = QString::asprintf(  "%d Matches out of %d possible", count, // d_ass->getMatchCount(), 
+		int( d_ass->getBase()->getSeq()->getResi().size() - d_ass->getFragment().size() + 1 )  );
 	d_label->setText( g_temp );
 	// nein, neu Fixed: d_list->resizeColumnToContents( 0 );
 }
@@ -266,12 +266,12 @@ QString _MatchItemImp::key(int column, bool ascending) const
 {
 	if( column == 1 )
 	{
-		g_temp.sprintf( "%03d", int( 100.0 * d_match.d_total ) );
+		g_temp = QString::asprintf(  "%03d", int( 100.0 * d_match.d_total )  );
 		return g_temp;
 	}else if( column == 0 )
 	{
-		g_temp.sprintf( "%s%04d%04d", d_match.d_start->getChain().data(),
-			d_match.d_start->getNr(), d_match.d_start->getId() );
+		g_temp = QString::asprintf(  "%s%04d%04d", d_match.d_start->getChain().data(),
+			d_match.d_start->getNr(), d_match.d_start->getId()  );
 		return g_temp;
 	}else if( column == 2 )
 	{
@@ -348,7 +348,7 @@ void _MatchItemImp::paintFit(QPainter * p, int width )
 
 	p->fillRect( 0, 0, w, h , Qt::lightGray );
 	p->fillRect( 0, 0, w * d_match.d_total, h, Qt::red );
-	g_temp.sprintf( "%d%%", int( 100.0 * d_match.d_total ) );
+	g_temp = QString::asprintf(  "%d%%", int( 100.0 * d_match.d_total )  );
 	p->setPen( Qt::black );
 	p->drawText( 0, 0, w, h, Qt::AlignCenter, g_temp );
 	p->setPen( Qt::white );
@@ -378,7 +378,7 @@ void _FragViewImp::drawContents(QPainter * p )
 
 	p->fillRect( cr.left(), cr.top(), ww, h , Qt::lightGray );
 
-	g_temp.sprintf( "(#%d)", d_frag.front()->getId() );
+	g_temp = QString::asprintf(  "(#%d)", d_frag.front()->getId()  );
 	p->setPen( Qt::black );
 	p->drawText( x, cr.top(), w, h, Qt::AlignCenter, g_temp );
 
@@ -388,7 +388,7 @@ void _FragViewImp::drawContents(QPainter * p )
 
 	for( int i = 0; i < d_frag.size(); i++ )
 	{
-		g_temp.sprintf( "#%d", d_frag[ i ]->getId() );
+		g_temp = QString::asprintf(  "#%d", d_frag[ i ]->getId()  );
 		p->setPen( Qt::black );
 		p->drawText( x, cr.top(), w, h, Qt::AlignCenter, g_temp );
 
@@ -397,7 +397,7 @@ void _FragViewImp::drawContents(QPainter * p )
 		x += w;
 	}
 
-	g_temp.sprintf( "(#%d)", d_frag.back()->getId() );
+	g_temp = QString::asprintf(  "(#%d)", d_frag.back()->getId()  );
 	p->setPen( Qt::black );
 	p->drawText( x, cr.top(), w, h, Qt::AlignCenter, g_temp );
 	p->setPen( Qt::white );

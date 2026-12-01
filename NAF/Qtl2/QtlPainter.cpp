@@ -19,6 +19,7 @@
  */
 
 #include <QPainter>
+#include <QTransform>
 #include <QPainterPath>
 #include <QTextOption>
 #include <QVector>
@@ -127,10 +128,10 @@ int Painter::clipRegion(lua_State * L) // const : QRegion
 	*QtValue<QRegion>::create( L ) = lhs->clipRegion();
 	return 1;
 }
-int Painter::combinedMatrix(lua_State * L) // const : QMatrix 
+int Painter::combinedMatrix(lua_State * L) // const : QTransform 
 {
 	QPainter* lhs = ValueBinding<MyQPainter>::check( L, 1 );
-	*QtValue<QMatrix>::create( L ) = lhs->combinedMatrix();
+	*QtValue<QTransform>::create( L ) = lhs->combinedTransform();
 	return 1; 
 }
 int Painter::compositionMode(lua_State * L) // const : CompositionMode 
@@ -139,10 +140,10 @@ int Painter::compositionMode(lua_State * L) // const : CompositionMode
 	Util::push( L, lhs->compositionMode() );
 	return 1; 
 }
-int Painter::deviceMatrix(lua_State * L) // const : QMatrix & 
+int Painter::deviceMatrix(lua_State * L) // const : QTransform & 
 {
 	QPainter* lhs = ValueBinding<MyQPainter>::check( L, 1 );
-	*QtValue<QMatrix>::create( L ) = lhs->deviceMatrix();
+	*QtValue<QTransform>::create( L ) = lhs->deviceTransform();
 	return 1; 
 }
 int Painter::drawArc(lua_State * L)
@@ -657,7 +658,7 @@ int Painter::drawRoundRect(lua_State * L)
 			xRnd = Util::toInt( L, 3);
 		if( Util::top(L) > 3 )
 			yRnd = Util::toInt( L, 4);
-		lhs->drawRoundRect( *rectangle, yRnd );
+		lhs->drawRoundedRect( *rectangle, xRnd, yRnd, Qt::RelativeSize );
 	}
 	else
 	{
@@ -665,7 +666,7 @@ int Painter::drawRoundRect(lua_State * L)
 			xRnd = Util::toInt( L, 6);
 		if( Util::top(L) > 6 )
 			yRnd = Util::toInt( L, 7);
-		lhs->drawRoundRect( Util::toInt( L, 2), Util::toInt( L, 3),
+		lhs->drawRoundedRect( Util::toInt( L, 2), Util::toInt( L, 3),
 							Util::toInt( L, 4), Util::toInt( L, 5), xRnd, yRnd );
 	}
 	return 0;
@@ -829,7 +830,7 @@ int Painter::hasClipping(lua_State * L) // const bool
 int Painter::initFrom(lua_State * L) // ( const QWidget * widget )
 {
 	QPainter* lhs=ValueBinding<MyQPainter>::check( L, 1 );
-	lhs->initFrom( QtObject<QWidget>::check( L, 2 ) );
+	{ QWidget* w = QtObject<QWidget>::check( L, 2 ); lhs->setPen( w->palette().color( QPalette::WindowText ) ); lhs->setBrush( w->palette().brush( QPalette::Window ) ); lhs->setFont( w->font() ); }
 	return 0;
 }
 int Painter::isActive(lua_State * L) // const bool 
@@ -872,7 +873,7 @@ int Painter::renderHints(lua_State * L) // const RenderHints
 int Painter::resetMatrix(lua_State * L)
 {
 	QPainter* lhs=ValueBinding<MyQPainter>::check( L, 1 );
-	lhs->resetMatrix();
+	lhs->resetTransform();
 	return 0;
 }
 int Painter::restore(lua_State * L)
@@ -1099,13 +1100,13 @@ int Painter::setWindow(lua_State * L)
 	}
 	return 0;
 }
-int Painter::setWorldMatrix(lua_State * L) // ( const QMatrix & matrix, bool combine = false )
+int Painter::setWorldMatrix(lua_State * L) // ( const QTransform & matrix, bool combine = false )
 {
 	QPainter* lhs=ValueBinding<MyQPainter>::check( L, 1 );
 	bool combine = false;
 	if( Util::top(L) > 2 )
 		combine = Util::toBool( L, 3 );
-	lhs->setWorldMatrix( *QtValue<QMatrix>::check( L, 2 ), combine );
+	lhs->setWorldTransform( *QtValue<QTransform>::check( L, 2 ), combine );
 	return 0;
 }
 int Painter::setWorldMatrixEnabled(lua_State * L) // ( bool enable )
@@ -1159,10 +1160,10 @@ int Painter::window(lua_State * L) // const : QRect
 	*QtValue<QRectF>::create( L ) = lhs->window();
 	return 1;
 }
-int Painter::worldMatrix(lua_State * L) // const QMatrix & 
+int Painter::worldMatrix(lua_State * L) // const QTransform & 
 {
 	QPainter* lhs=ValueBinding<MyQPainter>::check( L, 1 );
-	*QtValue<QMatrix>::create( L ) = lhs->worldMatrix();
+	*QtValue<QTransform>::create( L ) = lhs->worldTransform();
 	return 1;
 }
 int Painter::worldMatrixEnabled(lua_State * L) // consts bool 

@@ -58,7 +58,7 @@ void Canvas::clip(const Allocation & a)
 	{
 		const QRegion& r1 = d_painter->clipRegion();	
 		d_clips.push_back( r1 );
-		d_painter->setClipRegion( r1.intersect( 
+		d_painter->setClipRegion( r1.intersected( 
 			QRegion( t2p( a.getLeft() ), 
 			t2p( a.getTop() ), t2p( a.getWidth() ), 
 			t2p( a.getHeight() ) ) ) );
@@ -143,7 +143,7 @@ void Canvas::drawImage(Twips x, Twips y, Image * img, QColor bg ) const
 		QRegion reg = d_damage;
 		if( !d_clips.empty() )
 			reg = d_painter->clipRegion();
-		reg = reg.eor( 
+		reg = reg.xored( 
 			QRegion( 
 				QRect( 
 					Viewport::toPoint( x ), 
@@ -153,7 +153,7 @@ void Canvas::drawImage(Twips x, Twips y, Image * img, QColor bg ) const
 					)
 				) 
 			);
-		QVector<QRect> rects = reg.rects();
+		QVector<QRect> rects( reg.begin(), reg.end() );
 		for( int i = 0; i < rects.size(); i++ )
 		{
 			d_painter->fillRect( rects[ i ], bg );
@@ -169,16 +169,16 @@ void Canvas::drawImage(Twips x, Twips y, Image * img, QColor bg ) const
 	 	 float( y ) / img->getTwipPerPixel( DimY ) );
 
 
-	QMatrix old = d_painter->matrix();
-	QMatrix wm;
+	QTransform old = d_painter->worldTransform();
+	QTransform wm;
     wm.scale( img->getTwipPerPixel( DimensionX ) / double( TwipsPerPoint ), 
 		img->getTwipPerPixel( DimensionY ) / double( TwipsPerPoint ) );
 
-    d_painter->setMatrix( wm, TRUE ); // Combine
+    d_painter->setWorldTransform( wm, true ); // Combine
 
 	d_painter->drawImage( o, image );
 
-    d_painter->setMatrix( old ); // Replace
+    d_painter->setWorldTransform( old ); // Replace
 }
 
 void Canvas::drawLine(Twips x1, Twips y1, Twips x2, Twips y2, QColor c, Twips width )
@@ -281,7 +281,7 @@ void Canvas::getDamage(AllocationVector & av ) const
 {
 	assert( d_painter );
 	av.clear();
-	QVector<QRect> rects = d_damage.rects();
+	QVector<QRect> rects( d_damage.begin(), d_damage.end() );
 
 	for( int i = 0; i < rects.size(); i++ )
 	{

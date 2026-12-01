@@ -101,7 +101,7 @@ ScriptView::ScriptView(QWidget* p, Root::Agent* a, Lua::Engine* e, Spec::Reposit
 
 	d_closer = new QToolButton( d_tab );
 	d_closer->setEnabled(false);
-	d_closer->setPixmap( QPixmap( ":/cara/images/close.png" ) );
+	d_closer->setIcon( QIcon( ":/cara/images/close.png" ) );
 	d_closer->setAutoRaise( true );
 	connect( d_closer, SIGNAL( clicked() ), this, SLOT( onClose() ) );
 	d_tab->setCornerWidget( d_closer );
@@ -129,13 +129,13 @@ Gui::Menu* ScriptView::createPopup()
 	Gui::Menu::item( pop, "Edit...", "EditScript", false );
 	Gui::Menu::item( pop, "Check Syntax...", "CheckScript", false );
 	Gui::Menu::item( pop, "Execute...", "RunScript", false );
-	pop->insertSeparator();
+	pop->addSeparator();
 	Gui::Menu::item( pop, "New...", "CreateScript", false );
 	Gui::Menu::item( pop, "Duplicate...", "Duplicate", false );
 	Gui::Menu::item( pop, "Rename...", "RenameScript", false );
 	Gui::Menu::item( pop, "Delete...", "DeleteScript", false );
 	Gui::Menu::item( pop, "Edit Attributes...", "EditAtts", false );
-	pop->insertSeparator();
+	pop->addSeparator();
 	Gui::Menu::item( pop, "Import...", "ImportScript", false );
     Gui::Menu::item( pop, "Show File...", "ShowFile", false );
     Gui::Menu::item( pop, "Run from File...", "RunFromFile", false );
@@ -282,8 +282,7 @@ void ScriptView::handleCreateScript(Root::Action & a)
 	ACTION_ENABLED_IF( a, true );
 
 	bool ok	= false;
-	QString res = QInputDialog::getText( "New Script", 
-			"Please enter a unique name:", QLineEdit::Normal, "", &ok, this );
+	QString res = QInputDialog::getText( this, "New Script", "Please enter a unique name:", QLineEdit::Normal, "", &ok );
 	if( !ok )
 		return;
 
@@ -314,7 +313,7 @@ void ScriptView::handleShowFile(Root::Action & a)
         return;
 
     QFileInfo info( fileName );
-    Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+    Root::AppAgent::setCurrentDir( info.absolutePath() );
 
     ScriptEditor3* e = findEditorInTab( fileName );
     if( e != 0 )
@@ -429,7 +428,6 @@ void ScriptView::doDebugHit(const QByteArray& script, int line)
     while( d_lua->isWaiting() )
     {
         QApplication::processEvents(QEventLoop::AllEvents | QEventLoop::WaitForMoreEvents );
-        QApplication::flush();
     }
     if( curEdit )
         curEdit->setPositionMarker( -1 );
@@ -502,11 +500,10 @@ void ScriptView::handleRenameScript(Root::Action & a)
 
 	_ScriptViewItem* svi = static_cast<_ScriptViewItem*>( d_scriptList->currentItem() );
 	bool ok	= false;
-	QString res = QInputDialog::getText( "Rename Script", 
-		"Please enter a unique name:", QLineEdit::Normal, svi->d_script->getName().data(), &ok, this );
+	QString res = QInputDialog::getText( this, "Rename Script", "Please enter a unique name:", QLineEdit::Normal, svi->d_script->getName().data(), &ok );
 	if( !ok )
 		return;
-	if( !d_rep->rename( svi->d_script, res ) )
+	if( !d_rep->rename( svi->d_script, res.toLatin1().constData() ) )
 	{
 		QMessageBox::critical( this, "Rename Script", 
 			"The selected name was not unique!", "&Cancel" );
@@ -571,11 +568,10 @@ void ScriptView::handleImportScript(Root::Action & a)
 		return;
 
 	QFileInfo info( fileName );
-	Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+	Root::AppAgent::setCurrentDir( info.absolutePath() );
 
 	bool ok	= false;
-	QString res = QInputDialog::getText( "Import Script", 
-			"Please enter a unique name:", QLineEdit::Normal, info.baseName(), &ok, this );
+	QString res = QInputDialog::getText( this, "Import Script", "Please enter a unique name:", QLineEdit::Normal, info.baseName(), &ok );
 	if( !ok )
 		return;
 
@@ -625,7 +621,7 @@ void ScriptView::handleExportScript(Root::Action & a)
 
 	QFileInfo info( fileName );
 
-	if( info.extension( false ).upper() != "LUA" )
+	if( info.suffix().toUpper() != "LUA" )
 		fileName += ".lua";
 	info.setFile( fileName );
 	if( info.exists() )
@@ -635,8 +631,8 @@ void ScriptView::handleExportScript(Root::Action & a)
 			"&OK", "&Cancel" ) != 0 )
 			return;
 	}
-	Root::AppAgent::setCurrentDir( info.dirPath( true ) );
-	std::ofstream out( fileName );
+	Root::AppAgent::setCurrentDir( info.absolutePath() );
+	std::ofstream out( QFile::encodeName( fileName ).constData() );
 	if( !out )
 	{
 		QMessageBox::critical( this, "Save As", 
@@ -652,8 +648,7 @@ void ScriptView::handleDuplicate(Root::Action & a)
 	_ScriptViewItem* svi = static_cast<_ScriptViewItem*>( d_scriptList->currentItem() );
 
 	bool ok	= false;
-	QString res = QInputDialog::getText( "Duplicate Script", 
-		"Please enter a unique name:", QLineEdit::Normal, svi->d_script->getName().data(), &ok, this );
+	QString res = QInputDialog::getText( this, "Duplicate Script", "Please enter a unique name:", QLineEdit::Normal, svi->d_script->getName().data(), &ok );
 	if( !ok )
 		return;
 
@@ -686,7 +681,7 @@ void ScriptView::handleExportBinary(Root::Action & a)
 
 	QFileInfo info( fileName );
 
-	if( info.extension( false ).upper() != "LUA" )
+	if( info.suffix().toUpper() != "LUA" )
 		fileName += ".lua";
 	info.setFile( fileName );
 	if( info.exists() )
@@ -697,7 +692,7 @@ void ScriptView::handleExportBinary(Root::Action & a)
 			return;
 	}
 
-	Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+	Root::AppAgent::setCurrentDir( info.absolutePath() );
     if( !d_lua->saveBinary( svi->d_script->getCode(), QFile::encodeName( fileName ) ) )
         QMessageBox::critical( this, tr("Export Binary Script"), d_lua->getLastError() );
 }
@@ -711,7 +706,7 @@ void ScriptView::handleRunFromFile(Root::Action & a)
 		return;
 
 	QFileInfo info( fileName );
-	Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+	Root::AppAgent::setCurrentDir( info.absolutePath() );
 
     if( !d_lua->executeFile( QFile::encodeName( fileName ) ) )
     {

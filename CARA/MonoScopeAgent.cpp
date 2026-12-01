@@ -290,11 +290,11 @@ void MonoScopeAgent::buildPopup()
 	Gui::Menu::item( d_popPlane, this, "Delete Peaks", DeletePeaks, false );
 	Gui::Menu::item( d_popPlane, this, "Set Color...", SetColor, false );
 	Gui::Menu::item( d_popPlane, this, "Edit Attributes...", EditAtts, false );
-	d_popPlane->insertSeparator();
-	d_popPlane->insertItem( "Select Spectrum", d_popSpec );
+	d_popPlane->addSeparator();
+	{ d_popSpec->setTitle( "Select Spectrum" ); d_popPlane->addMenu( d_popSpec ); }
 	Gui::Menu::item( d_popPlane, this, "Show Model", ShowModel, true );
 	Gui::Menu::item( d_popPlane, this, "Tune Model", TunePeakModel, false );
-	d_popPlane->insertSeparator();
+	d_popPlane->addSeparator();
 	Gui::Menu::item( d_popPlane, this, "Fit Window", FitWindow, false );
 
 }
@@ -309,7 +309,7 @@ void MonoScopeAgent::reloadSpecPop()
 
 	Gui::Menu::item( d_popSpec, this, d_main->getName(), 
 		SelectSpec, true )->addParam( Root::Any( d_main ) );
-	d_popSpec->insertSeparator();
+	d_popSpec->addSeparator();
 
 	QString str;
 	for( p1 = d_peaks->getSpecs().begin(); p1 != d_peaks->getSpecs().end(); ++p1 )
@@ -317,7 +317,7 @@ void MonoScopeAgent::reloadSpecPop()
 		spec = d_pro->getSpec( (*p1) );
 		if( spec && spec->getType() == d_main->getType() )	// RISK
 		{
-			str.sprintf( "%d %s", spec->getId(), spec->getName() );
+			str = QString::asprintf(  "%d %s", spec->getId(), spec->getName()  );
 			Gui::Menu::item( d_popSpec, this, str, 
 				SelectSpec, true )->addParam( Root::Any( spec ) );
 		}
@@ -403,9 +403,9 @@ int MonoScopeAgent::selectLayer()
 	for( int i = 0; i < d_plane.d_ol.size(); i++ )
 	{
 		if( d_plane.d_ol[ i ].d_spec )
-			str.sprintf( "&%d %s", i, d_plane.d_ol[ i ].d_spec->getName() );
+			str = QString::asprintf(  "&%d %s", i, d_plane.d_ol[ i ].d_spec->getName()  );
 		else
-			str.sprintf( "&%d <empty>", i );
+			str = QString::asprintf(  "&%d <empty>", i  );
 		l[ i + 1 ] = str.toLatin1();
 	}
 	int c = Dlg::getOption( MW, l, 
@@ -553,9 +553,9 @@ bool MonoScopeAgent::setSpec(Spectrum * spec)
 	}
 
 	QString str;
-	str.sprintf( " %d %s", d_spec->getId(), d_spec->getName() );
+	str = QString::asprintf(  " %d %s", d_spec->getId(), d_spec->getName()  );
 	d_plane.d_viewer->getViews()->replace( LABEL1,
-		new Lexi::Label( str, nil, d_plane.d_peaks->getColor(), 
+		new Lexi::Label( str.toLatin1().constData(), nil, d_plane.d_peaks->getColor(), 
 		Lexi::AlignLeft, Lexi::AlignTop ) );
 	Lexi::Viewport::popCursor();
 	notifyCursor();
@@ -916,8 +916,8 @@ void MonoScopeAgent::notifyCursor()
 	QString str;
     QTextStream ts( &str, QIODevice::WriteOnly );
 
-	ts.setf( QTextStream::fixed );
-	ts.precision( 3 );
+	ts.setRealNumberNotation( QTextStream::FixedNotation );
+	ts.setRealNumberPrecision( 3  );
 
 	ts <<  "Cursor:  ";
 
@@ -939,8 +939,8 @@ void MonoScopeAgent::notifyCursor()
 			val = ( (Spectrum*)d_back )->getAt( d_cursor, d_folding, d_folding );
 		else
 			val = d_spec->getAt( d_cursor, d_folding, d_folding );
-		ts.setf( QTextStream::showpos );
-		ts.precision( 0 );
+		ts.setNumberFlags( ts.numberFlags() | QTextStream::ForceSign );
+		ts.setRealNumberPrecision( 0  );
 		ts << "Level=" << val;
 	}catch( ... )
 	{
@@ -952,7 +952,7 @@ void MonoScopeAgent::notifyCursor()
 		ts << ",  ";
 		ts << tmp.data();
 	}
-	Lexi::ShowStatusMessage msg( str );
+	Lexi::ShowStatusMessage msg( str.toLatin1().constData() );
 	traverseUp( msg );
 }
 
@@ -1060,10 +1060,8 @@ void MonoScopeAgent::handleSetResolution(Action & a)
 {
 	ACTION_ENABLED_IF( a, true );
 
-	bool ok	= FALSE;
-	int res	= QInputDialog::getInteger( "Set Resolution", 
-		"Please	enter the minimal number of pixels per sample:", 
-		d_resol, 1, 20, 1,	&ok, MW );
+	bool ok	= false;
+	int res	= QInputDialog::getInt( MW, "Set Resolution", "Please	enter the minimal number of pixels per sample:", d_resol, 1, 20, 1, &ok );
 	if( ok )
 	{
 		d_resol = res;
@@ -1325,9 +1323,7 @@ void MonoScopeAgent::handlePeakCalibrate(Action & a)
 	if( d_plane.d_peaks->getSel().empty() )
 	{
 		bool ok;
-		int res = QInputDialog::getInteger( "Calibrate Peaklist", 
-			"Please enter the id of the reference peak:", 
-			0, 0, 999999, 1, &ok, MW );
+		int res = QInputDialog::getInt( MW, "Calibrate Peaklist", "Please enter the id of the reference peak:", 0, 0, 999999, 1, &ok );
 		if( !ok )
 			return;
 		PeakList::Peaks::const_iterator pos = d_peaks->getPeaks().find( res );
@@ -1374,9 +1370,7 @@ void MonoScopeAgent::handleSpecCalibrate(Action & a)
 	if( d_plane.d_peaks->getSel().empty() )
 	{
 		bool ok;
-		int res = QInputDialog::getInteger( "Calibrate Spectrum", 
-			"Please enter the id of the reference peak:", 
-			0, 0, 999999, 1, &ok, MW );
+		int res = QInputDialog::getInt( MW, "Calibrate Spectrum", "Please enter the id of the reference peak:", 0, 0, 999999, 1, &ok );
 		if( !ok )
 			return;
 		PeakList::Peaks::const_iterator pos = d_peaks->getPeaks().find( res );
@@ -1423,8 +1417,8 @@ void MonoScopeAgent::handlePeakRotate(Action & a)
 	for( Dimension d = 0; d < pl->getDimCount(); d++ )
 	{
 		rot[ d ] = d;
-		s1.sprintf( "%s", pl->getColors()[ d ].getIsoLabel() );
-		dlg.addDimension( s1, "" );
+		s1 = QString::asprintf(  "%s", pl->getColors()[ d ].getIsoLabel()  );
+		dlg.addDimension( s1.toLatin1().constData(), "" );
 	}
 	if( dlg.rotate( rot ) )
 	{
@@ -1547,10 +1541,8 @@ void MonoScopeAgent::handleForceLabel(Action & a)
 	ACTION_ENABLED_IF( a, !d_peaks.isNull() && d_plane.d_peaks->getSel().size() == 1 );
 
 	Root::Index peak = *d_plane.d_peaks->getSel().begin();
-	bool ok	= FALSE;
-	QString res	= QInputDialog::getText( "Force Peak Label", 
-		"Please	enter a label:", QLineEdit::Normal, 
-		d_pp->getTag( peak ).data(), &ok, MW );
+	bool ok	= false;
+	QString res	= QInputDialog::getText( MW, "Force Peak Label", "Please	enter a label:", QLineEdit::Normal, d_pp->getTag( peak ).data(), &ok );
 	if( !ok )
 		return;
 	try
@@ -1704,12 +1696,12 @@ void MonoScopeAgent::handleBatchIntegrate(Action & a)
 			if( spec )
 			{
 				sr->setSpectrum( spec );
-				str.sprintf( "Detecting Levels: %s", spec->getName() );
-				Lexi::ShowStatusMessage msg1( str );
+				str = QString::asprintf(  "Detecting Levels: %s", spec->getName()  );
+				Lexi::ShowStatusMessage msg1( str.toLatin1().constData() );
 				traverseUp( msg1 );
 				d_peaks->updateAllAmps( sr, d_pp->getRot(), d_folding );
-				str.sprintf( "Integrating: %s", spec->getName() );
-				Lexi::ShowStatusMessage msg2( str );
+				str = QString::asprintf(  "Integrating: %s", spec->getName()  );
+				Lexi::ShowStatusMessage msg2( str.toLatin1().constData() );
 				traverseUp( msg2 );
 				d_peaks->integrateAll( sr, d_intMeth );
 			}
@@ -1900,9 +1892,7 @@ void MonoScopeAgent::handleSetColor(Action & a)
 	if( d_plane.d_peaks->getSel().size() == 1 )
 		p = d_peaks->getPeak( *d_plane.d_peaks->getSel().begin() );
 	bool ok;
-	int res = QInputDialog::getInteger( "Set Color", 
-		"Please enter a valid color code:", 
-		(p)?p->getColor():0, 0, 255, 1, &ok, MW );
+	int res = QInputDialog::getInt( MW, "Set Color", "Please enter a valid color code:", (p)?p->getColor():0, 0, 255, 1, &ok );
 	if( !ok )
 		return;
 	Root::Ref<Root::MakroTransaction> cmd = new Root::MakroTransaction( "Set Peak Color" );
@@ -1959,7 +1949,7 @@ void MonoScopeAgent::handleCalcMaximum(Action & a)
 	sum = ::sqrt( sum );
 	Lexi::Viewport::popCursor();
 	QString str;
-	str.sprintf( "Maxima of whole spectrum:\n"
+	str = QString::asprintf(  "Maxima of whole spectrum:\n"
 		"Maximum pos.: %.0f\n"
 		"Maximum neg.: %.0f\n\n"
 		"Maxima and noise of selected plane area: \n"
@@ -1973,9 +1963,9 @@ void MonoScopeAgent::handleCalcMaximum(Action & a)
 		"Mean avg.: %.2f\n"
 		"Noise [ sqrt( sum( ( amp(i) - Mean avg. )^2 ) / num. of pts. ) ) ]: %.2f\n", 
 		l.d_pMax, l.d_nMax, 
-		data.size(), pmax, nmax, pint, nint, pmean, nmean, mean, sum );
+		data.size(), pmax, nmax, pint, nint, pmean, nmean, mean, sum  );
 	Root::MessageLog::inst()->info( "Show Maximum Amplitudes", str.toLatin1() );
-	Dlg::showInfo( MW, "Show Maximum Amplitudes", str );
+	Dlg::showInfo( MW, "Show Maximum Amplitudes", str.toLatin1().constData() );
 }
 
 void MonoScopeAgent::handleAutoGain(Action & a)
@@ -2032,12 +2022,10 @@ void MonoScopeAgent::handleSetDepth(Action & a)
 	float g;
 	if( a.getParam( 0 ).isNull() )
 	{
-		bool ok	= FALSE;
+		bool ok	= false;
 		QString res;
-		res.sprintf( "%f", d_spec->getPeakWidth( DimZ ) );
-		res	= QInputDialog::getText( "Set Peak Depth", 
-			"Please	enter a positive ppm value:", QLineEdit::Normal, res, &ok, 
-			MW );
+		res = QString::asprintf(  "%f", d_spec->getPeakWidth( DimZ )  );
+		res	= QInputDialog::getText( MW, "Set Peak Depth", "Please	enter a positive ppm value:", QLineEdit::Normal, res, &ok );
 		if( !ok )
 			return;
 		g = res.toFloat( &ok );
@@ -2060,10 +2048,8 @@ void MonoScopeAgent::handleOverlayCount(Action & a)
 	Root::Index c;
 	if( a.getParam( 0 ).isNull() )
 	{
-		bool ok	= FALSE;
-		c = QInputDialog::getInteger( "Set Overlay Count", 
-			"Please	enter a positive number:", 
-			d_plane.d_ol.size(), 1, 9, 1, &ok, MW );
+		bool ok	= false;
+		c = QInputDialog::getInt( MW, "Set Overlay Count", "Please	enter a positive number:", d_plane.d_ol.size(), 1, 9, 1, &ok );
 		if( !ok )
 			return;
 	}else
@@ -2089,9 +2075,9 @@ void MonoScopeAgent::handleActiveOverlay(Action & a)
 		for( int i = 0; i < d_plane.d_ol.size(); i++ )
 		{
 			if( d_plane.d_ol[ i ].d_spec )
-				str.sprintf( "&%d %s", i, d_plane.d_ol[ i ].d_spec->getName() );
+				str = QString::asprintf(  "&%d %s", i, d_plane.d_ol[ i ].d_spec->getName()  );
 			else
-				str.sprintf( "&%d <empty>", i );
+				str = QString::asprintf(  "&%d <empty>", i  );
 			l[ i ] = str.toLatin1();
 		}
 		c = Dlg::getOption( MW, l, 
@@ -2323,7 +2309,7 @@ void MonoScopeAgent::handleComposeLayers(Action & a)
 			l.push_back( d_plane.d_ol[i].d_spec->getId() );
 	pl->setSpecs( l );
 	SpecBatchList dlg( MW, pl, d_pro );
-	dlg.setCaption( "Compose Layers" );
+	dlg.setWindowTitle( "Compose Layers" );
 	if( dlg.doit() && !pl->getSpecs().empty() )
 	{
 		const PeakList::SpecList& s = pl->getSpecs();

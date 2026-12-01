@@ -30,7 +30,7 @@ int Line::angle(lua_State * L) // ( const QLineF & ) const : qreal
 {
     QLineF* lhs = QtValue<QLineF>::check( L, 1 );
     QLineF* r = QtValue<QLineF>::check( L, 2 );
-	Util::push( L, lhs->angle( *r ) );
+	Util::push( L, lhs->angleTo( *r ) );
 	return 1;
 }
 int Line::dx(lua_State * L) { return QtValue<QLineF>::getDouble( L, &QLineF::dx ); }
@@ -40,7 +40,7 @@ int Line::intersect(lua_State * L) // ( const QLineF &, QPointF * ) const : Inte
     QLineF* lhs = QtValue<QLineF>::check( L, 1 );
     QLineF* l = QtValue<QLineF>::check( L, 2 );
     QPointF* p = QtValue<QPointF>::check( L, 3 );
-	Util::push( L, lhs->intersect( *l, p ) );
+	Util::push( L, lhs->intersects( *l, p ) );
 	return 1;
 }
 int Line::isNull(lua_State * L) { return QtValue<QLineF>::getBool( L, &QLineF::isNull ); }

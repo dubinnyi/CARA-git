@@ -20,8 +20,10 @@
 
 #include "Printer.h"
 #include <qpainter.h>
+#include <QPageSize>
+#include <QPageLayout>
+#include <QSvgGenerator>
 #include <qcursor.h>
-#include <q3paintdevicemetrics.h> 
 #include <QApplication>
 #include <Lexi/GlyphTraversal.h>
 #include <Lexi/Event.h>
@@ -102,38 +104,38 @@ const char* Printer::s_sizeNames[] =
 	0
 };
 
-static const QPrinter::PageSize s_sizeMap[] = 
+static const QPageSize::PageSizeId s_sizeMap[] = 
 {
-	QPrinter::A4, // A4  
-	QPrinter::B5, // B5  
-	QPrinter::Letter, // Letter  
-	QPrinter::Legal, // Legal  
-	QPrinter::Executive, // Executive  
-	QPrinter::A0, // A0  
-	QPrinter::A1, // A1  
-	QPrinter::A2, // A2  
-	QPrinter::A3, // A3  
-	QPrinter::A5, // A5  
-	QPrinter::A6, // A6  
-	QPrinter::A7, // A7  
-	QPrinter::A8, // A8  
-	QPrinter::A9, // A9  
-	QPrinter::B0, // B0  
-	QPrinter::B1, // B1  
-	QPrinter::B10, // B10  
-	QPrinter::B2, // B2  
-	QPrinter::B3, // B3  
-	QPrinter::B4, // B4  
-	QPrinter::B6, // B6  
-	QPrinter::B7, // B7  
-	QPrinter::B8, // B8  
-	QPrinter::B9, // B9  
-	QPrinter::C5E, // C5E  
-	QPrinter::Comm10E, // Comm10E  
-	QPrinter::DLE, // DLE  
-	QPrinter::Folio, // Folio  
-	QPrinter::Ledger, // Ledger  
-	QPrinter::Tabloid // Tabloid 
+	QPageSize::A4, // A4  
+	QPageSize::B5, // B5  
+	QPageSize::Letter, // Letter  
+	QPageSize::Legal, // Legal  
+	QPageSize::Executive, // Executive  
+	QPageSize::A0, // A0  
+	QPageSize::A1, // A1  
+	QPageSize::A2, // A2  
+	QPageSize::A3, // A3  
+	QPageSize::A5, // A5  
+	QPageSize::A6, // A6  
+	QPageSize::A7, // A7  
+	QPageSize::A8, // A8  
+	QPageSize::A9, // A9  
+	QPageSize::B0, // B0  
+	QPageSize::B1, // B1  
+	QPageSize::B10, // B10  
+	QPageSize::B2, // B2  
+	QPageSize::B3, // B3  
+	QPageSize::B4, // B4  
+	QPageSize::B6, // B6  
+	QPageSize::B7, // B7  
+	QPageSize::B8, // B8  
+	QPageSize::B9, // B9  
+	QPageSize::C5E, // C5E  
+	QPageSize::Comm10E, // Comm10E  
+	QPageSize::DLE, // DLE  
+	QPageSize::Folio, // Folio  
+	QPageSize::Ledger, // Ledger  
+	QPageSize::Tabloid // Tabloid 
 };
 
 struct _PrinterImp : public Viewport
@@ -209,7 +211,7 @@ void _PrinterImp::paint( QPainter* p )
 
 void Printer::print()
 {
-	if( orientation() == QPrinter::Portrait )
+	if( pageLayout().orientation() == QPageLayout::Portrait )
 		d_this->d_allocation = Allocation( 0, 0, 
 			mmToTwip( s_sizes[ d_this->d_pageSize ].w ), 
 			mmToTwip( s_sizes[ d_this->d_pageSize ].h ) );
@@ -243,7 +245,7 @@ bool _PrinterImp::isDamaged(Twips left, Twips top, Twips width, Twips height,
 
 void Lexi::Printer::setPageSize(int size)
 {
-	QPrinter::setPageSize( s_sizeMap[ size ] );
+	QPrinter::setPageSize( QPageSize( s_sizeMap[ size ] ) );
 	d_this->d_pageSize = size;
 }
 
@@ -300,4 +302,28 @@ void Picture::print()
 void Picture::setPageSize(int size)
 {
 	d_this->d_pageSize = size;
+}
+
+bool Picture::saveSvg( const QString& fileName )
+{
+	const int wMm = d_landscape ? Printer::s_sizes[ d_this->d_pageSize ].h : Printer::s_sizes[ d_this->d_pageSize ].w;
+	const int hMm = d_landscape ? Printer::s_sizes[ d_this->d_pageSize ].w : Printer::s_sizes[ d_this->d_pageSize ].h;
+	d_this->d_allocation = Allocation( 0, 0, Printer::mmToTwip( wMm ), Printer::mmToTwip( hMm ) );
+	d_this->d_damage = QRegion( 0, 0, d_this->d_allocation.getWidth(), d_this->d_allocation.getHeight() );
+	d_this->d_body->allocate( d_this->d_allocation );
+
+	QSvgGenerator gen;
+	gen.setFileName( fileName );
+	const int dpi = 72;
+	gen.setResolution( dpi );
+	const QSize sz( qRound( wMm * dpi / 25.4 ), qRound( hMm * dpi / 25.4 ) );
+	gen.setSize( sz );
+	gen.setViewBox( QRect( QPoint( 0, 0 ), sz ) );
+	gen.setTitle( "CARA Vector Export" );
+	QPainter p( &gen );
+	if( !p.isActive() )
+		return false;
+	d_this->paint( &p );
+	p.end();
+	return true;
 }

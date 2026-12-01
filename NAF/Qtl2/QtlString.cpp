@@ -463,7 +463,7 @@ static int replace( lua_State * L)
 	if( Util::isNum( L, 2 ) )
 	{
 		if( QtValueBase::isString( L, 4 ) )
-			obj->replace( Util::toInt( L, 2 ), Util::toInt( L, 3 ), QtValueBase::isString( L, 4 ) );
+			obj->replace( Util::toInt( L, 2 ), Util::toInt( L, 3 ), QtValueBase::toString( L, 4 ) );
 		else
 			obj->replace( Util::toInt( L, 2 ), Util::toInt( L, 3 ), *QtValue<QChar>::check( L, 4 ) );
 	}else if( QtValueBase::isString( L, 2 ) )
@@ -574,17 +574,17 @@ static int size( lua_State * L)
 static int split( lua_State * L)
 {
 	QString* obj = QtValue<QString>::check( L, 1 );
-	QString::SplitBehavior behavior = QString::KeepEmptyParts;
+	Qt::SplitBehavior behavior = Qt::KeepEmptyParts;
 	if( Util::top(L) > 2 )
 	{
 		switch( Util::toInt(L,3) )
 		{
-		case QString::KeepEmptyParts:
-		case QString::SkipEmptyParts:
-			behavior = (QString::SplitBehavior)Util::toInt(L,3);
+		case Qt::KeepEmptyParts:
+		case Qt::SkipEmptyParts:
+			behavior = (Qt::SplitBehavior)Util::toInt(L,3);
 			break;
 		default:
-			luaL_argerror( L, 2, "expecting integer value in QString::SplitBehavior" );
+			luaL_argerror( L, 2, "expecting integer value in Qt::SplitBehavior" );
 		}
 	}
 	QStringList res;

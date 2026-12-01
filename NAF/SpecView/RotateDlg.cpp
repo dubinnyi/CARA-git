@@ -55,7 +55,7 @@ bool RotateDlg::rotate(Rotation & map)
 	d_cbs.assign( dim, 0 );
 
 	QVBoxLayout* top = new QVBoxLayout(this);
-	top->setMargin( 10 );
+	top->setContentsMargins( 10 , 10 , 10 , 10  );
 	QGridLayout* contents = new QGridLayout();
 	QHBoxLayout* buttons = new QHBoxLayout();
 
@@ -78,9 +78,9 @@ bool RotateDlg::rotate(Rotation & map)
 
         // Set row headers
         if( !d_labels[ row ].first.isEmpty() )
-            str.sprintf( "Dim. %s: %s", (d_dimLetter)?getDimLetter(row):getDimSymbol(row), d_labels[ row ].first.data() );
+            str = QString::asprintf( "Dim. %s: %s", (d_dimLetter)?getDimLetter(row):getDimSymbol(row), d_labels[ row ].first.data() );
         else
-            str.sprintf( "Dim. %s", (d_dimLetter)?getDimLetter(row):getDimSymbol(row) );
+            str = QString::asprintf( "Dim. %s", (d_dimLetter)?getDimLetter(row):getDimSymbol(row) );
 		l = new QLabel( str, this );
 		l->setAlignment( Qt::AlignCenter | Qt::AlignVCenter );
 		l->setFrameStyle( QFrame::Panel );
@@ -89,9 +89,9 @@ bool RotateDlg::rotate(Rotation & map)
 
         // Set column headers
         if( !d_labels[ row ].second.isEmpty() )
-            str.sprintf( "Dim. %s: %s", (d_dimLetter)?getDimLetter(row):getDimSymbol(row), d_labels[ row ].second.data() );
+            str = QString::asprintf( "Dim. %s: %s", (d_dimLetter)?getDimLetter(row):getDimSymbol(row), d_labels[ row ].second.data() );
         else
-            str.sprintf( "Dim. %s", (d_dimLetter)?getDimLetter(row):getDimSymbol(row) );
+            str = QString::asprintf( "Dim. %s", (d_dimLetter)?getDimLetter(row):getDimSymbol(row) );
         l = new QLabel( str, this );
 		l->setAlignment( Qt::AlignLeft | Qt::AlignVCenter );
 		l->setFrameStyle( QFrame::Panel );

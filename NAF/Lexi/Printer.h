@@ -26,7 +26,7 @@
 #endif // _MSC_VER > 1000
 
 #include <qprinter.h> 
-#include <Q3Picture>
+#include <QPicture>
 #include <Lexi/Units.h>
 #include <Lexi/Viewport.h>
 struct _PrinterImp;
@@ -44,6 +44,7 @@ namespace Lexi
 		static const char* s_sizeNames[];
 
 		void print();
+		bool saveSvg( const QString& fileName );
 		Glyph* getBody() const;
 		void setBody( Glyph* body );
 		Viewport* getViewport() const;
@@ -60,10 +61,11 @@ namespace Lexi
 		Root::Ptr<_PrinterImp> d_this;
 	};
 
-	class Picture : public Q3Picture  
+	class Picture : public QPicture  
 	{
 	public:
 		void print();
+		bool saveSvg( const QString& fileName );
 		void setPageSize(int size);
 		void setLandscape( bool l ) { d_landscape = l; }
 		Glyph* getBody() const;

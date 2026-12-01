@@ -209,16 +209,16 @@ Gui::Menu* SequenceView::createPopup()
 	Gui::Menu::item( pop,  "Set Chain...", SetChain, false );
 	Gui::Menu::item( pop,  "Append Chain...", AddChain, false );
 	Gui::Menu::item( pop,  "Export Chain...", ExportChain, false );
-	pop->insertSeparator();
+	pop->addSeparator();
 	Gui::Menu::item( pop,  "Remove Residue...", RemoveResidue, false );
 	Gui::Menu::item( pop,  "Remove Chain...", RemoveChain, false );
-	pop->insertSeparator();
+	pop->addSeparator();
 	Gui::Menu::item( pop,  "Add Value...", AddValue, false );
 	Gui::Menu::item( pop,  "Remove Value", RemoveValue, false );
 	Gui::Menu::item( pop,  "Change Value...", ChangeValue, false );
 	Gui::Menu::item( pop,  "Import Values...", ImportValues, false );
 	Gui::Menu::item( pop,  "Export Values...", ExportValues, false );
-	pop->insertSeparator();
+	pop->addSeparator();
 	Gui::Menu::item( pop,  "Edit Attributes...", EditAtts, false );
 	Gui::Menu::item( pop,  "Open Object Table...", ShowTable, false );
 	return pop;
@@ -363,17 +363,17 @@ void SequenceView::handleImportValues(Root::Action & a)
 		return;
 
 	QFileInfo info( fileName );
-	Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+	Root::AppAgent::setCurrentDir( info.absolutePath() );
 	ResidueBase db;
-	QApplication::setOverrideCursor( Qt::waitCursor );
-	if( info.extension(false).upper() == "REL" )
+	QApplication::setOverrideCursor( Qt::WaitCursor );
+	if( info.suffix().toUpper() == "REL" )
 	{
 		if( !db.read( QFile::encodeName( fileName ).constData(), d_pro->getRepository(), d_pro->getSequence() ) )
 		{
 			QMessageBox::critical( this, "Error Import Values",
 					db.d_result.data(), "&Cancel" );
 		}
-	}else if( info.extension(false).upper() == "STATS" )
+	}else if( info.suffix().toUpper() == "STATS" )
 	{
 		if( !db.readStats( QFile::encodeName( fileName ).constData(), d_pro->getRepository(), d_pro->getSequence() ) )
 		{
@@ -426,7 +426,7 @@ void SequenceView::handleExportValues(Root::Action & a)
 
 	QFileInfo info( fileName );
 
-	if( info.extension( false ).upper() != "REL" )
+	if( info.suffix().toUpper() != "REL" )
 		fileName += ".rel";
 	info.setFile( fileName );
 	if( info.exists() )
@@ -436,9 +436,9 @@ void SequenceView::handleExportValues(Root::Action & a)
 			"&OK", "&Cancel" ) != 0 )
 			return;
 	}
-	Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+	Root::AppAgent::setCurrentDir( info.absolutePath() );
 	ResidueBase db;
-	if( !db.write( fileName, d_pro->getSequence() ) )
+	if( !db.write( QFile::encodeName( fileName ).constData(), d_pro->getSequence() ) )
 	{
 		QMessageBox::critical( this, "Error Export Values",
 				db.d_result.data(), "&Cancel" );
@@ -452,8 +452,7 @@ void SequenceView::handleSetNumber(Root::Action & a)
 	_ResidueItem* i = (_ResidueItem*)currentItem();
 
 	bool ok = false;
-	int res = QInputDialog::getInteger( "Set Residue Number",
-		"Enter an arbitrary residue number:", i->d_res->getNr(), -999999, 99999999, 1, &ok, this );
+	int res = QInputDialog::getInt( this, "Set Residue Number", "Enter an arbitrary residue number:", i->d_res->getNr(), -999999, 99999999, 1, &ok );
 	if( !ok )
 		return;
 	Root::SymbolString chain = i->d_res->getChain();
@@ -502,12 +501,10 @@ void SequenceView::handleSetChain(Root::Action & a)
 	_ResidueItem* i = (_ResidueItem*)currentItem();
 
 	bool ok	= false;
-	QString res = QInputDialog::getText( "Set Chain", 
-		"Please enter a unique chain id (alpha-numeric):", QLineEdit::Normal, 
-		i->d_res->getChain().data(), &ok, this );
+	QString res = QInputDialog::getText( this, "Set Chain", "Please enter a unique chain id (alpha-numeric):", QLineEdit::Normal, i->d_res->getChain().data(), &ok );
 	if( !ok )
 		return;
-	Root::SymbolString c = res.stripWhiteSpace().toLatin1();
+	Root::SymbolString c = res.trimmed().toLatin1();
 	if( !isValidChain( c ) )
 		return;
 	Root::SymbolString old = i->d_res->getChain();
@@ -538,16 +535,15 @@ void SequenceView::handleAddChain(Root::Action & a)
 			sf->loadFromFile( d_pro->getRepository(), QFile::encodeName( fileName ).constData(), next );
 
 			QFileInfo info( fileName );
-			Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+			Root::AppAgent::setCurrentDir( info.absolutePath() );
 		}else
 			return;
 
 		bool ok	= false;
-		QString res = QInputDialog::getText( "Append Chain", 
-			"Please enter a unique chain id (alpha-numeric):", QLineEdit::Normal, "", &ok, this );
+		QString res = QInputDialog::getText( this, "Append Chain", "Please enter a unique chain id (alpha-numeric):", QLineEdit::Normal, "", &ok );
 		if( !ok )
 			return;
-		Root::SymbolString c = res.stripWhiteSpace().toLatin1();
+		Root::SymbolString c = res.trimmed().toLatin1();
 		if( !isValidChain( c ) )
 			return;
 
@@ -599,8 +595,7 @@ void SequenceView::handleSetNumberFrom(Root::Action & a)
 	_ResidueItem* i = (_ResidueItem*)currentItem();
 
 	bool ok = false;
-	int res = QInputDialog::getInteger( "Set Residue Number",
-		"Enter an arbitrary residue number:", i->d_res->getNr(), -999999, 99999999, 1, &ok, this );
+	int res = QInputDialog::getInt( this, "Set Residue Number", "Enter an arbitrary residue number:", i->d_res->getNr(), -999999, 99999999, 1, &ok );
 	if( !ok )
 		return;
 	Root::SymbolString chain = i->d_res->getChain();
@@ -641,7 +636,7 @@ void SequenceView::handleExportChain(Root::Action & a)
 
 	QFileInfo info( fileName );
 
-	if( info.extension( false ).upper() != "SEQ" )
+	if( info.suffix().toUpper() != "SEQ" )
 		fileName += ".seq";
 	info.setFile( fileName );
 	if( info.exists() )
@@ -666,7 +661,7 @@ void SequenceView::handleExportChain(Root::Action & a)
 
 	try
 	{
-		sf->writeToFile( fileName, true );
+		sf->writeToFile( QFile::encodeName( fileName ).constData(), true );
 	}catch( Root::Exception& e )
 	{
 		QMessageBox::critical( this, "Export Sequence File", e.what(), "&Cancel" );

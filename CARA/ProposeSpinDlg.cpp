@@ -14,8 +14,8 @@
  */
 
 #include "ProposeSpinDlg.h"
-#include <Q3VBoxLayout>
-#include <Q3HBoxLayout>
+#include <QVBoxLayout>
+#include <QHBoxLayout>
 #include <Gui/ListView.h>
 #include <QPushButton>
 #include <QComboBox>
@@ -167,13 +167,13 @@ ProposeSpinDlg::ProposeSpinDlg( QWidget* p, Spec::Project* pro, Spec::AtomType t
 	LuaProposeSpinDlg::install( Lua::Engine::inst()->getCtx() );
 
 	if( title.isEmpty() )
-		setCaption( "Select Spin" );
+		setWindowTitle( "Select Spin" );
 	else
-		setCaption( title );
+		setWindowTitle( title );
 	setModal( true );
 
-	Q3VBoxLayout* top = new Q3VBoxLayout( this, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
+	QVBoxLayout* top = new QVBoxLayout( this  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
 
 	d_lv = new Gui::ListView( this );
 	d_lv->setAllColumnsShowFocus( true );
@@ -212,7 +212,7 @@ ProposeSpinDlg::ProposeSpinDlg( QWidget* p, Spec::Project* pro, Spec::AtomType t
 	top->addLayout( buttons );
 }
 
-bool ProposeSpinDlg::exec()
+int ProposeSpinDlg::exec()
 {
 	d_okHook = false;
 	const int cur = d_cbo->findText( s_script.data() );

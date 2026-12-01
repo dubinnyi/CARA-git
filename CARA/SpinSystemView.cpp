@@ -252,7 +252,7 @@ Gui::Menu* SpinSystemView::createPopup()
 	Gui::Menu::item( pop, "Filter Current", SelectCur, false );
 	Gui::Menu::item( pop, "Filter...", SelectSys, false );
 	Gui::Menu::item( pop, "Show All", SelectAll, false );
-	pop->insertSeparator();
+	pop->addSeparator();
 	Gui::Menu::item( pop, "&Create Spin...", CreateSpin, false );
 	Gui::Menu::item( pop, "&Move Spin...", MoveSpin, false );
 	Gui::Menu::item( pop, "Move Spin &Alias...", MoveSpinAlias, false );
@@ -260,17 +260,17 @@ Gui::Menu* SpinSystemView::createPopup()
 	// TODO: pop->addMenu( d_popLabel );
 	Gui::Menu::item( pop, "&Force Spin Label...", ForceLabel, false );
 	Gui::Menu::item( pop, "&Delete Spin", DeleteSpin, false );
-	pop->insertSeparator();
+	pop->addSeparator();
 	Gui::Menu::item( pop, "Assign Spin...", AssignSpin, false );
 	Gui::Menu::item( pop, "Unassign Spin", UnassignSpin, false );
 	Gui::Menu::item( pop, "Set System Type...", SetSysType, false );
 	Gui::Menu::item( pop, "Set Assig. Candidates...", SetCandidates, false );
 	Gui::Menu::item( pop, "Assign System...", AssignSystem, false );
 	Gui::Menu::item( pop, "Unassign System", UnassignSystem, false );
-	pop->insertSeparator();
+	pop->addSeparator();
 	Gui::Menu::item( pop, "Edit Location...", SetLoc, false );
 	Gui::Menu::item( pop, "Clear Location", ClearLoc, false );
-	pop->insertSeparator();
+	pop->addSeparator();
 	Gui::Menu::item( pop, "Edit Spin Attributes...", EditSpinAtts, false );
 	Gui::Menu::item( pop, "Edit System Attributes...", EditSysAtts, false );
 	Gui::Menu::item( pop, "Open Object Table...", ShowTable, false );
@@ -380,7 +380,7 @@ void SpinSystemView::handle(Root::Message & msg)
 		case SpinSystem::Update::Assig:
 		case SpinSystem::Update::SysType:
 		case SpinSystem::Update::Candidates:
-			viewport()->repaint( true );
+			viewport()->repaint();
 			break;
 		case SpinSystem::Update::All:
 			refill();
@@ -451,16 +451,15 @@ void SpinSystemView::handleForceLabel(Root::Action & a)
 	ACTION_ENABLED_IF( a, item );
 
 	assert( item );
-	bool ok	= FALSE;
+	bool ok	= false;
 	QString res;
-	res.sprintf( "Please enter a valid label (%s):", SpinLabel::s_syntax );
-	res = QInputDialog::getText( "Force Spin Label", res, QLineEdit::Normal, 
-			item->d_spin->getLabel().data(), &ok, this );
+	res = QString::asprintf(  "Please enter a valid label (%s):", SpinLabel::s_syntax  );
+	res = QInputDialog::getText( this, "Force Spin Label", res, QLineEdit::Normal, item->d_spin->getLabel().data(), &ok );
 		if( !ok )
 			return;
 
 	SpinLabel l;
-	if( !SpinLabel::parse( res, l ) )
+	if( !SpinLabel::parse( res.toLatin1().constData(), l ) )
 	{
 		Root::ReportToUser::alert( this, "Force Spin Label", "Invalid spin label syntax!" );
 		return;
@@ -475,8 +474,7 @@ void SpinSystemView::handleSelectSys(Root::Action & a)
 {
 	ACTION_ENABLED_IF( a, true );
 	bool ok = false;
-	int res = QInputDialog::getInteger( "Select Spin System",
-		"Enter system id:", d_sys, 0, 99999999, 1, &ok, this );
+	int res = QInputDialog::getInt( this, "Select Spin System", "Enter system id:", d_sys, 0, 99999999, 1, &ok );
 	if( ok )
 	{
 		d_sys = res;
@@ -548,8 +546,7 @@ void SpinSystemView::handleAssignSpin(Action & a)
 	ACTION_ENABLED_IF( a, item && item->d_spin->getSystem() == 0 );
 
 	bool ok = false;
-	int res = QInputDialog::getInteger( "Select Spin System",
-		"Enter system id:", d_sys, 1, 99999999, 1, &ok, this );
+	int res = QInputDialog::getInt( this, "Select Spin System", "Enter system id:", d_sys, 1, 99999999, 1, &ok );
 	if( !ok )
 		return;
 	SpinSystem* sys = d_pro->getSpins()->getSystem( res );
@@ -586,10 +583,8 @@ void SpinSystemView::handleAssignSystem(Action & a)
 	Root::Index r = 0;
 
 	bool ok;
-	str.sprintf( "Assignment for spin system %d:", sys->getId() );
-	r = QInputDialog::getInteger( "Assign Spin System", 
-		str, (sys->getAssig())?sys->getAssig()->getId():0, 
-		-999999, 999999, 1, &ok, this );
+	str = QString::asprintf(  "Assignment for spin system %d:", sys->getId()  );
+	r = QInputDialog::getInt( this, "Assign Spin System", str, (sys->getAssig())?sys->getAssig()->getId():0, -999999, 999999, 1, &ok );
 	if( !ok )
 		return;
 
@@ -634,11 +629,10 @@ void SpinSystemView::handleSetSysType(Action & a)
 	}
 	l.sort();
 	if( item->d_spin->getSystem()->getSysType() )
-		cur = l.findIndex( item->d_spin->getSystem()->getSysType()->getName().data() );
+		cur = l.indexOf( item->d_spin->getSystem()->getSysType()->getName().data() );
 
 	bool ok;
-	QString res = QInputDialog::getItem( "Set System Type", "Select a spin system type:", 
-		l, cur, false, &ok, this );
+	QString res = QInputDialog::getItem( this, "Set System Type", "Select a spin system type:", l, cur, false, &ok );
 	if( !ok )
 		return;
 
@@ -675,10 +669,8 @@ void SpinSystemView::handleMoveSpin(Action & a)
 
 	bool ok;
 	QString res;
-	res.sprintf( "%f", item->d_spin->getShift() );
-	res = QInputDialog::getText( "Move Spin", 
-		"Please	enter a new ppm value for spin:", QLineEdit::Normal, 
-		res, &ok, this );
+	res = QString::asprintf(  "%f", item->d_spin->getShift()  );
+	res = QInputDialog::getText( this, "Move Spin", "Please	enter a new ppm value for spin:", QLineEdit::Normal, res, &ok );
 	if( !ok )
 		return;
 	PPM p = res.toFloat( &ok );
@@ -702,10 +694,8 @@ void SpinSystemView::handleMoveSpinAlias(Action & a)
 
 	bool ok;
 	QString res;
-	res.sprintf( "%f", item->d_shift );
-	res = QInputDialog::getText( "Move Spin Alias", 
-		"Please	enter a new ppm value for spin alias:", QLineEdit::Normal, 
-		res, &ok, this );
+	res = QString::asprintf(  "%f", item->d_shift  );
+	res = QInputDialog::getText( this, "Move Spin Alias", "Please	enter a new ppm value for spin alias:", QLineEdit::Normal, res, &ok );
 	if( !ok )
 		return;
 	PPM p = res.toFloat( &ok );

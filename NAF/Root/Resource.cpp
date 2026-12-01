@@ -99,22 +99,22 @@ void Resource::flushDeferreds()
 
 void Resource::toVariant(QVariant &v) const
 {
-	qVariantSetValue<Ref<Resource> >( v, (Resource*)this );
+	v.setValue<Ref<Resource> >( (Resource*)this );
 }
 
 Resource* Resource::fromVariant(QVariant & v)
 {
-	return qVariantValue<Ref<Resource> >( v ); 
+	return v.value<Ref<Resource> >(); 
 }
 
 QVariant Resource::pack() const
 {
-	return qVariantFromValue<Ref<Resource> >( (Resource*) this ); 
+	return QVariant::fromValue<Ref<Resource> >( (Resource*) this ); 
 }
 
 QVariant Resource::pack( Resource* r )
 {
-	return qVariantFromValue<Ref<Resource> >( r ); 
+	return QVariant::fromValue<Ref<Resource> >( r ); 
 }
 
 bool Resource::write( ValueWriter&, AtomManager* ) const 

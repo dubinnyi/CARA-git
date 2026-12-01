@@ -478,7 +478,7 @@ void PolyScopeAgent2::buildPopup()
 	Gui::Menu::item( menuPeaks, this, "&Label Peak...", LabelPlPeak, false );
 	Gui::Menu::item( menuPeaks, this, "&Delete Peaks", DeletePlPeaks, false );
 	Gui::Menu::item( menuPeaks, this, "&Edit Attributes...", EditPlPeakAtts, false );
-	menuPeaks->insertSeparator();
+	menuPeaks->addSeparator();
 	Gui::Menu::item( menuPeaks, this, "&Open Peaklist...", OpenPeakList, false );
 
 	d_popPlane = new Gui::Menu();
@@ -486,9 +486,9 @@ void PolyScopeAgent2::buildPopup()
 	Gui::Menu::item( d_popPlane, this, "Add Vertical Ruler", AddRulerHori, false );
 	Gui::Menu::item( d_popPlane, this, "Add Horizontal Ruler", AddRulerVerti, false );
 	Gui::Menu::item( d_popPlane, this, "Remove All Rulers", RemoveAllRulers, false );
-	d_popPlane->insertItem( "Select Spectrum", d_popSpec2D );
-	d_popPlane->insertItem( "Peaks", menuPeaks );
-	d_popPlane->insertSeparator();
+	{ d_popSpec2D->setTitle( "Select Spectrum" ); d_popPlane->addMenu( d_popSpec2D ); }
+	{ menuPeaks->setTitle( "Peaks" ); d_popPlane->addMenu( menuPeaks ); }
+	d_popPlane->addSeparator();
 	Gui::Menu::item( d_popPlane, this, "&Pick New System", PickSystem, false );
 	Gui::Menu::item( d_popPlane, this, "Propose System...", ProposePeak, false );
 	Gui::Menu::item( d_popPlane, this, "Extend Horizontally", PickHori, false );
@@ -508,15 +508,15 @@ void PolyScopeAgent2::buildPopup()
 	Gui::Menu::item( menuAtts, this, "Horizontal System...", EditAttsSysH, false );
 	Gui::Menu::item( menuAtts, this, "Vertical System...", EditAttsSysV, false );
 	Gui::Menu::item( menuAtts, this, "Spin Link...", EditAttsLink, false );
-	d_popPlane->insertItem( "&Edit Attributes", menuAtts );
+	{ menuAtts->setTitle( "&Edit Attributes" ); d_popPlane->addMenu( menuAtts ); }
 
-	d_popPlane->insertSeparator();
+	d_popPlane->addSeparator();
 	Gui::Menu::item( d_popPlane, this, "Un-Alias Peaks", DeleteAliasPeak, false );
 	Gui::Menu::item( d_popPlane, this, "Delete Peaks", DeletePeak, false );
 	Gui::Menu::item( d_popPlane, this, "Delete Spin Links", DeleteLinks, false );
 	Gui::Menu::item( d_popPlane, this, "Delete Horizontal Spin", DeleteSpinX, false );
 	Gui::Menu::item( d_popPlane, this, "Delete Vertical Spin", DeleteSpinY, false );
-	d_popPlane->insertSeparator();
+	d_popPlane->addSeparator();
 	// Gui::Menu::item( d_popPlane, this, "Forward", Forward, false );
 	Gui::Menu::item( d_popPlane, this, "Set Peak Depth...", SetDepth, false );
 	Gui::Menu::item( d_popPlane, this, "Show Alignment...", ShowAlignment, false );
@@ -525,9 +525,9 @@ void PolyScopeAgent2::buildPopup()
 	Gui::Menu::item( d_popPlane, this, "Fit Window", FitWindow, false );
 
 	d_popStrip = new Gui::Menu();
-	d_popStrip->insertItem( "Select Spectrum", d_popSpec3D );
-	d_popStrip->insertItem( "Peaks", menuPeaks );
-	d_popStrip->insertSeparator();
+	{ d_popSpec3D->setTitle( "Select Spectrum" ); d_popStrip->addMenu( d_popSpec3D ); }
+	{ menuPeaks->setTitle( "Peaks" ); d_popStrip->addMenu( menuPeaks ); }
+	d_popStrip->addSeparator();
 	Gui::Menu::item( d_popStrip, this, "&Pick Spin", PickSpin3D, false );
 	Gui::Menu::item( d_popStrip, this, "Pick Label...", PickLabel3D, false );
 	Gui::Menu::item( d_popStrip, this, "&Propose Spin...", ProposeSpin, false );
@@ -542,8 +542,8 @@ void PolyScopeAgent2::buildPopup()
 	Gui::Menu::item( menuAtts, this, "Spin...", EditAttsSpin3D, false );
 	Gui::Menu::item( menuAtts, this, "System...", EditAttsSys3D, false );
 	Gui::Menu::item( menuAtts, this, "Spin Link...", EditAttsLink3D, false );
-	d_popStrip->insertItem( "&Edit Attributes", menuAtts );
-	d_popStrip->insertSeparator();
+	{ menuAtts->setTitle( "&Edit Attributes" ); d_popStrip->addMenu( menuAtts ); }
+	d_popStrip->addSeparator();
 	Gui::Menu::item( d_popStrip, this, "Set Peak Width...", SetWidth, false );
 	Gui::Menu::item( d_popStrip, this, "Show 3D Plane", Show3dPlane, true );
 	Gui::Menu::item( d_popStrip, this, "Fit Window", FitWindow3D, false );
@@ -561,31 +561,31 @@ void PolyScopeAgent2::buildPopup2()
 	Gui::Menu::item( d_popPlane, this, "Delete Systems", DeletePeak, false );
 	Gui::Menu::item( d_popPlane, this, "Edit Attributes...", EditAttsSysH, false );
 	/* TODO
-	d_popPlane->insertSeparator();
+	d_popPlane->addSeparator();
 	Gui::Menu::item( d_popPlane, this, "&Pick Peak", PickPeak, false );
 	Gui::Menu::item( d_popPlane, this, "&Move Peak", MovePeak, false );
 	Gui::Menu::item( d_popPlane, this, "&Force Peak Label", ForceLabelPeak, false );
 	Gui::Menu::item( d_popPlane, this, "&Delete Peaks", DeletePeaks, false );
 	Gui::Menu::item( d_popPlane, this, "Edit Peak Attributes...", EditPeakAtts, false );
 	*/
-	d_popPlane->insertSeparator();
+	d_popPlane->addSeparator();
 	Gui::Menu::item( d_popPlane, this, "Calibrate from System", SpecCalibrate, false );
 	Gui::Menu::item( d_popPlane, this, "Show 3D Plane", Show3dPlane, true );
 	Gui::Menu::item( d_popPlane, this, "Fit Window", FitWindow, false );
 
 
 	d_popStrip = new Gui::Menu();
-	d_popStrip->insertItem( "Select Spectrum", d_popSpec3D );
-	d_popStrip->insertSeparator();
+	{ d_popSpec3D->setTitle( "Select Spectrum" ); d_popStrip->addMenu( d_popSpec3D ); }
+	d_popStrip->addSeparator();
 	Gui::Menu::item( d_popStrip, this, "&Pick Spin", PickSpin3D, false );
 	Gui::Menu::item( d_popStrip, this, "Pick Label...", PickLabel3D, false );
 	Gui::Menu::item( d_popStrip, this, "&Move Spin", MoveSpin3D, false );
 	Gui::Menu::item( d_popStrip, this, "&Move Spin Alias", MoveSpinAlias3D, false );
-	d_popStrip->insertItem( "Label Spin", d_popLabel );
+	{ d_popLabel->setTitle( "Label Spin" ); d_popStrip->addMenu( d_popLabel ); }
 	Gui::Menu::item( d_popStrip, this, "&Force Spin Label", ForceLabelSpin3D, false );
 	Gui::Menu::item( d_popStrip, this, "&Delete Spins", DeleteSpins3D, false );
 	Gui::Menu::item( d_popStrip, this, "Edit Attributes...", EditAttsSpin3D, false );
-	d_popStrip->insertSeparator();
+	d_popStrip->addSeparator();
 	Gui::Menu::item( d_popStrip, this, "Set Peak Width...", SetWidth, false );
 	Gui::Menu::item( d_popStrip, this, "Show 3D Plane", Show3dPlane, true );
 	Gui::Menu::item( d_popStrip, this, "Fit Window", FitWindow3D, false );
@@ -821,9 +821,9 @@ int PolyScopeAgent2::selectLayer()
 	for( int i = 0; i < d_plane.d_ol.size(); i++ )
 	{
 		if( d_plane.d_ol[ i ].d_spec )
-			str.sprintf( "&%d %s", i, d_plane.d_ol[ i ].d_spec->getName() );
+			str = QString::asprintf(  "&%d %s", i, d_plane.d_ol[ i ].d_spec->getName()  );
 		else
-			str.sprintf( "&%d <empty>", i );
+			str = QString::asprintf(  "&%d <empty>", i  );
 		l[ i + 1 ] = str.toLatin1();
 	}
 	int c = Dlg::getOption( MW, l, 
@@ -1187,9 +1187,7 @@ bool PolyScopeAgent2::askToClosePeaklist()
 bool PolyScopeAgent2::savePeakList()
 {
 	bool ok;
-	QString res = QInputDialog::getText( "Name Peaklist", 
-		"Please enter a unique short name:", QLineEdit::Normal, 
-		d_pl->getName().data(), &ok, MW );
+	QString res = QInputDialog::getText( MW, "Name Peaklist", "Please enter a unique short name:", QLineEdit::Normal, d_pl->getName().data(), &ok );
 	if( !ok )
 		return false;
 	if( res.isEmpty() || d_pro->findPeakList( res.toLatin1() ) != 0 )	
@@ -1476,15 +1474,15 @@ void PolyScopeAgent2::updatePlaneLabel()
 	if( d_plane.d_ol.size() > 1 )
 	{
 		if( spec == 0 )
-			str.sprintf( " %d <empty>", d_aol );
+			str = QString::asprintf(  " %d <empty>", d_aol  );
 		else
-			str.sprintf( " %d %s  %s / %s", d_aol, spec->getName(), spec->getDimName( DimX ),
-				spec->getDimName( DimY ) );
+			str = QString::asprintf(  " %d %s  %s / %s", d_aol, spec->getName(), spec->getDimName( DimX ),
+				spec->getDimName( DimY )  );
 	}else
-		str.sprintf( " %s  %s / %s", spec->getName(), spec->getDimName( DimX ),
-			spec->getDimName( DimY ) );
+		str = QString::asprintf(  " %s  %s / %s", spec->getName(), spec->getDimName( DimX ),
+			spec->getDimName( DimY )  );
 	d_plane.d_viewer->getViews()->replace( LABEL1,
-		new Lexi::Label( str, nil, 
+		new Lexi::Label( str.toLatin1().constData(), nil, 
 		(d_show3DPlane)?g_clrSlice3D:d_plane.d_tuples->getColor(), 
 		Lexi::AlignLeft, Lexi::AlignTop ) );
 }
@@ -1724,9 +1722,9 @@ void PolyScopeAgent2::setPeakList(PeakList * pl)
 			d_strips[DimY].d_pp->setPeakSpace( d_pl );
 		}
 		QString str;
-		str.sprintf( "%dD %s", d_pl->getDimCount(), pl->getName().data() );
+		str = QString::asprintf(  "%dD %s", d_pl->getDimCount(), pl->getName().data()  );
 		d_plane.d_viewer->getViews()->replace( LABEL3,
-			new Lexi::Label( str, nil, 
+			new Lexi::Label( str.toLatin1().constData(), nil, 
 			d_plane.d_peaks->getColor(), 
 			Lexi::AlignLeft, Lexi::AlignBottom ) );
 	}else
@@ -1902,8 +1900,8 @@ void PolyScopeAgent2::notifyCursor(bool plane)
 	QString str;
     QTextStream ts( &str, QIODevice::WriteOnly );
 
-	ts.setf( QTextStream::fixed );
-	ts.precision( 3 );
+	ts.setRealNumberNotation( QTextStream::FixedNotation );
+	ts.setRealNumberPrecision( 3  );
 
 	ts <<  "Cursor:  ";
 
@@ -1936,8 +1934,8 @@ void PolyScopeAgent2::notifyCursor(bool plane)
 			val = d_spec2D->getAt( p, d_folding, d_folding );
 		}else 
 			val = d_spec3D->getAt( d_cursor, d_folding, d_folding );
-		ts.setf( QTextStream::showpos );
-		ts.precision( 0 );
+		ts.setNumberFlags( ts.numberFlags() | QTextStream::ForceSign );
+		ts.setRealNumberPrecision( 0  );
 		ts << "Level=" << val;
 	}catch( ... )
 	{
@@ -1961,7 +1959,7 @@ void PolyScopeAgent2::notifyCursor(bool plane)
 		str += ",  ";
 		str += tmp.data();
 	}
-	Lexi::ShowStatusMessage msg( str );
+	Lexi::ShowStatusMessage msg( str.toLatin1().constData() );
 	traverseUp( msg );
 }
 
@@ -2075,9 +2073,9 @@ void PolyScopeAgent2::updateRef()
 		char buf[ 64 ];
 		d_plane.d_tuples->formatLabel( buf, sizeof( buf ), d_ref );
 		QString str;
-		str.sprintf( "Reference: %s", buf );
+		str = QString::asprintf(  "Reference: %s", buf  );
 		d_plane.d_viewer->getViews()->replace( LABEL2,
-			new Lexi::Label( str, nil, g_clrLabel, 
+			new Lexi::Label( str.toLatin1().constData(), nil, g_clrLabel, 
 				Lexi::AlignRight, Lexi::AlignTop ) );
 	}else
 		d_plane.d_viewer->getViews()->replace( LABEL2, 0 );
@@ -2102,7 +2100,7 @@ void PolyScopeAgent2::selectCurSystem( bool force )
 		// H, N, C
 		QString str;
 		if( d_synchro && d_cur[0]->getSystem() )
-			str.sprintf( " Sys. %d", d_cur[0]->getSystem()->getId() );
+			str = QString::asprintf(  " Sys. %d", d_cur[0]->getSystem()->getId()  );
 		else
 		{
 			char buf[32];
@@ -2111,19 +2109,19 @@ void PolyScopeAgent2::selectCurSystem( bool force )
 			str = buf;
 		}
 		d_strips[ DimY ].d_viewer->getViews()->replace( LABEL1,
-			new Lexi::Label( str, nil, g_clrSlice3D, 
+			new Lexi::Label( str.toLatin1().constData(), nil, g_clrSlice3D, 
 			Lexi::AlignLeft, Lexi::AlignTop ) );
 
-			str.sprintf( " %s/%s", 
-				d_spec3D->getDimName( DimX ), d_spec3D->getDimName( DimZ ) );
+			str = QString::asprintf(  " %s/%s", 
+				d_spec3D->getDimName( DimX ), d_spec3D->getDimName( DimZ )  );
 
 		d_strips[ DimX ].d_viewer->getViews()->replace( LABEL2,
-			new Lexi::Label( str, nil, g_clrSlice3D, 
+			new Lexi::Label( str.toLatin1().constData(), nil, g_clrSlice3D, 
 			Lexi::AlignLeft, Lexi::AlignBottom ) );
-		str.sprintf( " %s/%s", 
-			d_spec3D->getDimName( DimY ), d_spec3D->getDimName( DimZ ) );
+		str = QString::asprintf(  " %s/%s", 
+			d_spec3D->getDimName( DimY ), d_spec3D->getDimName( DimZ )  );
 		d_strips[ DimY ].d_viewer->getViews()->replace( LABEL2,
-			new Lexi::Label( str, nil, g_clrSlice3D, 
+			new Lexi::Label( str.toLatin1().constData(), nil, g_clrSlice3D, 
 			Lexi::AlignLeft, Lexi::AlignBottom ) );
 
 		d_strips[ DimX ].d_mdl->setSys( d_cur[ DimX ]->getSystem() );
@@ -2146,10 +2144,8 @@ void PolyScopeAgent2::handleSetResolution(Action & a)
 {
 	ACTION_ENABLED_IF( a, true );
 
-	bool ok	= FALSE;
-	int res	= QInputDialog::getInteger( "Set Resolution", 
-		"Please	enter the minimal number of pixels per sample:", 
-		d_resol, 1, 20, 1,	&ok, MW );
+	bool ok	= false;
+	int res	= QInputDialog::getInt( MW, "Set Resolution", "Please	enter the minimal number of pixels per sample:", d_resol, 1, 20, 1, &ok );
 	if( ok )
 	{
 		d_resol = res;
@@ -2616,10 +2612,8 @@ void PolyScopeAgent2::handleAssign(Action & a)
 	SpinSystem* sys = tuple[ DimX ]->getSystem();
 	bool ok;
 	QString str;
-	str.sprintf( "Assignment for spin system %d:", sys->getId() );
-	int r = QInputDialog::getInteger( "Assign Strips", 
-		str, (sys->getAssig())?sys->getAssig()->getId():0, 
-		-999999, 999999, 1, &ok, MW );
+	str = QString::asprintf(  "Assignment for spin system %d:", sys->getId()  );
+	int r = QInputDialog::getInt( MW, "Assign Strips", str, (sys->getAssig())?sys->getAssig()->getId():0, -999999, 999999, 1, &ok );
 	if( !ok )
 		return;
 	Residue* res = d_pro->getSequence()->getResidue( r );
@@ -2676,8 +2670,7 @@ void PolyScopeAgent2::handleSetSystemType(Action & a)
 			break;
 		}
 	bool ok;
-	QString res = QInputDialog::getItem( "Set System Type", "Select a spin system type:", 
-		l, cur, false, &ok, MW );
+	QString res = QInputDialog::getItem( MW, "Set System Type", "Select a spin system type:", l, cur, false, &ok );
 	if( !ok )
 		return;
 
@@ -3198,20 +3191,19 @@ void PolyScopeAgent2::handleForceLabelSpin3D(Action & a)
 	else
 		tuple = *d_strips[ DimY ].d_tuples->getSel().begin();
 
-	bool ok	= FALSE;
+	bool ok	= false;
 	QString res;
 	if( a.getParam( 0 ).isNull() )
 	{
-		res.sprintf( "Please enter a valid label (%s):", SpinLabel::s_syntax );
-		res = QInputDialog::getText( "Force Spin Label", res, QLineEdit::Normal, 
-			tuple[ DimY ]->getLabel().data(), &ok, MW );
+		res = QString::asprintf(  "Please enter a valid label (%s):", SpinLabel::s_syntax  );
+		res = QInputDialog::getText( MW, "Force Spin Label", res, QLineEdit::Normal, tuple[ DimY ]->getLabel().data(), &ok );
 		if( !ok )
 			return;
 	}else
 		res = a.getParam( 0 ).getCStr();
 
 	SpinLabel l;
-	if( !SpinLabel::parse( res, l ) )
+	if( !SpinLabel::parse( res.toLatin1().constData(), l ) )
 	{
 		Root::ReportToUser::alert( this, "Force Spin Label", "Invalid spin label syntax!" );
 		return;
@@ -3238,12 +3230,10 @@ void PolyScopeAgent2::handleSetWidth(Action & a)
 	{
 		dim = DimY;
 	}
-	bool ok	= FALSE;
+	bool ok	= false;
 	QString res;
-	res.sprintf( "%0.3f", d_pro->inferPeakWidth( dim, d_spec3D ) );
-	res	= QInputDialog::getText( "Set Peak Width", 
-		"Please	enter atom positive PPM value:",QLineEdit::Normal,  
-		res, &ok, MW );
+	res = QString::asprintf(  "%0.3f", d_pro->inferPeakWidth( dim, d_spec3D )  );
+	res	= QInputDialog::getText( MW, "Set Peak Width", "Please	enter atom positive PPM value:", QLineEdit::Normal, res, &ok );
 	if( !ok )
 		return;
 	PPM w = res.toFloat( &ok );
@@ -3528,15 +3518,14 @@ void PolyScopeAgent2::handleGotoSystem(Action & a)
 	QString id;
 	if( a.getParam( 0 ).isNull() )
 	{
-		bool ok	= FALSE;
-		id	= QInputDialog::getText( "Goto System", 
-			"Please	enter a spin system id:", QLineEdit::Normal, "", &ok, MW );
+		bool ok	= false;
+		id	= QInputDialog::getText( MW, "Goto System", "Please	enter a spin system id:", QLineEdit::Normal, "", &ok );
 		if( !ok )
 			return;
 	}else
 		id = a.getParam( 0 ).getCStr();
 
-	SpinSystem* sys = d_pro->getSpins()->findSystem( id );
+	SpinSystem* sys = d_pro->getSpins()->findSystem( id.toLatin1().constData() );
 	if( sys == 0 )
 	{
 		Lexi::ShowStatusMessage msg( "Goto System: unknown system" );
@@ -3925,12 +3914,10 @@ void PolyScopeAgent2::handleSetDepth(Action & a)
 	float g;
 	if( a.getParam( 0 ).isNull() )
 	{
-		bool ok	= FALSE;
+		bool ok	= false;
 		QString res;
-		res.sprintf( "%f", d_pro->inferPeakWidth( DimZ, d_spec3D ) );
-		res	= QInputDialog::getText( "Set Peak Depth", 
-			"Please	enter a positive ppm value:", QLineEdit::Normal, res, &ok, 
-			MW );
+		res = QString::asprintf(  "%f", d_pro->inferPeakWidth( DimZ, d_spec3D )  );
+		res	= QInputDialog::getText( MW, "Set Peak Depth", "Please	enter a positive ppm value:", QLineEdit::Normal, res, &ok );
 		if( !ok )
 			return;
 		g = res.toFloat( &ok );
@@ -3985,15 +3972,14 @@ void PolyScopeAgent2::handleGotoPeak(Action & a)
 	QString id;
 	if( a.getParam( 0 ).isNull() )
 	{
-		bool ok	= FALSE;
-		id	= QInputDialog::getText( "Goto Peak", 
-			"Please	enter a spin system id:",QLineEdit::Normal, "", &ok, MW );
+		bool ok	= false;
+		id	= QInputDialog::getText( MW, "Goto Peak", "Please	enter a spin system id:", QLineEdit::Normal, "", &ok );
 		if( !ok )
 			return;
 	}else
 		id = a.getParam( 0 ).getCStr();
 
-	SpinSystem* sys = d_pro->getSpins()->findSystem( id );
+	SpinSystem* sys = d_pro->getSpins()->findSystem( id.toLatin1().constData() );
 	if( sys == 0 )
 	{
 		Lexi::ShowStatusMessage msg( "Goto Peak: unknown system" );
@@ -4043,10 +4029,8 @@ void PolyScopeAgent2::handleOverlayCount(Action & a)
 	Root::Index c;
 	if( a.getParam( 0 ).isNull() )
 	{
-		bool ok	= FALSE;
-		c = QInputDialog::getInteger( "Set Overlay Count", 
-			"Please	enter a positive number:", 
-			d_plane.d_ol.size(), 1, 9, 1, &ok, MW );
+		bool ok	= false;
+		c = QInputDialog::getInt( MW, "Set Overlay Count", "Please	enter a positive number:", d_plane.d_ol.size(), 1, 9, 1, &ok );
 		if( !ok )
 			return;
 	}else
@@ -4072,9 +4056,9 @@ void PolyScopeAgent2::handleActiveOverlay(Action & a)
 		for( int i = 0; i < d_plane.d_ol.size(); i++ )
 		{
 			if( d_plane.d_ol[ i ].d_spec )
-				str.sprintf( "&%d %s", i, d_plane.d_ol[ i ].d_spec->getName() );
+				str = QString::asprintf(  "&%d %s", i, d_plane.d_ol[ i ].d_spec->getName()  );
 			else
-				str.sprintf( "&%d <empty>", i );
+				str = QString::asprintf(  "&%d <empty>", i  );
 			l[ i ] = str.toLatin1();
 		}
 		c = Dlg::getOption( MW, l, 
@@ -4306,7 +4290,7 @@ void PolyScopeAgent2::handleComposeLayers(Action & a)
 			l.push_back( d_plane.d_ol[i].d_spec->getId() );
 	pl->setSpecs( l );
 	SpecBatchList dlg( MW, pl, d_pro );
-	dlg.setCaption( "Compose Layers" );
+	dlg.setWindowTitle( "Compose Layers" );
 	if( dlg.doit() && !pl->getSpecs().empty() )
 	{
 		const PeakList::SpecList& s = pl->getSpecs();
@@ -4549,9 +4533,8 @@ void PolyScopeAgent2::handleLabelPlPeak(Action & a)
 	ACTION_ENABLED_IF( a, d_pl && d_plane.d_peaks->getSel().size() == 1 );
 
 	Root::Index peak = ( *d_plane.d_peaks->getSel().begin() );
-	bool ok	= FALSE;
-	QString res	= QInputDialog::getText( "Set Peak Label", 
-		"Please	enter a label:", QLineEdit::Normal, d_pl->getTag( peak ).data(), &ok, MW );
+	bool ok	= false;
+	QString res	= QInputDialog::getText( MW, "Set Peak Label", "Please	enter a label:", QLineEdit::Normal, d_pl->getTag( peak ).data(), &ok );
 	if( !ok )
 		return;
 	try
@@ -4677,10 +4660,8 @@ void PolyScopeAgent2::handleGotoPlPeak(Action & a)
 	Root::Index id;
 	if( a.getParam( 0 ).isNull() )
 	{
-		bool ok	= FALSE;
-		id	= QInputDialog::getInteger( "Goto Peak", 
-			"Please	enter peak id:", 
-			0, -999999, 999999, 1, &ok, MW );
+		bool ok	= false;
+		id	= QInputDialog::getInt( MW, "Goto Peak", "Please	enter peak id:", 0, -999999, 999999, 1, &ok );
 		if( !ok )
 			return;
 	}else

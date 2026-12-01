@@ -18,6 +18,7 @@
  * http://www.gnu.org/copyleft/gpl.html.
  */
 #include "ListView.h"
+#include <algorithm>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QSortFilterProxyModel>
@@ -52,7 +53,8 @@ namespace Gui
             foreach( ListViewItem* i, d_deletes )
                 delete i;
             d_deletes.clear();
-            reset();
+            beginResetModel();
+            endResetModel();
         }
 
         ListView* getListView() const { return static_cast<ListView*>( QAbstractItemModel::parent() ); }
@@ -207,11 +209,12 @@ namespace Gui
         {
             if( !isSorted() )
                 return;
-            qSort( d_items.begin(), d_items.end(), LessThan(this) );
+            std::sort( d_items.begin(), d_items.end(), LessThan(this) );
             if( recursive )
                 for( int i = 0; i < d_items.size(); i++ )
                     d_items[i]->sort(recursive);
-            reset();
+            beginResetModel();
+            endResetModel();
             // BUGFIX: wenn man hier nicht reset() aufruft, zeigen die ModelIndex auf die falschen Items.
             //getListView()->viewport()->update();
         }
@@ -596,7 +599,7 @@ void ListViewItem::sort (bool recursive)
 {
     if( !d_mdl->isSorted() )
         return;
-    qSort( d_children.begin(), d_children.end(), _ListViewModel::LessThan(d_mdl) );
+    std::sort( d_children.begin(), d_children.end(), _ListViewModel::LessThan(d_mdl) );
     if( recursive )
         for( int i = 0; i < d_children.size(); i++ )
             d_children[i]->sort();

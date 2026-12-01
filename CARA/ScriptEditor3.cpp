@@ -90,13 +90,13 @@ void ScriptEditor3::installDefaultPopup()
     pop->addCommand( "Paste", this, SLOT(handleEditPaste()), tr("CTRL+V"), true );
     pop->addCommand( "Select all", this, SLOT(handleEditSelectAll()), tr("CTRL+A"), true  );
 	//pop->addCommand( "Select Matching Brace", this, SLOT(handleSelectBrace()) );
-	pop->insertSeparator();
+	pop->addSeparator();
     pop->addCommand( "Find...", this, SLOT(handleFind()), tr("CTRL+F"), true );
     pop->addCommand( "Find again", this, SLOT(handleFindAgain()), tr("F3"), true );
     pop->addCommand( "Replace...", this, SLOT(handleReplace()), tr("CTRL+R"), true );
     pop->addCommand( "&Goto...", this, SLOT(handleGoto()), tr("CTRL+G"), true );
     pop->addCommand( "Show &Linenumbers", this, SLOT(handleShowLinenumbers()) );
-	pop->insertSeparator();
+	pop->addSeparator();
     pop->addCommand( "Indent", this, SLOT(handleIndent()) );
     pop->addCommand( "Unindent", this, SLOT(handleUnindent()) );
     pop->addCommand( "Set Indentation Level...", this, SLOT(handleSetIndent()) );

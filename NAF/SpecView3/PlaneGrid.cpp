@@ -662,7 +662,7 @@ void PlaneGrid::handleSetResolution()
     ENABLED_IF( true );
 
     bool ok	= false;
-    const int res	= QInputDialog::getInteger( this, tr("Set Resolution"),
+    const int res	= QInputDialog::getInt( this, tr("Set Resolution"),
         tr("Please enter the minimal number of pixels per sample:"), d_resol, 1, 20, 1,	&ok );
     if( ok )
     {

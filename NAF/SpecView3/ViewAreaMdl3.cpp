@@ -287,7 +287,7 @@ QString ViewAreaMdl3::formatPpmRect( const QRectF & r) const
 		PPM d = ::sqrt( w * w + h * h );
 		QString str;
         // 2015-01-06: auf Wunsch Fred statt w/h neu dx/dy, um nicht mit Dim W zu verwechseln
-        str.sprintf( "Rectangle:  "
+        str = QString::asprintf( "Rectangle:  "
 			"x0: %0.3f y0: %0.3f "
 			"dx: %0.3f (%0.3f) "
 			"dy: %0.3f (%0.3f) "
@@ -313,7 +313,7 @@ QString ViewAreaMdl3::formatPpmRect( const QRectF & r) const
 		PPM w = c[ DimX ].getWidth();
 		QString str;
         // 2015-01-06: auf Wunsch Fred statt w/h neu dx/dy, um nicht mit Dim W zu verwechseln
-		str.sprintf( "Rectangle:  %c0: %0.3f dx: %0.3f (%0.3f) %c1: %0.3f",
+		str = QString::asprintf( "Rectangle:  %c0: %0.3f dx: %0.3f (%0.3f) %c1: %0.3f",
 			char( 'x' + dim ),
 			c[ DimX ].first, w, toHz( w, DimX ),
 			char( 'x' + dim ), c[ DimX ].second );

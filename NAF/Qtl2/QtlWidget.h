@@ -148,7 +148,7 @@ namespace Qtl
 		}
 		static int numColors(lua_State *L)
 		{
-			Lua::Util::push( L, T::check( L, 1)->numColors() );
+			Lua::Util::push( L, T::check( L, 1)->colorCount() );
 			return 1;
 		}
 		static int paintingActive(lua_State *L)

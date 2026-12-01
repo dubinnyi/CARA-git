@@ -19,7 +19,9 @@
  */
 
 #include <QImage>
-#include <QMatrix>
+#include <QIODevice>
+#include <QTransform>
+#include <QPainter>
 #include "QtlImage.h"
 #include "QtlWidget.h"
 #include <Script2/QtValue.h>
@@ -33,13 +35,13 @@ int Image::height(lua_State * L){ return QtValue<QImage>::getInt( L, &QImage::he
 int Image::heightMM(lua_State * L){ return QtValue<QImage>::getInt( L, &QImage::heightMM ); }
 int Image::logicalDpiX(lua_State * L){ return QtValue<QImage>::getInt( L, &QImage::logicalDpiX ); }
 int Image::logicalDpiY(lua_State * L){ return QtValue<QImage>::getInt( L, &QImage::logicalDpiY ); }
-int Image::numColors(lua_State * L){ return QtValue<QImage>::getInt( L, &QImage::numColors ); }
+int Image::numColors(lua_State * L){ return QtValue<QImage>::getInt( L, &QImage::colorCount ); }
 int Image::paintingActive(lua_State * L){ return QtValue<QImage>::getBool( L, &QImage::paintingActive ); }
 int Image::width(lua_State * L){ return QtValue<QImage>::getInt( L, &QImage::width ); }
 int Image::widthMM(lua_State * L){ return QtValue<QImage>::getInt( L, &QImage::widthMM ); }
 
 int Image::allGray(lua_State * L) { return QtValue<QImage>::getBool( L, &QImage::allGray ); }
-int Image::bytesPerLine(lua_State * L) { return QtValue<QImage>::getInt( L, &QImage::bytesPerLine ); }
+int Image::bytesPerLine(lua_State * L) { Util::push( L, QtValue<QImage>::check( L, 1 )->bytesPerLine() ); return 1; }
 int Image::color(lua_State * L) // ( int ) const : QRgb 
 {
     QImage* obj = QtValue<QImage>::check( L, 1 );
@@ -122,12 +124,12 @@ int Image::loadFromData(lua_State * L) // ( const uchar *, int, const char * ) :
 {
     QImage* obj = QtValue<QImage>::check( L, 1 );
 	if( Util::top( L ) == 2 )
-		Util::push( L, obj->loadFromData( Util::toStr( L, 2 ) ) );
+		Util::push( L, obj->loadFromData( QByteArray( Util::toStr( L, 2 ) ) ) );
 	else 
-		Util::push( L, obj->loadFromData( Util::toStr( L, 2 ), Util::toStr( L, 3 ) ) );
+		Util::push( L, obj->loadFromData( QByteArray( Util::toStr( L, 2 ) ), Util::toStr( L, 3 ) ) );
 	return 1;
 }
-int Image::numBytes(lua_State * L){ return QtValue<QImage>::getInt( L, &QImage::numBytes ); }
+int Image::numBytes(lua_State * L){ Util::push( L, (long long)QtValue<QImage>::check( L, 1 )->sizeInBytes() ); return 1; }
 int Image::offset(lua_State * L) // () const : QPoint 
 {
     QImage* obj = QtValue<QImage>::check( L, 1 );
@@ -205,7 +207,7 @@ int Image::scaledToWidth(lua_State * L) // ( int ) const : QImage
 	*res = obj->scaledToWidth( Util::toInt( L, 2 ) );
 	return 1;
 }
-int Image::serialNumber(lua_State * L) { return QtValue<QImage>::getInt( L, &QImage::serialNumber ); }
+int Image::serialNumber(lua_State * L) { Util::push( L, (long long)QtValue<QImage>::check( L, 1 )->cacheKey() ); return 1; }
 int Image::setColor(lua_State * L) // ( int, QRgb ) 
 {
     QImage* obj = QtValue<QImage>::check( L, 1 );
@@ -215,7 +217,7 @@ int Image::setColor(lua_State * L) // ( int, QRgb )
 }
 int Image::setDotsPerMeterX(lua_State * L) { return QtValue<QImage>::setInt( L, &QImage::setDotsPerMeterX ); }
 int Image::setDotsPerMeterY(lua_State * L) { return QtValue<QImage>::setInt( L, &QImage::setDotsPerMeterY ); }
-int Image::setNumColors(lua_State * L) { return QtValue<QImage>::setInt( L, &QImage::setNumColors ); }
+int Image::setNumColors(lua_State * L) { return QtValue<QImage>::setInt( L, &QImage::setColorCount ); }
 int Image::setOffset(lua_State * L) // ( const QPoint & ) 
 {
     QImage* obj = QtValue<QImage>::check( L, 1 );
@@ -236,22 +238,22 @@ int Image::size(lua_State * L) // () const : QSize
 	*res = obj->size();
 	return 1;
 }
-int Image::transformed(lua_State * L) // ( const QMatrix &, Qt::TransformationMode ) const : QImage 
+int Image::transformed(lua_State * L) // ( const QTransform &, Qt::TransformationMode ) const : QImage 
 {
     QImage* obj = QtValue<QImage>::check( L, 1 );
 	Qt::TransformationMode tm = Qt::FastTransformation;
 	if( Util::top( L ) == 3 )
 		tm = (Qt::TransformationMode)Util::toInt( L, 3 );
-    QMatrix* m = QtValue<QMatrix>::check( L, 2 );
+    QTransform* m = QtValue<QTransform>::check( L, 2 );
     QImage* res = QtValue<QImage>::create( L );
 	*res = obj->transformed( *m, tm );
 	return 1;
 }
-int Image::trueMatrix(lua_State * L) // ( const QMatrix &, int, int ) : QMatrix 
+int Image::trueMatrix(lua_State * L) // ( const QTransform &, int, int ) : QTransform 
 {
     QImage* obj = QtValue<QImage>::check( L, 1 );
-    QMatrix* m = QtValue<QMatrix>::check( L, 2 );
-    QMatrix* res = QtValue<QMatrix>::create( L );
+    QTransform* m = QtValue<QTransform>::check( L, 2 );
+    QTransform* res = QtValue<QTransform>::create( L );
 	*res = obj->trueMatrix( *m, Util::toInt( L, 3 ), Util::toInt( L, 4 ) );
 	return 1;
 }
@@ -299,7 +301,7 @@ int Image::setAlphaChannel(lua_State * L) // ( const QImage & )
 {
     QImage* obj = QtValue<QImage>::check( L, 1 );
     QImage* i = QtValue<QImage>::check( L, 2 );
-	obj->setAlphaChannel( *i );
+	{ *obj = obj->convertToFormat( QImage::Format_ARGB32 ); QPainter p( obj ); p.setCompositionMode( QPainter::CompositionMode_DestinationIn ); p.drawImage( 0, 0, *i ); }
 	return 0;
 }
 int Image::rgbSwapped(lua_State * L) // () const : QImage 
@@ -348,7 +350,7 @@ int Image::alphaChannel(lua_State * L) // () const : QImage
 {
     QImage* obj = QtValue<QImage>::check( L, 1 );
     QImage* res = QtValue<QImage>::create( L );
-	*res = obj->alphaChannel();
+	*res = obj->convertToFormat( QImage::Format_Alpha8 );
 	return 1;
 }
 

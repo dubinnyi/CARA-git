@@ -33,7 +33,7 @@ static void _StartElementHandler( void *userData,
 	{
 		const int s = ::strlen( atts[i + 1] );
 		if( s != 0 )
-			a[ atts[i] ] = QString::fromUtf8( atts[i + 1], s + 1  );
+			a[ atts[i] ] = QString::fromUtf8( atts[i + 1], s ).toLatin1();
 			// Der Text kommt in Utf-8!
 		/* Das bringt keinen Vorteil, nur mehr Speicher
 		else
@@ -90,13 +90,13 @@ bool XmlHandler::parse( const char* fileName )
 	QFileInfo info( qPath );
 	if( !info.exists() )
 	{
-		d_error.sprintf( "File '%s' doesn't exist", fileName );
+		d_error = QString::asprintf( "File '%s' doesn't exist", fileName );
 		return false;
 	}
     QFile file( qPath );
 	if( !file.open( QIODevice::ReadOnly ) )
 	{
-		d_error.sprintf( "Cannot open file '%s'", fileName );
+		d_error = QString::asprintf( "Cannot open file '%s'", fileName );
 		return false;
 	}
 	const int bufSize = 128;
@@ -108,7 +108,7 @@ bool XmlHandler::parse( const char* fileName )
 		len = file.read( buf, bufSize );
 		if( len == -1 )
 		{
-			d_error.sprintf( "Cannot open file '%s'", fileName );
+			d_error = QString::asprintf( "Cannot open file '%s'", fileName );
 			return false;
 		}
 
@@ -131,13 +131,13 @@ void XmlHandler::readError()
 	XML_Parser p = (XML_Parser)d_parser;
 	XML_Error c = XML_GetErrorCode( p );
 	if( c != XML_ERROR_ABORTED )
-		d_error.sprintf( "Syntax error at %d/%d:\n%s",
+		d_error = QString::asprintf( "Syntax error at %d/%d:\n%s",
             int(XML_GetCurrentLineNumber( p )), int(XML_GetCurrentColumnNumber( p ) + 1),
 			XML_ErrorString( c ) );
 	else
 	{
 		QString tmp;
-		tmp.sprintf( "Validation error at %d/%d:\n",
+		tmp = QString::asprintf( "Validation error at %d/%d:\n",
             int(XML_GetCurrentLineNumber( p )), int(XML_GetCurrentColumnNumber( p ) + 1) );
 		d_error = tmp + d_error;
 	}

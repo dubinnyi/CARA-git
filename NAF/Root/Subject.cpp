@@ -48,7 +48,7 @@ void Subject::addObserver(Messenger *o )
 	{
         if( !d_observers.contains( o ) )
         {
-            const int i = d_observers.indexOf( 0 );
+            const int i = d_observers.indexOf( nullptr );
             if( i != -1 )
                 d_observers[i] = o; // Verwende Null-Zellen, wenn vorhanden
             else

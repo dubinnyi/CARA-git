@@ -247,9 +247,9 @@ int InputDialog::getDouble(lua_State *L)
 	if( Util::top(L) > 6 )
 		decimals = Util::toInt( L, 7 );
 	bool ok = true;
-	Qt::WindowFlags f = 0;
+	Qt::WindowFlags f;
 	if( Util::top(L) > 7 )
-		f &= Util::toInt( L, 8 );
+		f = Qt::WindowFlags( Util::toInt( L, 8 ) );
 	Util::push( L, QInputDialog::getDouble( QtObject<QWidget>::cast( L, 1 ), QtValueBase::toString( L, 2, false ),
 											QtValueBase::toString( L, 3, false ), value, minValue, maxValue,
 											decimals, &ok, f ) );
@@ -272,9 +272,9 @@ int InputDialog::getInteger(lua_State *L)
 	if( Util::top(L) > 6 )
 		step = Util::toInt( L, 7 );
 	bool ok = true;
-	Qt::WindowFlags f = 0;
+	Qt::WindowFlags f;
 	if( Util::top(L) > 7 )
-		f &= Util::toInt( L, 8 );
+		f = Qt::WindowFlags( Util::toInt( L, 8 ) );
 	Util::push( L, QInputDialog::getDouble( QtObject<QWidget>::cast( L, 1 ), QtValueBase::toString( L, 2, false ),
 											QtValueBase::toString( L, 3, false ), value, minValue, maxValue,
 											step, &ok, f ) );
@@ -291,9 +291,9 @@ int InputDialog::getItem(lua_State *L)
 	if( Util::top(L) > 5 )
 		editable = Util::toBool( L, 6 );
 	bool ok = false;
-	Qt::WindowFlags f = 0;
+	Qt::WindowFlags f;
 	if( Util::top(L) > 6 )
-		f &= Util::toInt( L, 7 );
+		f = Qt::WindowFlags( Util::toInt( L, 7 ) );
 	const QString res = QInputDialog::getItem( QtObject<QWidget>::cast( L, 1 ), QtValueBase::toString( L, 2, false ),
 										 QtValueBase::toString( L, 3, false ), *QtValue<QStringList>::check( L, 4 ),
 										 current, editable, &ok, f );
@@ -308,9 +308,9 @@ int InputDialog::getText(lua_State *L)
 	if( Util::top(L) > 3 )
 		mode = (QLineEdit::EchoMode)Util::toInt( L, 4 );
 	bool ok = false;
-	Qt::WindowFlags f = 0;
+	Qt::WindowFlags f;
 	if( Util::top(L) > 5 )
-		f &= Util::toInt( L, 6 );
+		f = Qt::WindowFlags( Util::toInt( L, 6 ) );
 	const QString res = QInputDialog::getText( QtObject<QWidget>::cast( L, 1 ), QtValueBase::toString( L, 2, false ),
 										 QtValueBase::toString( L, 3, false ), mode,
 										 QtValueBase::toString( L, 5, false ), &ok, f );

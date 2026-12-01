@@ -200,17 +200,17 @@ QByteArray  SpinSystem::getInstanceName(bool sort) const
 {
 	QString str;
 	if( sort )
-		str.sprintf( "%09d", getId() );
+		str = QString::asprintf( "%09d", getId() );
 	else
 	{
 		if( getAssig() )
-			str.sprintf( "%d %s%d", getId(), 
+			str = QString::asprintf( "%d %s%d", getId(), 
 				getAssig()->getType()->getShort().data(), getAssig()->getId() );
 		else if( getSysType() )
-			str.sprintf( "%d %s", getId(),
+			str = QString::asprintf( "%d %s", getId(),
 				getSysType()->getName().data() );
 		else
-			str.sprintf( "%d", getId() );
+			str = QString::asprintf( "%d", getId() );
 	}
 	return str.toLatin1(); 
 }
@@ -255,18 +255,18 @@ QByteArray  Spin::getInstanceName(bool sort) const
 {
 	QString str;
 	if( sort )
-		str.sprintf( "%09d", getId() );
+		str = QString::asprintf( "%09d", getId() );
 	else
 	{
 		if( getSystem() && getSystem()->getAssig() )
-			str.sprintf( "%d %s %s%d", getId(), getLabel().data(),
+			str = QString::asprintf( "%d %s %s%d", getId(), getLabel().data(),
 				getSystem()->getAssig()->getType()->getShort().data(), 
 				getSystem()->getAssig()->getId() );
 		else if( getSystem() && getSystem()->getSysType() )
-			str.sprintf( "%d %s %s", getId(), getLabel().data(),
+			str = QString::asprintf( "%d %s %s", getId(), getLabel().data(),
 				getSystem()->getSysType()->getName().data() );
 		else
-			str.sprintf( "%d %s", getId(), getLabel().data() );
+			str = QString::asprintf( "%d %s", getId(), getLabel().data() );
 	}
 	return str.toLatin1(); 
 }
@@ -1855,18 +1855,18 @@ SpinSystem* SpinBase::findSystem(const char * str) const
 	if( str == 0 )
 		return 0;
 	QString id( str );
-	id = id.stripWhiteSpace();
+	id = id.trimmed();
 	if( id.isEmpty() )
 		return 0;
 
 	int i = 0;
 	bool ok = true;
-	const int colon = id.find( ':' );
+	const int colon = id.indexOf( ':' );
 	if( colon != -1 )
 	{
 		Root::SymbolString chain = id.left( colon ).toLatin1();
 		i = colon + 1;
-		while( i < id.length() && !isdigit( id[ i ].latin1() ) )
+		while( i < id.length() && !isdigit( id[ i ].toLatin1() ) )
 			i++;
 		i = id.mid( i ).toInt();	// Ignoriere Garbage
 		Residue* r = getSeq()->findResidue( chain, i );
@@ -1874,7 +1874,7 @@ SpinSystem* SpinBase::findSystem(const char * str) const
 			return 0;
 		else
 			return r->getSystem();
-	}else if( isalpha( id[ 0 ].latin1() ) )
+	}else if( isalpha( id[ 0 ].toLatin1() ) )
 	{
 		i = id.mid( 1 ).toInt( &ok );
 		if( !ok )

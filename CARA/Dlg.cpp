@@ -18,7 +18,8 @@
 #include <qpushbutton.h>
 #include <qlabel.h>
 #include <qradiobutton.h> 
-#include <q3buttongroup.h>
+#include <QGroupBox>
+#include <QButtonGroup>
 #include <qradiobutton.h>
 #include <qmessagebox.h> 
 #include <qlineedit.h> 
@@ -26,15 +27,15 @@
 #include <qlayout.h>
 #include <qcombobox.h>
 #include <qcheckbox.h> 
-#include <q3textview.h> 
-#include <q3listbox.h> 
-#include <q3hbox.h>
+#include <QTextBrowser>
+#include <QListWidget>
+#include <QWidget>
 #include <Gui/ListView.h>
 //Added by qt3to4:
-#include <Q3HBoxLayout>
-#include <Q3GridLayout>
-#include <Q3VBoxLayout>
-#include <Q3ComboBox>
+#include <QHBoxLayout>
+#include <QGridLayout>
+#include <QVBoxLayout>
+#include <QComboBox>
 #include <stdio.h>
 #include <Spec/Project.h>
 #include <Spec/Repository.h>
@@ -187,14 +188,14 @@ QString Dlg::SpinItem::key( int f, bool ) const
 
 bool Dlg::setParams(QWidget *parent, Dlg::ContourParams & p)
 {
-	QDialog dlg( parent, "", true );
-	dlg.setCaption( "Set Contour Parameters" );
+	QDialog dlg( parent ); dlg.setModal( true );
+	dlg.setWindowTitle( "Set Contour Parameters" );
 
 	QString str;
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
-	Q3GridLayout* contents = new Q3GridLayout( 3, 2 );
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
+	QGridLayout* contents = new QGridLayout();
 
 	contents->addWidget( new QLabel( "Factor:", &dlg ), 0, 0 ); 
 	QLineEdit* factor = new QLineEdit( &dlg );
@@ -209,12 +210,12 @@ bool Dlg::setParams(QWidget *parent, Dlg::ContourParams & p)
 	threshold->setText( str );
 
 	contents->addWidget( new QLabel( "Option:", &dlg ), 2, 0 ); 
-	Q3ComboBox* option = new Q3ComboBox( &dlg );
-	option->insertItem( "Positive" );
-	option->insertItem( "Negative" );
-	option->insertItem( "Both" );
+	QComboBox* option = new QComboBox( &dlg );
+	option->addItem( "Positive" );
+	option->addItem( "Negative" );
+	option->addItem( "Both" );
 	contents->addWidget( option, 2, 1 );
-	option->setCurrentItem( p.d_option );
+	option->setCurrentIndex( p.d_option );
 
 
 	QPushButton* ok = new QPushButton( "&OK", &dlg );
@@ -235,7 +236,7 @@ bool Dlg::setParams(QWidget *parent, Dlg::ContourParams & p)
 		{
 			p.d_factor = factor->text().toFloat();
 			p.d_threshold = threshold->text().toFloat();
-			p.d_option = (ContourView::Option) option->currentItem();
+			p.d_option = (ContourView::Option) option->currentIndex();
 			if( p.d_factor <= 1.0 || p.d_factor > 10.0 )
 			{
 				if( QMessageBox::critical( parent, "Set Contour Parameters", 
@@ -255,15 +256,15 @@ bool Dlg::setParams(QWidget *parent, Dlg::ContourParams & p)
 
 void Dlg::showInfo(QWidget * parent, const char *title, const char *text)
 {
-	QDialog dlg( parent, "", true );
-	dlg.setCaption( title );
+	QDialog dlg( parent ); dlg.setModal( true );
+	dlg.setWindowTitle( title );
 	dlg.resize( 640, 480 );
 	QString str;
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
 
-	Q3TextView* tv = new Q3TextView( &dlg );
+	QTextBrowser* tv = new QTextBrowser( &dlg );
 	tv->setText( text );
 	top->addWidget( tv );
 
@@ -280,25 +281,25 @@ void Dlg::showInfo(QWidget * parent, const char *title, const char *text)
 bool Dlg::getBounds(QWidget * parent, Amplitude &min, Amplitude &max,
 			const char* title )
 {
-	QDialog dlg( parent, "", true );
-	dlg.setCaption( title );
+	QDialog dlg( parent ); dlg.setModal( true );
+	dlg.setWindowTitle( title );
 
 	QString str;
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
-	Q3GridLayout* contents = new Q3GridLayout( 3, 2 );
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
+	QGridLayout* contents = new QGridLayout();
 
 	contents->addWidget( new QLabel( "Upper:", &dlg ), 0, 0 ); 
 	QLineEdit* upper = new QLineEdit( &dlg );
 	contents->addWidget( upper, 0, 1 );
-	str.sprintf( "%.0f", max );
+	str = QString::asprintf(  "%.0f", max  );
 	upper->setText( str );
 
 	contents->addWidget( new QLabel( "Lower:", &dlg ), 1, 0 ); 
 	QLineEdit* lower = new QLineEdit( &dlg );
 	contents->addWidget( lower, 1, 1 );
-	str.sprintf( "%.0f", min );
+	str = QString::asprintf(  "%.0f", min  );
 	lower->setText( str );
 
 	QPushButton* ok = new QPushButton( "&OK", &dlg );
@@ -347,25 +348,25 @@ bool Dlg::getBounds(QWidget * parent, Amplitude &min, Amplitude &max,
 
 bool Dlg::getPhase(QWidget * parent, float &phi, float &psi)
 {
-	QDialog dlg( parent, "", true );
-	dlg.setCaption( "Set Phase" );
+	QDialog dlg( parent ); dlg.setModal( true );
+	dlg.setWindowTitle( "Set Phase" );
 
 	QString str;
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
-	Q3GridLayout* contents = new Q3GridLayout( 3, 2 );
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
+	QGridLayout* contents = new QGridLayout();
 
 	contents->addWidget( new QLabel( "Phi 0:", &dlg ), 0, 0 ); 
 	QLineEdit* upper = new QLineEdit( &dlg );
 	contents->addWidget( upper, 0, 1 );
-	str.sprintf( "%0.1f", phi );
+	str = QString::asprintf(  "%0.1f", phi  );
 	upper->setText( str );
 
 	contents->addWidget( new QLabel( "Phi 1:", &dlg ), 1, 0 ); 
 	QLineEdit* lower = new QLineEdit( &dlg );
 	contents->addWidget( lower, 1, 1 );
-	str.sprintf( "%0.1f", psi );
+	str = QString::asprintf(  "%0.1f", psi  );
 	lower->setText( str );
 
 	QPushButton* ok = new QPushButton( "&OK", &dlg );
@@ -406,14 +407,14 @@ bool Dlg::getPhase(QWidget * parent, float &phi, float &psi)
 
 bool Dlg::getValue(QWidget * parent, Value& val, bool setName)
 {
-	QDialog dlg( parent, "", true );
-	dlg.setCaption( "Set Value" );
+	QDialog dlg( parent ); dlg.setModal( true );
+	dlg.setWindowTitle( "Set Value" );
 
 	QString str;
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
-	Q3GridLayout* contents = new Q3GridLayout( 4, 2 );
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
+	QGridLayout* contents = new QGridLayout();
 
 	contents->addWidget( new QLabel( "Label:", &dlg ), 0, 0 ); 
 	QLineEdit* tag = new QLineEdit( &dlg );
@@ -471,23 +472,23 @@ bool Dlg::getValue(QWidget * parent, Value& val, bool setName)
 
 bool Dlg::selectStrings(QWidget * parent, const char* title, StringSet & sl, bool multi )
 {
-	QDialog dlg( parent, "", true );
-	dlg.setCaption( title );
+	QDialog dlg( parent ); dlg.setModal( true );
+	dlg.setWindowTitle( title );
 	dlg.resize( 200, 400 );
 	QString str;
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
 
-	Q3ListBox* lb = new Q3ListBox( &dlg );
+	QListWidget* lb = new QListWidget( &dlg );
 	if( multi )
-		lb->setSelectionMode( Q3ListBox::Extended );
+		lb->setSelectionMode( QAbstractItemView::ExtendedSelection );
 	StringSet::iterator pos;
 	for( pos = sl.begin(); pos != sl.end(); ++pos )
-		lb->insertItem( (*pos).data() );
-	lb->sort();
+		lb->addItem( (*pos).data() );
+	lb->sortItems();
 	top->addWidget( lb );
-	QObject::connect( lb, SIGNAL( doubleClicked ( Q3ListBoxItem * ) ), &dlg, SLOT( accept() ) );
+	QObject::connect( lb, SIGNAL( itemDoubleClicked( QListWidgetItem * ) ), &dlg, SLOT( accept() ) );
 
 	QPushButton* ok = new QPushButton( "&OK", &dlg );
 	QObject::connect( ok, SIGNAL( clicked() ), &dlg, SLOT( accept() ) );
@@ -505,8 +506,8 @@ bool Dlg::selectStrings(QWidget * parent, const char* title, StringSet & sl, boo
 		sl.clear();
         for( int i = 0; i < int(lb->count()); i++ )
 		{
-			if( lb->isSelected( i ) )
-				sl.insert( lb->text( i ).toLatin1() );
+			if( lb->item( i )->isSelected() )
+				sl.insert( lb->item( i )->text().toLatin1() );
 		}
 		return true;
 	}else
@@ -516,23 +517,23 @@ bool Dlg::selectStrings(QWidget * parent, const char* title, StringSet & sl, boo
 PeakList* Dlg::selectPeakList(QWidget * parent, Project * pro)
 {
 	assert( pro );
-	QDialog dlg( parent, "", true );
-	dlg.setCaption( "Select Peaklist" );
+	QDialog dlg( parent ); dlg.setModal( true );
+	dlg.setWindowTitle( "Select Peaklist" );
 
 	QString str;
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
 
-	Q3ListBox* lb = new Q3ListBox( &dlg );
+	QListWidget* lb = new QListWidget( &dlg );
 	const Project::PeakListMap& pm = pro->getPeakLists();
 	Project::PeakListMap::const_iterator pos;
 	for( pos = pm.begin(); pos != pm.end(); ++pos )
-		lb->insertItem( (*pos).second->getName().data() );
+		lb->addItem( (*pos).second->getName().data() );
 
-	lb->sort();
+	lb->sortItems();
 	top->addWidget( lb );
-	QObject::connect( lb, SIGNAL( doubleClicked ( Q3ListBoxItem * ) ), &dlg, SLOT( accept() ) );
+	QObject::connect( lb, SIGNAL( itemDoubleClicked( QListWidgetItem * ) ), &dlg, SLOT( accept() ) );
 
 	QPushButton* ok = new QPushButton( "&OK", &dlg );
 	QObject::connect( ok, SIGNAL( clicked() ), &dlg, SLOT( accept() ) );
@@ -547,21 +548,21 @@ PeakList* Dlg::selectPeakList(QWidget * parent, Project * pro)
 
 	if( dlg.exec() == QDialog::Accepted )
 	{
-		return pro->findPeakList( lb->currentText().toLatin1() );
+		return lb->currentItem() ? pro->findPeakList( lb->currentItem()->text().toLatin1() ) : 0;
 	}else
 		return 0;
 }
 
 bool Dlg::getPredSucc(QWidget* parent, int &pred, int &succ)
 {
-	QDialog dlg( parent, "", true );
-	dlg.setCaption( "Enter the Spin Systems to Link" );
+	QDialog dlg( parent ); dlg.setModal( true );
+	dlg.setWindowTitle( "Enter the Spin Systems to Link" );
 
 	QString str;
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
-	Q3GridLayout* contents = new Q3GridLayout( 4, 2 );
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
+	QGridLayout* contents = new QGridLayout();
 
 	contents->addWidget( new QLabel( "Predecessor:", &dlg ), 1, 0 ); 
 	QLineEdit* mean = new QLineEdit( &dlg );
@@ -596,22 +597,22 @@ bool Dlg::getPredSucc(QWidget* parent, int &pred, int &succ)
 
 bool Dlg::getFrameSize( QWidget* parent, float& w, float& h )
 {
-	QDialog dlg( parent, "", true );
-	dlg.setCaption( "Set Frame Size" );
+	QDialog dlg( parent ); dlg.setModal( true );
+	dlg.setWindowTitle( "Set Frame Size" );
 
 	QString str;
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
-	Q3GridLayout* contents = new Q3GridLayout( 4, 2 );
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
+	QGridLayout* contents = new QGridLayout();
 
-	str.sprintf( "%0.0f", w );
+	str = QString::asprintf(  "%0.0f", w  );
 	contents->addWidget( new QLabel( "Width (mm):", &dlg ), 1, 0 ); 
 	QLineEdit* width = new QLineEdit( &dlg );
 	contents->addWidget( width, 1, 1 );
 	width->setText( str );
 
-	str.sprintf( "%0.0f", h );
+	str = QString::asprintf(  "%0.0f", h  );
 	contents->addWidget( new QLabel( "Height (mm):", &dlg ), 2, 0 ); 
 	QLineEdit* height = new QLineEdit( &dlg );
 	contents->addWidget( height, 2, 1 );
@@ -640,22 +641,22 @@ bool Dlg::getFrameSize( QWidget* parent, float& w, float& h )
 
 bool Dlg::getPpmRange( QWidget* parent, PpmRange& w, PpmRange& h, const char* title )
 {
-	QDialog dlg( parent, "", true );
-	dlg.setCaption( title );
+	QDialog dlg( parent ); dlg.setModal( true );
+	dlg.setWindowTitle( title );
 
 	QString str;
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
-	Q3GridLayout* contents = new Q3GridLayout( 4, 3 );
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
+	QGridLayout* contents = new QGridLayout();
 
-	str.sprintf( "%0.3f", w.first );
+	str = QString::asprintf(  "%0.3f", w.first  );
 	contents->addWidget( new QLabel( "Horizontal (ppm/ppm):", &dlg ), 1, 0 ); 
 	QLineEdit* w1 = new QLineEdit( &dlg );
 	contents->addWidget( w1, 1, 1 );
 	w1->setText( str );
 
-	str.sprintf( "%0.3f", w.second );
+	str = QString::asprintf(  "%0.3f", w.second  );
 	QLineEdit* w2 = new QLineEdit( &dlg );
 	contents->addWidget( w2, 1, 2 );
 	w2->setText( str );
@@ -666,13 +667,13 @@ bool Dlg::getPpmRange( QWidget* parent, PpmRange& w, PpmRange& h, const char* ti
 		w2->setReadOnly( true );
 	}
 
-	str.sprintf( "%0.3f", h.first );
+	str = QString::asprintf(  "%0.3f", h.first  );
 	contents->addWidget( new QLabel( "Vertical (ppm/ppm):", &dlg ), 2, 0 ); 
 	QLineEdit* h1 = new QLineEdit( &dlg );
 	contents->addWidget( h1, 2, 1 );
 	h1->setText( str );
 
-	str.sprintf( "%0.3f", h.second );
+	str = QString::asprintf(  "%0.3f", h.second  );
 	QLineEdit* h2 = new QLineEdit( &dlg );
 	contents->addWidget( h2, 2, 2 );
 	h2->setText( str );
@@ -703,33 +704,33 @@ bool Dlg::getPpmRange( QWidget* parent, PpmRange& w, PpmRange& h, const char* ti
 bool Dlg::getResolution( QWidget* parent, Root::Long& sh, Root::UInt8& ch,
 						Root::Long& sv, Root::UInt8& cv )
 {
-	QDialog dlg( parent, "", true );
-	dlg.setCaption( "Set Ruler Resolution" );
+	QDialog dlg( parent ); dlg.setModal( true );
+	dlg.setWindowTitle( "Set Ruler Resolution" );
 
 	QString str;
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
-	Q3GridLayout* contents = new Q3GridLayout( 4, 3 );
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
+	QGridLayout* contents = new QGridLayout();
 
-	str.sprintf( "%d", sh );
+	str = QString::asprintf(  "%d", sh  );
 	contents->addWidget( new QLabel( "Horizontal (TWIP/count):", &dlg ), 1, 0 ); 
 	QLineEdit* w1 = new QLineEdit( &dlg );
 	contents->addWidget( w1, 1, 1 );
 	w1->setText( str );
 
-	str.sprintf( "%d", int( ch ) );
+	str = QString::asprintf(  "%d", int( ch )  );
 	QLineEdit* w2 = new QLineEdit( &dlg );
 	contents->addWidget( w2, 1, 2 );
 	w2->setText( str );
 
-	str.sprintf( "%d", sv );
+	str = QString::asprintf(  "%d", sv  );
 	contents->addWidget( new QLabel( "Vertical (TWIP/count):", &dlg ), 2, 0 ); 
 	QLineEdit* h1 = new QLineEdit( &dlg );
 	contents->addWidget( h1, 2, 1 );
 	h1->setText( str );
 
-	str.sprintf( "%d", int( cv ) );
+	str = QString::asprintf(  "%d", int( cv )  );
 	QLineEdit* h2 = new QLineEdit( &dlg );
 	contents->addWidget( h2, 2, 2 );
 	h2->setText( str );
@@ -774,14 +775,14 @@ bool Dlg::getPpmPoint( QWidget* parent, PpmPoint& p, const QString& title, const
 {
     Q_ASSERT( labels.isEmpty() || labels.size() == p.size() );
 
-	QDialog dlg( parent, "", true );
-	dlg.setCaption( title );
+	QDialog dlg( parent ); dlg.setModal( true );
+	dlg.setWindowTitle( title );
 
 	QString str;
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
-    Q3GridLayout* contents = new Q3GridLayout( p.size(), 2 );
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
+    QGridLayout* contents = new QGridLayout();
 
 	Root::Vector<QLineEdit*> e( p.size() );
 
@@ -791,11 +792,11 @@ bool Dlg::getPpmPoint( QWidget* parent, PpmPoint& p, const QString& title, const
         if( !labels.isEmpty() && onlyLabels )
             str = labels[d];
         else if( !labels.isEmpty() )
-            str.sprintf( "Dim. %s (%s):", getDimSymbol( d ), labels[d].toLatin1().data() );
+            str = QString::asprintf(  "Dim. %s (%s):", getDimSymbol( d ), labels[d].toLatin1().data()  );
         else
-            str.sprintf( "Dim. %s (%s):", getDimLetter( d, false ), getDimSymbol( d, true ) );
+            str = QString::asprintf(  "Dim. %s (%s):", getDimLetter( d, false ), getDimSymbol( d, true )  );
         contents->addWidget( new QLabel( str, &dlg ), d, 0 );
-		str.sprintf( "%0.3f", p[ d ] );
+		str = QString::asprintf(  "%0.3f", p[ d ]  );
 		e[ d ] = new QLineEdit( &dlg );
 		contents->addWidget( e[ d ], d, 1 );
 		e[ d ]->setText( str );
@@ -837,23 +838,23 @@ bool Dlg::getPpmPoint( QWidget* parent, PpmPoint& p, const QString& title, const
 
 bool Dlg::getLocation( QWidget* parent, Location& p, const char* title, bool r )
 {
-	QDialog dlg( parent, "", true );
-	dlg.setCaption( title );
+	QDialog dlg( parent ); dlg.setModal( true );
+	dlg.setWindowTitle( title );
 
 	QString str;
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
-	Q3GridLayout* contents = new Q3GridLayout( 4, 2 );
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
+	QGridLayout* contents = new QGridLayout();
 
 	Root::Vector<QLineEdit*> e( 4 );
 
 	Dimension d;
 	for( d = 0; d < 3; d++ )
 	{
-		str.sprintf( "Dim. %s:", getDimLetter( d, false ) );
+		str = QString::asprintf(  "Dim. %s:", getDimLetter( d, false )  );
 		contents->addWidget( new QLabel( str, &dlg ), d, 0 ); 
-		str.sprintf( "%0.3f", p.d_pos[ d ] );
+		str = QString::asprintf(  "%0.3f", p.d_pos[ d ]  );
 		e[ d ] = new QLineEdit( &dlg );
 		contents->addWidget( e[ d ], d, 1 );
 		e[ d ]->setText( str );
@@ -861,7 +862,7 @@ bool Dlg::getLocation( QWidget* parent, Location& p, const char* title, bool r )
 	if( r )
 	{
 		contents->addWidget( new QLabel( "R-Value:", &dlg ), d, 0 ); 
-		str.sprintf( "%0.3f", p.d_dev );
+		str = QString::asprintf(  "%0.3f", p.d_dev  );
 		e[ 3 ] = new QLineEdit( &dlg );
 		contents->addWidget( e[ d ], 3, 1 );
 		e[ 3 ]->setText( str );
@@ -915,19 +916,19 @@ bool Dlg::getSubMatCount( QWidget* parent, Spectrum* s, Root::Extension& p, doub
 {
 	const char* title = "Create XEASY Spectrum";
 	assert( s && s->getDimCount() == p.size() );
-	QDialog dlg( parent, "", true );
-	dlg.setCaption( title );
+	QDialog dlg( parent ); dlg.setModal( true );
+	dlg.setWindowTitle( title );
 
 	QString str;
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
-	Q3GridLayout* contents = new Q3GridLayout( p.size(), 2 );
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
+	QGridLayout* contents = new QGridLayout();
 
 	QLineEdit* f;
 	top->addWidget( new QLabel( "Please	enter an amplitude multiplication factor:\n"
 			"(default complies with the allowed EASY amplitude range)", &dlg ) ); 
-	str.sprintf( "%f", fac );
+	str = QString::asprintf(  "%f", fac  );
 	f = new QLineEdit( &dlg );
 	top->addWidget( f );
 	f->setText( str );
@@ -939,11 +940,11 @@ bool Dlg::getSubMatCount( QWidget* parent, Spectrum* s, Root::Extension& p, doub
 	Dimension d;
 	for( d = 0; d < p.size(); d++ )
 	{
-		str.sprintf( "Dim. %s (%s, %d points):", getDimLetter( d, false ),
+		str = QString::asprintf(  "Dim. %s (%s, %d points):", getDimLetter( d, false ),
 			s->getScale( d ).getColor().getIsoLabel(), 
-			s->getScale( d ).getSampleCount() );
+			s->getScale( d ).getSampleCount()  );
 		contents->addWidget( new QLabel( str, &dlg ), d, 0 ); 
-		str.sprintf( "%d", p[ d ] );
+		str = QString::asprintf(  "%d", p[ d ]  );
 		e[ d ] = new QLineEdit( &dlg );
 		contents->addWidget( e[ d ], d, 1 );
 		e[ d ]->setText( str );
@@ -1013,12 +1014,12 @@ bool Dlg::getSubMatCount( QWidget* parent, Spectrum* s, Root::Extension& p, doub
 
 bool Dlg::getSpinParams(QWidget * parent, SpinParams & sp)
 {
-	QDialog dlg( parent, "", true );
-	dlg.setCaption( "Get Spin Parameters" );
+	QDialog dlg( parent ); dlg.setModal( true );
+	dlg.setWindowTitle( "Get Spin Parameters" );
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
-	Q3GridLayout* contents = new Q3GridLayout( 4, 2 );
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
+	QGridLayout* contents = new QGridLayout();
 
 	contents->addWidget( new QLabel( "Shift:", &dlg ), 1, 0 ); 
 	QLineEdit* _shift = new QLineEdit( &dlg );
@@ -1029,11 +1030,11 @@ bool Dlg::getSpinParams(QWidget * parent, SpinParams & sp)
 	contents->addWidget( _lbl, 2, 1 );
 
 	contents->addWidget( new QLabel( "Atom:", &dlg ), 3, 0 ); 
-	Q3ComboBox* _atom = new Q3ComboBox( &dlg );
+	QComboBox* _atom = new QComboBox( &dlg );
 	for( int i = AtomType::H1; i < AtomType::MaxIsotope; i++ )
-		_atom->insertItem( AtomType::s_labels[ i ] );
+		_atom->addItem( AtomType::s_labels[ i ] );
 	contents->addWidget( _atom, 3, 1 );
-	_atom->setCurrentItem( 0 );
+	_atom->setCurrentIndex( 0 );
 
 	QPushButton* ok = new QPushButton( "&OK", &dlg );
 	QObject::connect( ok, SIGNAL( clicked() ), &dlg, SLOT( accept() ) );
@@ -1050,13 +1051,13 @@ bool Dlg::getSpinParams(QWidget * parent, SpinParams & sp)
 	bool doit;
 	while( dlg.exec() == QDialog::Accepted )
 	{
-		sp.d_type = AtomType::Isotope( _atom->currentItem() + 1 );
+		sp.d_type = AtomType::Isotope( _atom->currentIndex() + 1 );
 		sp.d_shift = _shift->text().toFloat( &doit );
 		if( !doit )
 		{
 			QMessageBox::critical( &dlg, "Get Spin Parameters",
 					"Invalid ppm value!", "&Cancel" );
-		}else if( !SpinLabel::parse( _lbl->text(), sp.d_label )  )
+		}else if( !SpinLabel::parse( (_lbl->text()).toLatin1().constData(), sp.d_label )  )
 		{
 			QMessageBox::critical( &dlg, "Get Spin Parameters",
 					"Invalid spin label syntax!", "&Cancel" );
@@ -1072,37 +1073,37 @@ bool Dlg::getLabels( QWidget* parent, Root::Index x, Root::Index y,
 			SpinLabel& lx, SpinLabel& ly, const SpinLabelSet& sx,
 			const SpinLabelSet& sy )
 {
-	QDialog dlg( parent, "", true );
-	dlg.setCaption( "Edit Spin Labels" );
+	QDialog dlg( parent ); dlg.setModal( true );
+	dlg.setWindowTitle( "Edit Spin Labels" );
 
 	QString str;
 	SpinLabelSet::const_iterator i;
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
-	Q3GridLayout* contents = new Q3GridLayout( 4, 2 );
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
+	QGridLayout* contents = new QGridLayout();
 
 	if( x )
-		str.sprintf( "Dim. x: Spin %d", x );
+		str = QString::asprintf(  "Dim. x: Spin %d", x  );
 	else
-        str.sprintf( "Dim. x: New Spin" );
+        str = QString::asprintf(  "Dim. x: New Spin"  );
 	contents->addWidget( new QLabel( str, &dlg ), 1, 0 ); 
-	Q3ComboBox* _x = new Q3ComboBox( true, &dlg );
+	QComboBox* _x = new QComboBox( &dlg ); _x->setEditable( true );
 	for( i = sx.begin(); i != sx.end(); ++i )
-		_x->insertItem( (*i).data() );
-	_x->listBox()->sort();
+		_x->addItem( (*i).data() );
+	_x->model()->sort( 0 );
 	contents->addWidget( _x, 1, 1 );
 	_x->setEditText( lx.data() );
 
 	if( y )
-		str.sprintf( "Dim. y: Spin %d", y );
+		str = QString::asprintf(  "Dim. y: Spin %d", y  );
 	else
-        str.sprintf( "Dim. y: New Spin" );
+        str = QString::asprintf(  "Dim. y: New Spin"  );
 	contents->addWidget( new QLabel( str, &dlg ), 2, 0 ); 
-	Q3ComboBox* _y = new Q3ComboBox( true, &dlg );
+	QComboBox* _y = new QComboBox( &dlg ); _y->setEditable( true );
 	for( i = sy.begin(); i != sy.end(); ++i )
-		_y->insertItem( (*i).data() );
-	_y->listBox()->sort();
+		_y->addItem( (*i).data() );
+	_y->model()->sort( 0 );
 	contents->addWidget( _y, 2, 1 );
 	_y->setEditText( ly.data() );
 
@@ -1120,13 +1121,13 @@ bool Dlg::getLabels( QWidget* parent, Root::Index x, Root::Index y,
 
 	while( dlg.exec() == QDialog::Accepted )
 	{
-		if( !SpinLabel::parse( _x->currentText(), lx ) )
+		if( !SpinLabel::parse( (_x->currentText()).toLatin1().constData(), lx ) )
 		{
 			QMessageBox::critical( &dlg, "Edit Spin Labels",
 					"Invalid x label!", "&Cancel" );
 			continue;
 		}
-		if( !SpinLabel::parse( _y->currentText(), ly ) )
+		if( !SpinLabel::parse( (_y->currentText()).toLatin1().constData(), ly ) )
 		{
 			QMessageBox::critical( &dlg, "Edit Spin Labels",
 					"Invalid y label!", "&Cancel" );
@@ -1139,11 +1140,11 @@ bool Dlg::getLabels( QWidget* parent, Root::Index x, Root::Index y,
 
 bool Dlg::getLabelPoint(QWidget * parent, const SpinLabelPoints& pairs, SpinLabelPoint& res, Dimension count, const char *title)
 {
-    QDialog dlg( parent, "", true );
-    dlg.setCaption( title );
+    QDialog dlg( parent ); dlg.setModal( true );
+    dlg.setWindowTitle( title );
 
-    Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-    Q3HBoxLayout* buttons = new Q3HBoxLayout();
+    QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+    QHBoxLayout* buttons = new QHBoxLayout();
 
     Gui::ListView* lb = new Gui::ListView( &dlg );
     lb->setAllColumnsShowFocus( true );
@@ -1200,37 +1201,38 @@ bool Dlg::getLabelPoint(QWidget * parent, const SpinLabelPoints& pairs, SpinLabe
 
 _LabelSysTypeDlg::_LabelSysTypeDlg( QWidget* parent, Repository* rep, SpectrumType* st, 
 	Dimension x, Dimension y ):
-	QDialog( parent, "", true ), d_rep( rep ), d_st( st ), d_x( x ), d_y( y )
+	QDialog( parent ), d_rep( rep ), d_st( st ), d_x( x ), d_y( y )
 {
-	setCaption( "Pick System" );
+	setModal( true );
+	setWindowTitle( "Pick System" );
 
 	QString str;
 	SpinLabelSet::const_iterator i;
 
-	Q3VBoxLayout* top = new Q3VBoxLayout( this, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
-	Q3GridLayout* contents = new Q3GridLayout( 5, 2 );
+	QVBoxLayout* top = new QVBoxLayout( this  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
+	QGridLayout* contents = new QGridLayout();
 
-	str.sprintf( "Dim. x: New Spin" );
+	str = QString::asprintf(  "Dim. x: New Spin"  );
 	contents->addWidget( new QLabel( str, this ), 1, 0 ); 
-	d_lx = new Q3ComboBox( true, this );
+	d_lx = new QComboBox( this ); d_lx->setEditable( true );
 	contents->addWidget( d_lx, 1, 1 );
 
-	str.sprintf( "Dim. y: New Spin" );
+	str = QString::asprintf(  "Dim. y: New Spin"  );
 	contents->addWidget( new QLabel( str, this ), 2, 0 ); 
-	d_ly = new Q3ComboBox( true, this );
+	d_ly = new QComboBox( this ); d_ly->setEditable( true );
 	contents->addWidget( d_ly, 2, 1 );
 
-	str.sprintf( "System Type:" );
+	str = QString::asprintf(  "System Type:"  );
 	contents->addWidget( new QLabel( str, this ), 3, 0 ); 
 
 	Repository::SystemTypeMap::const_iterator p;
 	const Repository::SystemTypeMap& sm = d_rep->getSystemTypes();
-	d_z = new Q3ComboBox( false, this );
-	d_z->insertItem( "" );
+	d_z = new QComboBox( this );
+	d_z->addItem( "" );
 	for( p = sm.begin(); p != sm.end(); ++p )
-		d_z->insertItem( (*p).second->getName().data() );
-	d_z->listBox()->sort();
+		d_z->addItem( (*p).second->getName().data() );
+	d_z->model()->sort( 0 );
 	contents->addWidget( d_z, 3, 1 );
 
 	contents->addWidget( new QLabel( "Remember", this ), 4, 0 ); 
@@ -1264,9 +1266,9 @@ bool _LabelSysTypeDlg::select( SpinLabel& lx, SpinLabel& ly )
 	{
 		for( int i = 0; i < d_z->count(); i++ )
 		{
-			if( d_z->text( i ) == s_sys->getName().data() )
+			if( d_z->itemText( i ) == s_sys->getName().data() )
 			{
-				d_z->setCurrentItem( i );
+				d_z->setCurrentIndex( i );
 				break;
 			}
 		}
@@ -1283,19 +1285,19 @@ bool _LabelSysTypeDlg::select( SpinLabel& lx, SpinLabel& ly )
 		d_ly->setEditText( s_ly.data() );
 	}
 	if( lx.isNull() && d_lx->count() == 2 )
-		d_lx->setEditText( d_lx->text( 1 ) );
+		d_lx->setEditText( d_lx->itemText( 1 ) );
 	if( ly.isNull() && d_ly->count() == 2 )
-		d_ly->setEditText( d_ly->text( 1 ) );
+		d_ly->setEditText( d_ly->itemText( 1 ) );
 
 	while( exec() == QDialog::Accepted )
 	{
-		if( !SpinLabel::parse( d_lx->currentText(), lx ) )
+		if( !SpinLabel::parse( (d_lx->currentText()).toLatin1().constData(), lx ) )
 		{
 			QMessageBox::critical( this, "Edit Spin Labels",
 					"Invalid x label!", "&Cancel" );
 			continue;
 		}
-		if( !SpinLabel::parse( d_ly->currentText(), ly ) )
+		if( !SpinLabel::parse( (d_ly->currentText()).toLatin1().constData(), ly ) )
 		{
 			QMessageBox::critical( this, "Edit Spin Labels",
 					"Invalid y label!", "&Cancel" );
@@ -1325,22 +1327,22 @@ void _LabelSysTypeDlg::handleSysType()
 	if( e )
 		e->getColumn( d_y, sy );
 	d_lx->clear();
-	d_lx->insertItem( "?" );
+	d_lx->addItem( "?" );
 	for( i = sx.begin(); i != sx.end(); ++i )
-		d_lx->insertItem( (*i).data() );
-	d_lx->listBox()->sort();
+		d_lx->addItem( (*i).data() );
+	d_lx->model()->sort( 0 );
 	d_ly->clear();
-	d_ly->insertItem( "?" );
+	d_ly->addItem( "?" );
 	for( i = sy.begin(); i != sy.end(); ++i )
-		d_ly->insertItem( (*i).data() );
-	d_ly->listBox()->sort();
+		d_ly->addItem( (*i).data() );
+	d_ly->model()->sort( 0 );
 
 	if( lx == "?" && d_lx->count() == 2 )
-		d_lx->setEditText( d_lx->text( 1 ) );
+		d_lx->setEditText( d_lx->itemText( 1 ) );
 	else
 		d_lx->setEditText( lx );
 	if( ly == "?" && d_ly->count() == 2 )
-		d_ly->setEditText( d_ly->text( 1 ) );
+		d_ly->setEditText( d_ly->itemText( 1 ) );
 	else
 		d_ly->setEditText( ly );
 }
@@ -1363,47 +1365,50 @@ bool Dlg::getLabelsSysType( QWidget* parent, LP& lp,
 bool Dlg::getLabel( QWidget* parent, SpinLabel& lx, 
 			const SpinLabelSet& sx )
 {
-	QDialog dlg( parent, "", true );
-	dlg.setCaption( "Select Spin Label" );
+	QDialog dlg( parent ); dlg.setModal( true );
+	dlg.setWindowTitle( "Select Spin Label" );
 	dlg.setMinimumSize( 200, 200 );	// RISK
 
 	QString str;
 	SpinLabelSet::const_iterator i;
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
-	Q3VBoxLayout* contents = new Q3VBoxLayout(&dlg);
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
+	QVBoxLayout* contents = new QVBoxLayout(&dlg);
 
-	Q3ListBox* _x = new Q3ListBox( &dlg );
-	_x->setColumnMode( 5 );
+	QListWidget* _x = new QListWidget( &dlg );
 	// _x->setRowMode( QListBox::FitToHeight );
-	_x->setRowMode( Q3ListBox::Variable );
-	_x->insertItem( "?" );
+	_x->setFlow( QListView::TopToBottom ); _x->setWrapping( true );
+	_x->addItem( "?" );
 	if( lx.isNull() )
-		_x->setSelected( _x->count() - 1, true );
-	_x->insertItem( "?-1" );
+		_x->setCurrentRow( _x->count() - 1 );
+	_x->addItem( "?-1" );
 	for( i = sx.begin(); i != sx.end(); ++i )
 	{
-		_x->insertItem( (*i).data() );
+		_x->addItem( (*i).data() );
 		if( (*i) == lx )
-			_x->setSelected( _x->count() - 1, true );
+			_x->setCurrentRow( _x->count() - 1 );
 	}
 	contents->addWidget( _x );
-	_x->sort();
+	_x->sortItems();
 
-	Q3HBox* box = new Q3HBox( &dlg );
+	QWidget* box = new QWidget( &dlg );
+	QHBoxLayout* boxLay = new QHBoxLayout( box );
+	boxLay->setContentsMargins( 0, 0, 0, 0 );
 	QCheckBox* cb = new QCheckBox( "&Draft (?)", box );
 	cb->setChecked( (lx.isNull())?s_draft:(!lx.isFinal()) );
-	new QLabel( "    Selected: ", box );
+	boxLay->addWidget( cb );
+	boxLay->addWidget( new QLabel( "    Selected: ", box ) );
 	QLineEdit* _z = new QLineEdit( box );
 	_z->setMaxLength( 10 );
-	_z->setText( _x->currentText() );
+	_z->setText( _x->currentItem() ? _x->currentItem()->text() : QString() );
+	boxLay->addWidget( _z );
 	contents->addWidget( box );
-	QObject::connect( _x, SIGNAL( highlighted( const QString & ) ), _z, SLOT( setText( const QString& ) ) );
+	QObject::connect( _x, SIGNAL( currentTextChanged( const QString & ) ), _z, SLOT( setText( const QString& ) ) );
 
 	QPushButton* ok = new QPushButton( "&OK", &dlg );
 	QObject::connect( ok, SIGNAL( clicked() ), &dlg, SLOT( accept() ) );
-	QObject::connect( _x, SIGNAL( doubleClicked( Q3ListBoxItem * ) ), &dlg, SLOT( accept() ) );
+	QObject::connect( _x, SIGNAL( itemDoubleClicked( QListWidgetItem * ) ), &dlg, SLOT( accept() ) );
 	buttons->addWidget( ok );
 	ok->setDefault( true );
 
@@ -1416,7 +1421,7 @@ bool Dlg::getLabel( QWidget* parent, SpinLabel& lx,
 
 	while( dlg.exec() == QDialog::Accepted )
 	{
-		if( !SpinLabel::parse( _z->text(), lx ) )
+		if( !SpinLabel::parse( (_z->text()).toLatin1().constData(), lx ) )
 		{
 			QMessageBox::critical( &dlg, "Select Spin Label",
 					"Invalid label!", "&Cancel" );
@@ -1433,14 +1438,14 @@ bool Dlg::getLabelPair( QWidget* parent, Root::SymbolString& CA,
 						  Root::SymbolString& CB,
 						  const char* title, const char* up, const char* lo )
 {
-	QDialog dlg( parent, "", true );
-	dlg.setCaption( title );
+	QDialog dlg( parent ); dlg.setModal( true );
+	dlg.setWindowTitle( title );
 
 	QString str;
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
-	Q3GridLayout* contents = new Q3GridLayout( 4, 2 );
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
+	QGridLayout* contents = new QGridLayout();
 
 	contents->addWidget( new QLabel( up, &dlg ), 1, 0 ); 
 	QLineEdit* _ca = new QLineEdit( &dlg );
@@ -1493,12 +1498,12 @@ static Gui::ListView* createList( QDialog* parent, const Dlg::SpinRanking & spin
 
 Spin* Dlg::selectSpin(QWidget * parent, const SpinRanking & spins, const char *title)
 {
-	QDialog dlg( parent, "", true );
-	dlg.setCaption( title );
+	QDialog dlg( parent ); dlg.setModal( true );
+	dlg.setWindowTitle( title );
 	// dlg.resize( 200, 400 );
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
 
 	Gui::ListView* lb = createList( &dlg, spins );
 	lb->setSorting( 0, false );
@@ -1527,13 +1532,13 @@ Spin* Dlg::selectSpin(QWidget * parent, const SpinRanking & spins, const char *t
 Dlg::SpinTuple Dlg::selectSpinPair( QWidget* parent, const SpinRanking& lhs, 
 							   const SpinRanking& rhs, const char* title )
 {
-	QDialog dlg( parent, "", true );
-	dlg.setCaption( title );
+	QDialog dlg( parent ); dlg.setModal( true );
+	dlg.setWindowTitle( title );
 	// dlg.resize( 400, 400 );
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* hbox = new Q3HBoxLayout(&dlg);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* hbox = new QHBoxLayout(&dlg);
+	QHBoxLayout* buttons = new QHBoxLayout();
 
 	Gui::ListView* lb1 = createList( &dlg, lhs );
 	lb1->setSorting( 0, false );
@@ -1571,13 +1576,13 @@ Dlg::SpinTuple Dlg::selectSpinPair( QWidget* parent, const SpinRanking& lhs,
 Dlg::SpinTuple Dlg::selectSpinTriple( QWidget* parent, const SpinRanking& l1, 
 								 const SpinRanking& l2, const SpinRanking& l3, const char* title )
 {
-	QDialog dlg( parent, "", true );
-	dlg.setCaption( title );
+	QDialog dlg( parent ); dlg.setModal( true );
+	dlg.setWindowTitle( title );
 	// dlg.resize( 600, 400 );
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* hbox = new Q3HBoxLayout(&dlg);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* hbox = new QHBoxLayout(&dlg);
+	QHBoxLayout* buttons = new QHBoxLayout();
 
 	Gui::ListView* lb1 = createList( &dlg, l1 );
 	lb1->setSorting( 0, false );
@@ -1621,13 +1626,13 @@ Dlg::SpinTuple Dlg::selectSpinQuadruple( QWidget* parent, const SpinRanking& l1,
 								 const SpinRanking& l2, const SpinRanking& l3,
                                          const SpinRanking& l4, const char* title )
 {
-	QDialog dlg( parent, "", true );
-	dlg.setCaption( title );
+	QDialog dlg( parent ); dlg.setModal( true );
+	dlg.setWindowTitle( title );
 	// dlg.resize( 600, 400 );
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* hbox = new Q3HBoxLayout(&dlg);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* hbox = new QHBoxLayout(&dlg);
+	QHBoxLayout* buttons = new QHBoxLayout();
 
 	Gui::ListView* lb1 = createList( &dlg, l1 );
 	lb1->setSorting( 0, false );
@@ -1676,42 +1681,34 @@ Dlg::SpinTuple Dlg::selectSpinQuadruple( QWidget* parent, const SpinRanking& l1,
 bool Dlg::getSpectrumFormat( QWidget* parent, int& res, 
 							Spec::Amplitude& pmax, Spec::Amplitude& nmax )
 {
-	QDialog dlg( parent, "", true );
-	dlg.setCaption( "Saving CARA Spectrum" );
+	QDialog dlg( parent ); dlg.setModal( true );
+	dlg.setWindowTitle( "Saving CARA Spectrum" );
 
 	QString str;
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
 
-	Q3ButtonGroup* box = new Q3ButtonGroup( 1, Qt::Horizontal, "Select Format", &dlg );
+	QGroupBox* box = new QGroupBox( "Select Format", &dlg );
+	QVBoxLayout* boxLay = new QVBoxLayout( box );
+	QButtonGroup* bg = new QButtonGroup( box );
+	bg->setExclusive( true );
 	top->addWidget( box );
-	box->setExclusive( true );
 
-	QRadioButton* r = new QRadioButton( "8 Bit Symmetric Compression", box );
-	box->insert( r, 0 );
-	r = new QRadioButton( "8 Bit Symmetric Compression, Clipped", box );
-	box->insert( r, 100 );
-	r = new QRadioButton( "8 Bit Adaptive Compression", box );
-	box->insert( r, 5 );
-	r = new QRadioButton( "8 Bit Adaptive Compression, Clipped", box );
-	box->insert( r, 105 );
-	// r = new QRadioButton( "8 Bit Positive Side Compression", box );
-	// box->insert( r, 6 );
-	// r = new QRadioButton( "8 Bit Negative Side Compression", box );
-	// box->insert( r, 7 );
-	// r = new QRadioButton( "8 Bit Uncompressed", box );
-	// box->insert( r, 1 );
-	r = new QRadioButton( "8 Bit Uncompressed, Clipped", box );
-	box->insert( r, 101 );
-	r = new QRadioButton( "16 Bit Uncompressed", box );
-	box->insert( r, 2 );
-	r = new QRadioButton( "16 Bit Uncompressed, Clipped", box );
-	box->insert( r, 102 );
-	r = new QRadioButton( "32 Bit Uncompressed", box );
-	box->insert( r, 3 );
-
-	box->setButton( 2 );
+	auto addOpt = [&]( const char* label, int id ) {
+		QRadioButton* r = new QRadioButton( label, box );
+		boxLay->addWidget( r );
+		bg->addButton( r, id );
+	};
+	addOpt( "8 Bit Symmetric Compression", 0 );
+	addOpt( "8 Bit Symmetric Compression, Clipped", 100 );
+	addOpt( "8 Bit Adaptive Compression", 5 );
+	addOpt( "8 Bit Adaptive Compression, Clipped", 105 );
+	addOpt( "8 Bit Uncompressed, Clipped", 101 );
+	addOpt( "16 Bit Uncompressed", 2 );
+	addOpt( "16 Bit Uncompressed, Clipped", 102 );
+	addOpt( "32 Bit Uncompressed", 3 );
+	if( QAbstractButton* defBtn = bg->button( 2 ) ) defBtn->setChecked( true );
 
 	QPushButton* ok = new QPushButton( "&OK", &dlg );
 	QObject::connect( ok, SIGNAL( clicked() ), &dlg, SLOT( accept() ) );
@@ -1726,7 +1723,7 @@ bool Dlg::getSpectrumFormat( QWidget* parent, int& res,
 
 	while( dlg.exec() == QDialog::Accepted )
 	{
-		res = box->id( box->selected() );
+		res = bg->checkedId();
 		if( res >= 100 )
 			return getBounds( parent, nmax, pmax, "Set Maximum Amplitudes" );
 		return true;
@@ -1736,25 +1733,26 @@ bool Dlg::getSpectrumFormat( QWidget* parent, int& res,
 
 int Dlg::getOption(QWidget * parent, const StringList& l, const char* title, int init )
 {
-	QDialog dlg( parent, "", true );
-	dlg.setCaption( title );
+	QDialog dlg( parent ); dlg.setModal( true );
+	dlg.setWindowTitle( title );
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
 
 	Root::Vector<QRadioButton*> b( l.size() );
-	Q3ButtonGroup* box = new Q3ButtonGroup( 1, Qt::Horizontal, "Select Option", &dlg );
+	QGroupBox* box = new QGroupBox( "Select Option", &dlg );
+	QVBoxLayout* boxLay = new QVBoxLayout( box );
+	QButtonGroup* bg = new QButtonGroup( box );
+	bg->setExclusive( true );
 	top->addWidget( box );
-    for( int i = 0; i < int(l.size()); i++ )
+	for( int i = 0; i < int(l.size()); i++ )
 	{
 		b[ i ] = new QRadioButton( l[ i ].data(), box );
-		box->insert( b[ i ], i );
+		boxLay->addWidget( b[ i ] );
+		bg->addButton( b[ i ], i );
 	}
-	box->setExclusive( true );
-	// Weder fr ButtonGroup noch RadioButton gibt es ein DblClck-Signal
-
 	if( init != -1 )
-		box->setButton( init );
+		if( QAbstractButton* defBtn = bg->button( init ) ) defBtn->setChecked( true );
 	QPushButton* ok = new QPushButton( "&OK", &dlg );
 	QObject::connect( ok, SIGNAL( clicked() ), &dlg, SLOT( accept() ) );
 	buttons->addWidget( ok );
@@ -1768,29 +1766,29 @@ int Dlg::getOption(QWidget * parent, const StringList& l, const char* title, int
 
 	if( dlg.exec() == QDialog::Accepted )
 	{
-		return box->id( box->selected() );
+		return bg->checkedId();
 	}
 	return -1;
 }
 
 bool Dlg::getStrings(QWidget * parent, StringList& l, const char* title )
 {
-	QDialog dlg( parent, "", true );
-	dlg.setCaption( title );
+	QDialog dlg( parent ); dlg.setModal( true );
+	dlg.setWindowTitle( title );
 
 	QString str;
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
 
-	Q3ListBox* box = new Q3ListBox( &dlg );
-	box->setSelectionMode( Q3ListBox::Extended );
+	QListWidget* box = new QListWidget( &dlg );
+	box->setSelectionMode( QAbstractItemView::ExtendedSelection );
 	top->addWidget( box );
     for( int i = 0; i < int(l.size()); i++ )
 	{
-		box->insertItem( l[ i ].data() );
+		box->addItem( l[ i ].data() );
 	}
-	box->sort();
+	box->sortItems();
 	QPushButton* ok = new QPushButton( "&OK", &dlg );
 	QObject::connect( ok, SIGNAL( clicked() ), &dlg, SLOT( accept() ) );
 	buttons->addWidget( ok );
@@ -1805,12 +1803,11 @@ bool Dlg::getStrings(QWidget * parent, StringList& l, const char* title )
 	if( dlg.exec() == QDialog::Accepted )
 	{
 		l.clear();
-		Q3ListBoxItem* i = box->firstItem();
-		while( i )
+		for( int idx = 0; idx < box->count(); ++idx )
 		{
-			if( i->selected() )
-				l.push_back( i->text().toLatin1() );
-			i = i->next();
+			QListWidgetItem* it = box->item( idx );
+			if( it && it->isSelected() )
+				l.push_back( it->text().toLatin1() );
 		}
 		return true;
 	}else
@@ -1820,12 +1817,12 @@ bool Dlg::getStrings(QWidget * parent, StringList& l, const char* title )
 SpinPoint Dlg::selectTuple(QWidget * parent, const SpinSpace::Result & tuples, 
 						   Dimension dim, const char *title)
 {
-	QDialog dlg( parent, "", true );
-	dlg.setCaption( title );
+	QDialog dlg( parent ); dlg.setModal( true );
+	dlg.setWindowTitle( title );
 	// dlg.resize( 400, 400 );
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
 
 	Gui::ListView* lb = new Gui::ListView( &dlg );
 	lb->setAllColumnsShowFocus( true );
@@ -1886,12 +1883,12 @@ SpinPoint Dlg::selectTuple(QWidget * parent, const SpinSpace::Result & tuples,
 
 bool Dlg::getLinkParams(QWidget * parent, int count, LinkParams & params)
 {
-	QDialog dlg( parent, "", true );
-	dlg.setCaption( "Import Spin Links" );
+	QDialog dlg( parent ); dlg.setModal( true );
+	dlg.setWindowTitle( "Import Spin Links" );
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
-	Q3GridLayout* contents = new Q3GridLayout( 5, 2 );
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
+	QGridLayout* contents = new QGridLayout();
 
 	contents->addWidget( new QLabel( "Inter-Residuals Only:", &dlg ), 1, 0 ); 
 	QCheckBox* _inter = new QCheckBox( "", &dlg );
@@ -1909,17 +1906,17 @@ bool Dlg::getLinkParams(QWidget * parent, int count, LinkParams & params)
 	contents->addWidget( _hide, 3, 1 );
 
 	contents->addWidget( new QLabel( "Restrict Links:", &dlg ), 4, 0 ); 
-	Q3ComboBox* _atom = new Q3ComboBox( &dlg );
-	_atom->insertItem( "" );
+	QComboBox* _atom = new QComboBox( &dlg );
+	_atom->addItem( "" );
 	int cur = 0;
 	for( int i = AtomType::H1; i < AtomType::MaxIsotope; i++ )
 	{
-		_atom->insertItem( AtomType::s_labels[ i ] );
+		_atom->addItem( AtomType::s_labels[ i ] );
 		if( params.d_atom == AtomType( (AtomType::Isotope) i ) )
 			cur = i;
 	}
 	contents->addWidget( _atom, 4, 1 );
-	_atom->setCurrentItem( cur );
+	_atom->setCurrentIndex( cur );
 
 	QPushButton* ok = new QPushButton( "&OK", &dlg );
 	QObject::connect( ok, SIGNAL( clicked() ), &dlg, SLOT( accept() ) );
@@ -1931,14 +1928,14 @@ bool Dlg::getLinkParams(QWidget * parent, int count, LinkParams & params)
 	buttons->addWidget( cancel );
 
 	QString str;
-	str.sprintf( "Do you really want to import %d spin links? This cannot be undone!", count );
+	str = QString::asprintf(  "Do you really want to import %d spin links? This cannot be undone!", count  );
 	top->addWidget( new QLabel( str, &dlg ) );
 	top->addLayout( contents );
 	top->addLayout( buttons );
 
 	if( dlg.exec() == QDialog::Accepted )
 	{
-		params.d_atom = AtomType::Isotope( _atom->currentItem() );
+		params.d_atom = AtomType::Isotope( _atom->currentIndex() );
 		params.d_onlyInter = _inter->isChecked();
 		params.d_useShifts = _shift->isChecked();
 		params.d_hideOthers = _hide->isChecked();
@@ -1949,14 +1946,14 @@ bool Dlg::getLinkParams(QWidget * parent, int count, LinkParams & params)
 
 bool Dlg::getLinkParams2(QWidget * parent, LinkParams2 & params)
 {
-	QDialog dlg( parent, "", true );
-	dlg.setCaption( "Set Link Parameters" );
+	QDialog dlg( parent ); dlg.setModal( true );
+	dlg.setWindowTitle( "Set Link Parameters" );
 
 	QString str;
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
-	Q3GridLayout* contents = new Q3GridLayout( 4, 2 );
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
+	QGridLayout* contents = new QGridLayout();
 
 	contents->addWidget( new QLabel( "Visible:", &dlg ), 0, 0 ); 
 	QCheckBox* visi = new QCheckBox( &dlg );
@@ -1966,7 +1963,7 @@ bool Dlg::getLinkParams2(QWidget * parent, LinkParams2 & params)
 	contents->addWidget( new QLabel( "Rating:", &dlg ), 1, 0 ); 
 	QLineEdit* rating = new QLineEdit( &dlg );
 	contents->addWidget( rating, 1, 1 );
-	str.sprintf( "%.2f", params.d_rating );
+	str = QString::asprintf(  "%.2f", params.d_rating  );
 	rating->setText( str );
 
 	contents->addWidget( new QLabel( "Code:", &dlg ), 2, 0 ); 
@@ -2017,23 +2014,23 @@ bool Dlg::getLinkParams2(QWidget * parent, LinkParams2 & params)
 
 bool Dlg::getAssig( QWidget* parent, Dimension dim, Assig& ass, float* p, const char* title )
 {
-	QDialog dlg( parent, "", true );
-	dlg.setCaption( title );
+	QDialog dlg( parent ); dlg.setModal( true );
+	dlg.setWindowTitle( title );
 
 	QString str;
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
-	Q3GridLayout* contents = new Q3GridLayout( dim + 1, 2 );
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
+	QGridLayout* contents = new QGridLayout();
 
 	Root::Vector<QLineEdit*> e( dim );
 	QLineEdit* f;
 	Dimension d;
 	for( d = 0; d < dim; d++ )
 	{
-		str.sprintf( "Dim. %s (%s):", getDimLetter( d, false ), getDimSymbol( d, true ) );
+		str = QString::asprintf(  "Dim. %s (%s):", getDimLetter( d, false ), getDimSymbol( d, true )  );
 		contents->addWidget( new QLabel( str, &dlg ), d, 0 ); 
-		str.sprintf( "%d", ass[ d ] );
+		str = QString::asprintf(  "%d", ass[ d ]  );
 		e[ d ] = new QLineEdit( &dlg );
 		contents->addWidget( e[ d ], d, 1 );
 		e[ d ]->setText( str );
@@ -2046,7 +2043,7 @@ bool Dlg::getAssig( QWidget* parent, Dimension dim, Assig& ass, float* p, const 
 		f->setText( "1.0" );
 	}else
 	{
-		str.sprintf( "%0.2f", *p );
+		str = QString::asprintf(  "%0.2f", *p  );
 		f->setText( str );
 	}
 	contents->addWidget( f, dim, 1 );
@@ -2101,11 +2098,11 @@ ColorEdit::ColorEdit(QWidget* parent, IntensityView* iv):
 	d_thres = d_iv->getThres();
 
 	setModal( true );
-	setCaption( "Intensity Color Adjustments" );
+	setWindowTitle( "Intensity Color Adjustments" );
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(this, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
-	Q3GridLayout* contents = new Q3GridLayout( 2, 2 );
+	QVBoxLayout* top = new QVBoxLayout( this  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
+	QGridLayout* contents = new QGridLayout();
 
 	QPushButton* ok = new QPushButton( "&OK", this );
 	QObject::connect( ok, SIGNAL( clicked() ), this, SLOT( accept() ) );	// responsevalues
@@ -2118,12 +2115,12 @@ ColorEdit::ColorEdit(QWidget* parent, IntensityView* iv):
 
 	contents->addWidget( new QLabel( "Intensity", this ), 0, 0 ); 
 	contents->addWidget( new QLabel( "Threshold", this ), 1, 0 ); 
-	QSlider* s = new QSlider( 0, 47, 10, d_intens, Qt::Horizontal, this );
+	QSlider* s = new QSlider( Qt::Horizontal, this ); s->setRange( 0, 47 ); s->setPageStep( 10 ); s->setValue( d_intens );
 	s->setTracking( false );
 	connect( s, SIGNAL( valueChanged ( int ) ), 
 		this, SLOT( handleIntensity( int ) ) );
 	contents->addWidget( s, 0, 1 );
-	s = new QSlider( 0, 47, 10, d_thres, Qt::Horizontal, this );
+	s = new QSlider( Qt::Horizontal, this ); s->setRange( 0, 47 ); s->setPageStep( 10 ); s->setValue( d_thres );
 	s->setTracking( false );
 	connect( s, SIGNAL( valueChanged ( int ) ), 
 		this, SLOT( handleThreshold( int ) ) );

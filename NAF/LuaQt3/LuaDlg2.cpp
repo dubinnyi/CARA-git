@@ -36,14 +36,29 @@
 #include <QFileDialog>
 #include <Gui/FileDialog.h>
 #include <qfileinfo.h> 
-#include <q3progressdialog.h>
+#include <QProgressDialog>
+#include <QPushButton>
 #include <qapplication.h>
 #include <qcolordialog.h>
 #include <qfontdialog.h>
 using namespace Lua;
 using namespace Spec;
 
-static Q3ProgressDialog* s_progress = 0;	// TODO: Threading
+static QProgressDialog* s_progress = 0;
+static int luaMsgBox( QMessageBox::Icon icon, const QString& title, const QString& msg,
+    const QString& b0, const QString& b1, const QString& b2, int esc )
+{
+    QMessageBox mb( icon, title, msg );
+    QList<QAbstractButton*> btns;
+    if( !b0.isEmpty() ) btns << mb.addButton( b0, QMessageBox::AcceptRole );
+    else btns << mb.addButton( QMessageBox::Ok );
+    if( !b1.isEmpty() ) btns << mb.addButton( b1, QMessageBox::RejectRole );
+    if( !b2.isEmpty() ) btns << mb.addButton( b2, QMessageBox::DestructiveRole );
+    if( esc >= 0 && esc < btns.size() )
+        mb.setEscapeButton( btns[esc] );
+    mb.exec();
+    return btns.indexOf( mb.clickedButton() );
+}	// TODO: Threading
 static int s_use = 0;	// Anzahl aufgerufener Begin
 
 static int getText(lua_State *L) 
@@ -51,7 +66,7 @@ static int getText(lua_State *L)
 	int n = lua_gettop(L);  /* number of arguments */
 	QString title = "Lua Text Input";
 	QString msg = "Please enter a string:";
-	QString val = QString::null;
+	QString val = QString();
 	if( n > 0 )
 		title = lua_tostring( L, 1 );
 	if( n > 1 )
@@ -59,9 +74,9 @@ static int getText(lua_State *L)
 	if( n > 2 )
 		val = lua_tostring( L, 3 );
 	bool ok = false;
-	val = QInputDialog::getText( title, msg, QLineEdit::Normal, val, &ok );
+	val = QInputDialog::getText( 0, title, msg, QLineEdit::Normal, val, &ok );
 	if( ok && !val.isEmpty() )
-		lua_pushstring( L, val ); 
+		lua_pushstring( L, val.toLatin1().constData() ); 
 	else
 		lua_pushnil( L );
 	return 1;
@@ -81,10 +96,10 @@ static int getDecimal( lua_State *L )
 		val = lua_tonumber( L, 3 );
 	bool ok = false;
 	QString tmp;
-	tmp.sprintf( "%0.4f", val );
+	tmp = QString::asprintf( "%0.4f", val );
 	while( true )
 	{
-		tmp = QInputDialog::getText( title, msg, QLineEdit::Normal, tmp, &ok );
+		tmp = QInputDialog::getText( 0, title, msg, QLineEdit::Normal, tmp, &ok );
 		if( !ok || tmp.isEmpty() )
 		{
 			lua_pushnil( L );
@@ -98,7 +113,7 @@ static int getDecimal( lua_State *L )
 				return 1;
 			}else
 			{
-				QMessageBox::critical( 0, title, "Invalid decimal number! Try again.", "&Cancel" );
+				QMessageBox::critical( 0, title, "Invalid decimal number! Try again.", QMessageBox::Cancel );
 				lua_pushnil( L );
 			}
 		}
@@ -120,10 +135,10 @@ static int getInteger( lua_State *L )
 		val = lua_tonumber( L, 3 );
 	bool ok = false;
 	QString tmp;
-	tmp.sprintf( "%d", val );
+	tmp = QString::asprintf( "%d", val );
 	while( true )
 	{
-		tmp = QInputDialog::getText( title, msg, QLineEdit::Normal, tmp, &ok );
+		tmp = QInputDialog::getText( 0, title, msg, QLineEdit::Normal, tmp, &ok );
 		if( !ok || tmp.isEmpty() )
 		{
 			lua_pushnil( L );
@@ -137,7 +152,7 @@ static int getInteger( lua_State *L )
 				return 1;
 			}else
 			{
-				QMessageBox::critical( 0, title, "Invalid integer number! Try again.", "&Cancel" );
+				QMessageBox::critical( 0, title, "Invalid integer number! Try again.", QMessageBox::Cancel );
 				lua_pushnil( L );
 			}
 		}
@@ -160,9 +175,9 @@ static int getSymbol( lua_State *L )
 	for( int i = 3; i <= n; i++ )
 		lst << lua_tostring( L, i );
 	bool ok = false;
-	QString res = QInputDialog::getItem( title, msg, lst, 0, false, &ok );
+	QString res = QInputDialog::getItem( 0, title, msg, lst, 0, false, &ok );
 	if( ok )
-		lua_pushstring( L, res ); 
+		lua_pushstring( L, res.toLatin1().constData() ); 
 	else
 		lua_pushnil( L );
 	return 1;
@@ -175,9 +190,9 @@ static int showInfo( lua_State *L )
 		luaL_error( L, "Expecting at least two string arguments" );
 	QString title = lua_tostring( L, 1 );
 	QString msg = lua_tostring( L, 2 );
-	QString but0 = QString::null;
-	QString but1 = QString::null;
-	QString but2 = QString::null;
+	QString but0 = QString();
+	QString but1 = QString();
+	QString but2 = QString();
 	int esc = 0;
 	if( n > 2 )
 	{
@@ -193,7 +208,7 @@ static int showInfo( lua_State *L )
 		but2 = lua_tostring( L, 5 );
 		esc++;
 	}
-	int res = QMessageBox::information( 0, title, msg, but0, but1, but2, 0, esc );
+	int res = luaMsgBox( QMessageBox::Information, title, msg, but0, but1, but2, esc );
 	lua_pushnumber( L, res + 1 );
 	return 1;
 }
@@ -206,9 +221,9 @@ static int showWarning( lua_State *L )
 		luaL_error( L, "Expecting at least two string arguments" );
 	QString title = lua_tostring( L, 1 );
 	QString msg = lua_tostring( L, 2 );
-	QString but0 = QString::null;
-	QString but1 = QString::null;
-	QString but2 = QString::null;
+	QString but0 = QString();
+	QString but1 = QString();
+	QString but2 = QString();
 	int esc = 0;
 	if( n > 2 )
 	{
@@ -224,7 +239,7 @@ static int showWarning( lua_State *L )
 		but2 = lua_tostring( L, 5 );
 		esc++;
 	}
-	int res = QMessageBox::warning( 0, title, msg, but0, but1, but2, 0, esc );
+	int res = luaMsgBox( QMessageBox::Warning, title, msg, but0, but1, but2, esc );
 	lua_pushnumber( L, res + 1 );
 	return 1;
 }
@@ -237,9 +252,9 @@ static int showError( lua_State *L )
 		luaL_error( L, "Expecting at least two string arguments" );
 	QString title = lua_tostring( L, 1 );
 	QString msg = lua_tostring( L, 2 );
-	QString but0 = QString::null;
-	QString but1 = QString::null;
-	QString but2 = QString::null;
+	QString but0 = QString();
+	QString but1 = QString();
+	QString but2 = QString();
 	int esc = 0;
 	if( n > 2 )
 	{
@@ -255,7 +270,7 @@ static int showError( lua_State *L )
 		but2 = lua_tostring( L, 5 );
 		esc++;
 	}
-	int res = QMessageBox::critical( 0, title, msg, but0, but1, but2, 0, esc );
+	int res = luaMsgBox( QMessageBox::Critical, title, msg, but0, but1, but2, esc );
 	lua_pushnumber( L, res + 1 );
 	return 1;
 }
@@ -281,7 +296,7 @@ static int getSaveFileName(lua_State *L)
 	else
 	{
 		QFileInfo info( fileName );
-		Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+		Root::AppAgent::setCurrentDir( info.absolutePath() );
 		lua_pushstring( L, QFile::encodeName( fileName ).constData() );
 	}
 	return 1;
@@ -314,7 +329,7 @@ static int getOpenFileName(lua_State *L)
 	else
 	{
 		QFileInfo info( fileName );
-		Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+		Root::AppAgent::setCurrentDir( info.absolutePath() );
 		lua_pushstring( L, QFile::encodeName( fileName ).constData() );
 	}
 	return 1;
@@ -396,14 +411,15 @@ static int beginProgress(lua_State *L)
 		assert( s_use == 0 );
 		if( lua_gettop(L) > 0 )
 			luaL_checkstring( L, 1 );
-		s_progress = new Q3ProgressDialog( 0, 0, true );
+		s_progress = new QProgressDialog();
+		s_progress->setWindowModality( Qt::ApplicationModal );
 		s_progress->setAutoClose( false );
 		s_progress->setAutoReset( false );
 		s_progress->setMinimumDuration( 0 );
-		s_progress->setProgress( 0 );
+		s_progress->setValue( 0 );
 		s_use++;
 		if( lua_gettop(L) > 0 )
-			s_progress->setCaption( lua_tostring( L, 1 ) );
+			s_progress->setWindowTitle( lua_tostring( L, 1 ) );
 		if( lua_gettop(L) > 1 )
 			s_progress->setLabelText( lua_tostring( L, 2 ) );
 		if( lua_gettop(L) > 2 )
@@ -457,7 +473,7 @@ static int updateProgress(lua_State *L)
 		luaL_error( L, "Forgot to call dlg.beginProgress" );
 	qApp->processEvents();
 	if( lua_gettop(L) > 0 )
-		s_progress->setProgress( luaL_checknumber( L, 1 ) );
+		s_progress->setValue( luaL_checknumber( L, 1 ) );
 	if( lua_gettop(L) > 1 )
 		s_progress->setLabelText( luaL_checklstring( L, 2, 0 ) );
 	qApp->processEvents();
@@ -542,7 +558,7 @@ static int selectColor( lua_State* L )
 		clr.setNamedColor( luaL_checkstring( L, 1 ) );
 	clr = QColorDialog::getColor( clr );
 	if( clr.isValid() )
-		lua_pushstring( L, clr.name() ); 
+		lua_pushstring( L, clr.name().toLatin1().constData() ); 
 	else
 		lua_pushnil( L );
 	return 1;
@@ -568,7 +584,7 @@ static int selectFont( lua_State* L )
 		lua_pushnil( L );
 	}else
 	{
-		lua_pushstring( L, f.family() );
+		lua_pushstring( L, f.family().toLatin1().constData() );
 		lua_pushnumber( L, f.pointSize() );
 		lua_pushboolean( L, f.bold() );
 		lua_pushboolean( L, f.italic() );

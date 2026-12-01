@@ -211,13 +211,13 @@ int LuaWidget2::setBgColor(lua_State *L) // unique
     QWidget* obj = QtObject<QWidget>::check( L, 1 );
 
 	obj->setAutoFillBackground(true);
-	obj->setBackgroundRole( QPalette::Background );
+	obj->setBackgroundRole( QPalette::Window );
 	QPalette p(obj->palette());
     // es gelten folgende Strings: http://www.w3.org/TR/SVG/types.html#ColorKeywords
 	QByteArray name = luaL_checkstring( L, 2 );
 	if( name == "light grey" )
 		name = "lightgray"; // wegen Autolink
-	p.setColor( QPalette::Background, name.data() );
+	p.setColor( QPalette::Window, name.data() );
 	obj->setPalette(p);
 	return 0;
 }
@@ -232,14 +232,14 @@ int LuaWidget2::show(lua_State *L) // wäre slot, aber AutoLink ruft die Methode 
 int LuaWidget2::getBgColor(lua_State *L) // unique
 {
     QWidget* obj = QtObject<QWidget>::check( L, 1 );
-	lua_pushstring( L, obj->palette().color( QPalette::Background ).name().toLatin1() );
+	lua_pushstring( L, obj->palette().color( QPalette::Window ).name().toLatin1() );
 	return 1;
 }
 
 int LuaWidget2::getFgColor(lua_State *L) // unique
 {
     QWidget* obj = QtObject<QWidget>::check( L, 1 );
-	lua_pushstring( L, obj->palette().color( QPalette::Foreground ).name().toLatin1() );
+	lua_pushstring( L, obj->palette().color( QPalette::WindowText ).name().toLatin1() );
 	return 1;
 }
 

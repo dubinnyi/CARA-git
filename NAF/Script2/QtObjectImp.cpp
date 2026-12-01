@@ -20,7 +20,7 @@
 
 #include "QtObject.h"
 #include "QtValue.h"
-#include <QRegExp>
+#include <QRegularExpression>
 #include <QThread>
 using namespace Lua;
 
@@ -81,7 +81,7 @@ static int findChildren(lua_State * L)
         childs = obj->findChildren<QObject*>();
     else if( QtValueBase::isString( L, 2 ) )
         childs = obj->findChildren<QObject*>( QtValueBase::toString( L, 2 ) );
-    else if( QRegExp* r = QtValue<QRegExp>::check( L, 2 ) )
+    else if( QRegularExpression* r = QtValue<QRegularExpression>::cast( L, 2 ) )
         childs = obj->findChildren<QObject*>( *r );
     lua_createtable( L, childs.size(), 0 );
     const int table = lua_gettop(L);

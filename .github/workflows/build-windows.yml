@@ -2,10 +2,10 @@ name: Build CARA (Windows x86_64)
 
 on:
   push:
-    branches: [ master, main ]
+    branches: [ master, main, qt6-modernize ]
     tags: [ 'v*' ]
   pull_request:
-    branches: [ master, main ]
+    branches: [ master, main, qt6-modernize ]
   workflow_dispatch:
 
 permissions:
@@ -13,84 +13,50 @@ permissions:
 
 jobs:
   build-windows:
-    name: Windows x86_64 (MinGW-w64 / Qt 4.8.7)
-    runs-on: ubuntu-latest
-    container:
-      image: opensuse/tumbleweed
+    name: Windows x86_64 (MSYS2 UCRT64 / Qt 6 / CMake)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install MinGW-w64 toolchain and Qt 4.8.7 (win64)
-        run: |
-          zypper --non-interactive --gpg-auto-import-keys ar -f \
-            https://download.opensuse.org/repositories/windows:/mingw:/win64/openSUSE_Tumbleweed/windows:mingw:win64.repo
-          zypper --non-interactive --gpg-auto-import-keys refresh
-          zypper --non-interactive install --no-recommends \
-            make \
-            zip \
-            file \
-            findutils \
-            python3 \
-            mingw64-cross-gcc-c++ \
-            mingw64-cross-binutils \
-            mingw64-libqt4-devel \
-            mingw64-libqt4-qt3support
-          # Install cross qmake package if packaged separately
-          zypper --non-interactive install --no-recommends mingw64-cross-libqt4-qmake || true
+      - name: Setup MSYS2 UCRT64 with Qt 6 and build tools
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-qt6-base
+            mingw-w64-ucrt-x86_64-qt6-svg
+            zip
 
       - name: Configure and build CARA (Windows x86_64 Release)
         run: |
-          QMAKE_BIN=$(command -v mingw64-qmake x86_64-w64-mingw32-qmake x86_64-w64-mingw32-qmake-qt4 2>/dev/null | head -n 1 || true)
-          if [ -z "$QMAKE_BIN" ]; then
-            QMAKE_BIN=$(find /usr -name '*qmake*' -type f -executable 2>/dev/null | grep -iE 'mingw64|x86_64-w64-mingw32' | head -n 1 || true)
-          fi
-          if [ -z "$QMAKE_BIN" ]; then
-            echo "ERROR: MinGW-w64 qmake not found" >&2
-            exit 1
-          fi
-          echo "Using qmake: $QMAKE_BIN"
-          "$QMAKE_BIN" -v
+          cmake -S . -B build-win64 -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-win64 --parallel
+          ls -lh build-win64/CARA.exe
 
-          mkdir -p build-win64
-          cd build-win64
-          "$QMAKE_BIN" ../CARA/Cara2.pro \
-            CONFIG+=release \
-            CONFIG-=debug \
-            QMAKE_CXXFLAGS+=-std=gnu++14
-          make -j"$(nproc)"
-
-          EXE_PATH=$(find . -maxdepth 3 -iname 'CARA.exe' -type f | head -n 1)
-          if [ -z "$EXE_PATH" ]; then
-            echo "ERROR: CARA.exe not produced" >&2
-            exit 1
-          fi
-          echo "Built: $EXE_PATH"
-          file "$EXE_PATH"
-          ls -lh "$EXE_PATH"
-
-      - name: Bundle standalone Windows x86_64 ZIP with runtime DLLs
+      - name: Bundle standalone Windows x86_64 ZIP with Qt 6 and runtime DLLs
         run: |
-          EXE_PATH=$(find build-win64 -maxdepth 3 -iname 'CARA.exe' -type f | head -n 1)
           DIST_DIR="dist/CARA-windows-x86_64"
           mkdir -p "$DIST_DIR"
-          cp "$EXE_PATH" "$DIST_DIR/CARA.exe"
+          cp build-win64/CARA.exe "$DIST_DIR/CARA.exe"
           cp CARA/README.md CARA/LICENSE.GPL2 CARA/LICENSE.GPL3 "$DIST_DIR/"
 
-          # Copy Qt4 imageformats plugins if available
-          PLUG_DIR="/usr/x86_64-w64-mingw32/sys-root/mingw/lib/qt4/plugins/imageformats"
-          if [ -d "$PLUG_DIR" ]; then
-            mkdir -p "$DIST_DIR/imageformats"
-            cp "$PLUG_DIR"/*.dll "$DIST_DIR/imageformats/" 2>/dev/null || true
-          fi
+          windeployqt6 --release --no-translations --no-opengl-sw "$DIST_DIR/CARA.exe"
 
-          # Recursively collect all MinGW/Qt runtime DLLs referenced by CARA.exe and plugins
+          # Copy any remaining MSYS2 UCRT64 runtime DLL dependencies (e.g. libstdc++, libgcc, icu, pcre2, zstd)
           python3 - "$DIST_DIR" <<'PY'
           import os, re, shutil, subprocess, sys
 
           dist_dir = sys.argv[1]
-          sysroot_bin = "/usr/x86_64-w64-mingw32/sys-root/mingw/bin"
+          sysroot_bin = "/ucrt64/bin"
           available = {}
           if os.path.isdir(sysroot_bin):
               for fn in os.listdir(sysroot_bin):
@@ -110,11 +76,7 @@ jobs:
               if target in seen:
                   continue
               seen.add(target)
-              out = subprocess.check_output(
-                  ["x86_64-w64-mingw32-objdump", "-p", target],
-                  text=True,
-                  errors="ignore",
-              )
+              out = subprocess.check_output(["objdump", "-p", target], text=True, errors="ignore")
               for m in re.finditer(r"DLL Name:\s+(\S+)", out):
                   dll_key = m.group(1).lower()
                   if dll_key in available:
@@ -124,11 +86,21 @@ jobs:
                           shutil.copy2(src, dst)
                           copied.append(os.path.basename(src))
                           queue.append(dst)
-          print(f"Bundled {len(copied)} runtime DLLs:", ", ".join(sorted(copied)))
+          print(f"Bundled {len(copied)} extra UCRT64 DLLs:", ", ".join(sorted(copied)))
           PY
 
           (cd dist && zip -r ../CARA-windows-x86_64.zip CARA-windows-x86_64)
           ls -lh CARA-windows-x86_64.zip
+
+      - name: Headless smoke test (Windows Qt 6 offscreen)
+        run: |
+          QT_QPA_PLATFORM=offscreen ./dist/CARA-windows-x86_64/CARA.exe -b -a '
+            local p = cara:createProject("ci_win")
+            local sys = p:createSystem()
+            local spin = p:createSpin("H", 8.123)
+            p:assignSpin(spin, sys)
+            print("WINDOWS_QT6_CI_SMOKE_OK")
+          '
 
       - name: Upload Windows build artifact
         uses: actions/upload-artifact@v4

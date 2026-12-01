@@ -19,6 +19,7 @@
  */
 
 #include <QDateTime>
+#include <QTimeZone>
 #include "QtlDateTime.h"
 #include <Script2/QtValue.h>
 #include <Script/Util.h>
@@ -118,7 +119,7 @@ int DateTime::setTimeSpec(lua_State * L) // ( Qt::TimeSpec )
 int DateTime::setTime_t(lua_State * L) // (uint)
 {
     QDateTime* obj = QtValue<QDateTime>::check( L, 1);
-	obj->setTime_t( Util::toDbl( L, 2 ) );
+	obj->setSecsSinceEpoch( (qint64)Util::toDbl( L, 2 ) );
 	return 0;
 }
 int DateTime::time(lua_State * L) // () const : QTime 
@@ -162,7 +163,7 @@ int DateTime::toTimeSpec(lua_State * L) // ( Qt::TimeSpec ) const : QDateTime
 int DateTime::toTime_t(lua_State * L) // : uint
 {
     QDateTime* obj = QtValue<QDateTime>::check( L, 1);
-	Util::push( L, (double)obj->toTime_t() );
+	Util::push( L, (double)obj->toSecsSinceEpoch() );
 	return 1;
 }
 int DateTime::toUTC(lua_State * L) // () const : QDateTime 
@@ -178,13 +179,13 @@ int DateTime::init(lua_State * L)
     if( QDate* d = QtValue<QDate>::cast( L, 2 ) )
 	{
 		if( Util::top(L) == 2 )
-			*obj = QDateTime( *d );
+			*obj = d->startOfDay();
 		else
 		{
 			Qt::TimeSpec spec = Qt::LocalTime;
 			if( Util::top(L) > 3 )
 				spec = (Qt::TimeSpec)Util::toInt( L, 4 );
-            *obj = QDateTime( *d, *QtValue<QTime>::check( L, 3 ), spec );
+            *obj = ( spec == Qt::UTC ) ? QDateTime( *d, *QtValue<QTime>::check( L, 3 ), QTimeZone::utc() ) : QDateTime( *d, *QtValue<QTime>::check( L, 3 ) );
 		}
 	}
 	return 0;

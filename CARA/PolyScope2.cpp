@@ -403,8 +403,8 @@ PolyScope2::~PolyScope2()
 void PolyScope2::updateCaption()
 {
 	QString str; // TODO
-	str.sprintf( "PolyScope - %s", d_agent->getSpec()->getName() );
-	getQt()->setCaption( str );
+	str = QString::asprintf(  "PolyScope - %s", d_agent->getSpec()->getName()  );
+	getQt()->setWindowTitle( str );
 }
 
 void PolyScope2::buildMenus()
@@ -418,15 +418,15 @@ void PolyScope2::buildMenus()
 	Gui::Menu::item( sub, this, "&Strip Peaklist...", ExportStripPeaks, false );
 	Gui::Menu::item( sub, this, "Strip peaks to &MonoScope...", ToMonoScope, false );
 	Gui::Menu::item( sub, this, "Plane peaks to &MonoScope...", ToMonoScope2D, false );
-	menuFile->insertItem( "Export", sub );
-	menuFile->insertSeparator();
+	{ sub->setTitle( "Export" ); menuFile->addMenu( sub ); }
+	menuFile->addSeparator();
     Gui::Menu::item( menuFile, this, Root::Action::WindowClose, Qt::CTRL+Qt::Key_W );
-	menuBar()->insertItem( "&File", menuFile );
+	{ menuFile->setTitle( "&File" ); menuBar()->addMenu( menuFile ); }
 
 	Gui::Menu* menuEdit = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuEdit, this, Root::Action::EditUndo, Qt::CTRL+Qt::Key_Z );
 	Gui::Menu::item( menuEdit, this, Root::Action::EditRedo, Qt::CTRL+Qt::Key_Y );
-	menuBar()->insertItem( "&Edit", menuEdit );
+	{ menuEdit->setTitle( "&Edit" ); menuBar()->addMenu( menuEdit ); }
 
 	Gui::Menu* menuView = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuView, d_agent, "Backward", 
@@ -440,12 +440,12 @@ void PolyScope2::buildMenus()
 		PolyScopeAgent2::GotoSystem, false, Qt::CTRL+Qt::Key_G );
 	Gui::Menu::item( menuView, d_agent, "Goto Point...", 
 		PolyScopeAgent2::GotoPoint, false );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, d_agent, "Set Resolution...", 
 		PolyScopeAgent2::SetResolution, false );
 	Gui::Menu::item( menuView, d_agent, "Show Low Resolution", 
 		PolyScopeAgent2::ShowLowRes, true );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, d_agent, "Do Pathway Simulation", 
 		PolyScopeAgent2::ForceCross, true );
 	Gui::Menu::item( menuView, d_agent, "Show Ghost Peaks", 
@@ -454,7 +454,7 @@ void PolyScope2::buildMenus()
 		PolyScopeAgent2::GhostLabels, true );
 	Gui::Menu::item( menuView, d_agent, "Show Hidden Links", 
 		PolyScopeAgent2::ShowAllPeaks, true );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, d_agent, "Hide 3D Slices", 
 		PolyScopeAgent2::AutoHide, true );
 	Gui::Menu::item( menuView, d_agent, "Show Folded", 
@@ -469,7 +469,7 @@ void PolyScope2::buildMenus()
 		PolyScopeAgent2::AutoCenter, true );
 	Gui::Menu::item( menuView, d_agent, "Show List", ShowList, true );
 
-	menuBar()->insertItem( "&View", menuView );
+	{ menuView->setTitle( "&View" ); menuBar()->addMenu( menuView ); }
 
 	Gui::Menu* menuPicking = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuPicking, d_agent, "&Pick New System", 
@@ -494,12 +494,12 @@ void PolyScope2::buildMenus()
 		PolyScopeAgent2::HidePeak, false );
 	Gui::Menu::item( menuPicking, d_agent, "Set Link Params...", 
 		PolyScopeAgent2::SetLinkParams, false );
-	menuPicking->insertSeparator();
+	menuPicking->addSeparator();
 	Gui::Menu::item( menuPicking, this, "Set Verti. Tolerance...", 
 		PolyScope2::SetTolVerti, false );
 	Gui::Menu::item( menuPicking, this, "Set Hori. Tolerance...", 
 		PolyScope2::SetTolHori, false );
-	menuPicking->insertSeparator();
+	menuPicking->addSeparator();
 	Gui::Menu::item( menuPicking, d_agent, "Un-Alias Peaks", 
 		PolyScopeAgent2::DeleteAliasPeak, false );
 	Gui::Menu::item( menuPicking, d_agent, "Delete Peaks", 
@@ -518,7 +518,7 @@ void PolyScope2::buildMenus()
 		PolyScopeAgent2::UnlinkPred, false );
 	Gui::Menu::item( menuAssig, d_agent, "Unlink &Successor", 
 		PolyScopeAgent2::UnlinkSucc, false );
-	menuAssig->insertSeparator();
+	menuAssig->addSeparator();
 	Gui::Menu::item( menuAssig, d_agent, "&Assign System...", 
 		PolyScopeAgent2::Assign, false );
 	Gui::Menu::item( menuAssig, d_agent, "&Unassign System", 
@@ -575,9 +575,9 @@ void PolyScope2::buildMenus()
 	Gui::Menu* menuPlane = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuPlane, d_agent, "&Calibrate", 
 		PolyScopeAgent2::SpecCalibrate, false );
-	menuPlane->insertItem( "Select Spectrum", d_agent->getPopSpec2D() );
-	menuPlane->insertItem( "&Overlay", menuOverlay );
-	menuPlane->insertSeparator();
+	{ d_agent->getPopSpec2D()->setTitle( "Select Spectrum" ); menuPlane->addMenu( d_agent->getPopSpec2D() ); }
+	{ menuOverlay->setTitle( "&Overlay" ); menuPlane->addMenu( menuOverlay ); }
+	menuPlane->addSeparator();
 	Gui::Menu::item( menuPlane, d_agent, "Show Contour", 
 		PolyScopeAgent2::ShowContour, true );
 	Gui::Menu::item( menuPlane, d_agent, "Show Intensity", 
@@ -586,22 +586,22 @@ void PolyScope2::buildMenus()
 		PolyScopeAgent2::AutoContour, true );
 	Gui::Menu::item( menuPlane, d_agent, "Set Contour Parameters...", 
 		PolyScopeAgent2::ContourParams, false );
-	menuPlane->insertSeparator();
+	menuPlane->addSeparator();
 	Gui::Menu::item( menuPlane, d_agent, "Forward Plane", 
-		PolyScopeAgent2::ForwardPlane, false, Qt::SHIFT+Qt::Key_Next );
+		PolyScopeAgent2::ForwardPlane, false, Qt::SHIFT+Qt::Key_PageDown );
 	Gui::Menu::item( menuPlane, d_agent, "Backward Plane", 
-		PolyScopeAgent2::BackwardPlane, false, Qt::SHIFT+Qt::Key_Prior );
-	menuPlane->insertSeparator();
-	menuPlane->insertItem( "&Picking", menuPicking );
-	menuPlane->insertItem( "&Assignment", menuAssig );
-	menuPlane->insertItem( "&Ruler", menuRuler );
-	menuPlane->insertItem( "&Edit Attributes", menuAtts );
-	menuPlane->insertSeparator();
+		PolyScopeAgent2::BackwardPlane, false, Qt::SHIFT+Qt::Key_PageUp );
+	menuPlane->addSeparator();
+	{ menuPicking->setTitle( "&Picking" ); menuPlane->addMenu( menuPicking ); }
+	{ menuAssig->setTitle( "&Assignment" ); menuPlane->addMenu( menuAssig ); }
+	{ menuRuler->setTitle( "&Ruler" ); menuPlane->addMenu( menuRuler ); }
+	{ menuAtts->setTitle( "&Edit Attributes" ); menuPlane->addMenu( menuAtts ); }
+	menuPlane->addSeparator();
 	Gui::Menu::item( menuPlane, d_agent, "Hold Reference", 
 		PolyScopeAgent2::HoldReference, false );
 	Gui::Menu::item( menuPlane, d_agent, "Auto Hold", 
 		PolyScopeAgent2::AutoHold, true );
-	menuPlane->insertSeparator();
+	menuPlane->addSeparator();
 	Gui::Menu::item( menuPlane, d_agent, "Show 3D Plane", 
 		PolyScopeAgent2::Show3dPlane, true, Qt::CTRL+Qt::Key_3 );
 	Gui::Menu::item( menuPlane, d_agent, "Show Spin Links", 
@@ -617,27 +617,27 @@ void PolyScope2::buildMenus()
 	Gui::Menu::item( menuPlane, d_agent, "Use Link Color Codes", 
 		PolyScopeAgent2::UseLinkColors, true );
 	sub = new Gui::Menu( menuBar() );
-	menuPlane->insertItem( "Show Labels", sub );
+	{ sub->setTitle( "Show Labels" ); menuPlane->addMenu( sub ); }
 	short i;
 	for( i = SpinPointView::None; i < SpinPointView::End; i++ )
 	{
 		Gui::Menu::item( sub, d_agent, SpinPointView::menuText[ i ], 
 			PolyScopeAgent2::ViewLabels, true )->addParam( i );
 	}
-	menuBar()->insertItem( "&Plane", menuPlane );
+	{ menuPlane->setTitle( "&Plane" ); menuBar()->addMenu( menuPlane ); }
 
 	Gui::Menu* menuStrip = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuStrip, d_agent, "Calibrate Strip", 
 		PolyScopeAgent2::StripCalibrate, false );
 	Gui::Menu::item( menuStrip, d_agent, "Set Tolerance...", SetTolStrip, false );
-	menuStrip->insertSeparator();
+	menuStrip->addSeparator();
 	Gui::Menu::item( menuStrip, d_agent, "Auto Contour Level", 
 		PolyScopeAgent2::AutoContour2, true );
 	Gui::Menu::item( menuStrip, d_agent, "Set Contour Parameters...", 
 		PolyScopeAgent2::ContourParams2, false );
 
-	menuStrip->insertItem( "Select Spectrum", d_agent->getPopSpec3D() );
-	menuStrip->insertSeparator();
+	{ d_agent->getPopSpec3D()->setTitle( "Select Spectrum" ); menuStrip->addMenu( d_agent->getPopSpec3D() ); }
+	menuStrip->addSeparator();
 	Gui::Menu::item( menuStrip, d_agent, "&Pick Spin", 
 		PolyScopeAgent2::PickSpin3D, false );
 	Gui::Menu::item( menuStrip, d_agent, "Pick Label...", 
@@ -669,8 +669,8 @@ void PolyScope2::buildMenus()
 		PolyScopeAgent2::EditAttsSys3D, false );
 	Gui::Menu::item( menuAtts, d_agent, "Spin Link...", 
 		PolyScopeAgent2::EditAttsLink3D, false );
-	menuStrip->insertItem( "&Edit Attributes", menuAtts );
-	menuStrip->insertSeparator();
+	{ menuAtts->setTitle( "&Edit Attributes" ); menuStrip->addMenu( menuAtts ); }
+	menuStrip->addSeparator();
 	Gui::Menu::item( menuStrip, d_agent, "Show Spin Links", 
 		PolyScopeAgent2::ShowLinks2, true );
 	Gui::Menu::item( menuStrip, d_agent, "Show Infered Peaks", 
@@ -686,13 +686,13 @@ void PolyScope2::buildMenus()
 	Gui::Menu::item( menuStrip, d_agent, "Fit Window", 
 		PolyScopeAgent2::FitWindow3D, false, Qt::Key_Home );
 	sub = new Gui::Menu( menuBar() );
-	menuStrip->insertItem( "Show Labels", sub );
+	{ sub->setTitle( "Show Labels" ); menuStrip->addMenu( sub ); }
 	for( i = SpinPointView::None; i < SpinPointView::End; i++ )
 	{
 		Gui::Menu::item( sub, d_agent, SpinPointView::menuText[ i ], 
 			PolyScopeAgent2::ViewLabels3D, true )->addParam( i );
 	}
-	menuBar()->insertItem( "&Strips", menuStrip );
+	{ menuStrip->setTitle( "&Strips" ); menuBar()->addMenu( menuStrip ); }
 
 	Gui::Menu* menuPeaks = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuPeaks, d_agent, "&New Peaklist", 
@@ -706,13 +706,13 @@ void PolyScope2::buildMenus()
 	Gui::Menu::item( menuPeaks, d_agent, "Select Color...", 
 		PolyScopeAgent2::SetPlColor, false );
 	sub = new Gui::Menu( menuBar() );
-	menuPeaks->insertItem( "Show Labels", sub );
+	{ sub->setTitle( "Show Labels" ); menuPeaks->addMenu( sub ); }
 	for( i = PeakPlaneView::NONE; i < PeakPlaneView::END; i++ )
 	{
 		Gui::Menu::item( sub, d_agent, PeakPlaneView::menuText[ i ], 
 			PolyScopeAgent2::ViewPlLabels, true )->addParam( i );
 	}
-	menuPeaks->insertSeparator();
+	menuPeaks->addSeparator();
 	Gui::Menu::item( menuPeaks, d_agent, "&Pick Peak", 
 		PolyScopeAgent2::PickPlPeak, false );
 	Gui::Menu::item( menuPeaks, d_agent, "&Move Peak", 
@@ -725,11 +725,11 @@ void PolyScope2::buildMenus()
 		PolyScopeAgent2::DeletePlPeaks, false );
 	Gui::Menu::item( menuPeaks, d_agent, "&Edit Attributes...", 
 		PolyScopeAgent2::EditPlPeakAtts, false );
-	menuBar()->insertItem( "&Peaks", menuPeaks );
+	{ menuPeaks->setTitle( "&Peaks" ); menuBar()->addMenu( menuPeaks ); }
 
 	Gui::Menu* menuHelp = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuHelp, this, Root::Action::HelpAbout );
-	menuBar()->insertItem( "&?", menuHelp );
+	{ menuHelp->setTitle( "&?" ); menuBar()->addMenu( menuHelp ); }
 
 }
 
@@ -988,7 +988,7 @@ void PolyScope2::handleExportPeaklist(Action & a)
 		return;
 
 	QFileInfo info( fileName );
-	if( info.extension( false ).upper() != "PEAKS" )
+	if( info.suffix().toUpper() != "PEAKS" )
 		fileName += ".peaks";
 	info.setFile( fileName );
 	if( info.exists() )
@@ -998,11 +998,11 @@ void PolyScope2::handleExportPeaklist(Action & a)
 			"&OK", "&Cancel" ) != 0 )
 			return;
 	}
-	Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+	Root::AppAgent::setCurrentDir( info.absolutePath() );
 	try
 	{
 		Root::Ref<PointSet> ps = createPlanePeaks();
-		ps->saveToFile( fileName.toAscii().data() );
+		ps->saveToFile( fileName.toLatin1().data() );
 	}catch( Root::Exception& e )
 	{
 		Root::ReportToUser::alert( this, "Error Exporting Peaklist", e.what() );
@@ -1050,12 +1050,12 @@ void PolyScope2::handleSetTolHori(Action & a)
 	AtomType atom;
 	atom = d_agent->getSpec()->getColor( DimX );
 
-	bool ok	= FALSE;
+	bool ok	= false;
 	QString res;
 	QString str;
-	str.sprintf( "Please enter atom positive PPM value for %s:", atom.getIsoLabel() );
-	res.sprintf( "%0.3f", d_agent->getProject()->getMatcher()->getTol( atom ) );
-	res	= QInputDialog::getText( "Set Matching Tolerance", str, QLineEdit::Normal, res, &ok, getQt() );
+	str = QString::asprintf(  "Please enter atom positive PPM value for %s:", atom.getIsoLabel()  );
+	res = QString::asprintf(  "%0.3f", d_agent->getProject()->getMatcher()->getTol( atom )  );
+	res	= QInputDialog::getText( getQt(), "Set Matching Tolerance", str, QLineEdit::Normal, res, &ok );
 	if( !ok )
 		return;
 	PPM w = res.toFloat( &ok );
@@ -1075,12 +1075,12 @@ void PolyScope2::handleSetTolVerti(Action & a)
 	AtomType atom;
 	atom = d_agent->getSpec()->getColor( DimY );
 
-	bool ok	= FALSE;
+	bool ok	= false;
 	QString res;
-	res.sprintf( "%0.3f", d_agent->getProject()->getMatcher()->getTol( atom ) );
+	res = QString::asprintf(  "%0.3f", d_agent->getProject()->getMatcher()->getTol( atom )  );
 	QString str;
-	str.sprintf( "Please enter atom positive PPM value for %s:", atom.getIsoLabel() );
-	res	= QInputDialog::getText( "Set Vertical Spin Tolerance", str, QLineEdit::Normal, res, &ok, getQt() );
+	str = QString::asprintf(  "Please enter atom positive PPM value for %s:", atom.getIsoLabel()  );
+	res	= QInputDialog::getText( getQt(), "Set Vertical Spin Tolerance", str, QLineEdit::Normal, res, &ok );
 	if( !ok )
 		return;
 	PPM w = res.toFloat( &ok );
@@ -1100,12 +1100,12 @@ void PolyScope2::handleSetTolStrip(Action & a)
 	AtomType atom;
 	atom = d_agent->getSpec3D()->getColor( DimZ );
 
-	bool ok	= FALSE;
+	bool ok	= false;
 	QString res;
-	res.sprintf( "%0.3f", d_agent->getProject()->getMatcher()->getTol( atom ) );
+	res = QString::asprintf(  "%0.3f", d_agent->getProject()->getMatcher()->getTol( atom )  );
 	QString str;
-	str.sprintf( "Please enter atom positive PPM value for %s:", atom.getIsoLabel() );
-	res	= QInputDialog::getText( "Set Strip Tolerance", str, QLineEdit::Normal, res, &ok, getQt() );
+	str = QString::asprintf(  "Please enter atom positive PPM value for %s:", atom.getIsoLabel()  );
+	res	= QInputDialog::getText( getQt(), "Set Strip Tolerance", str, QLineEdit::Normal, res, &ok );
 	if( !ok )
 		return;
 	PPM w = res.toFloat( &ok );
@@ -1130,7 +1130,7 @@ void PolyScope2::handleExportStripPeaks(Action & a)
 
 	QFileInfo info( fileName );
 
-	if( info.extension( false ).upper() != "PEAKS" )
+	if( info.suffix().toUpper() != "PEAKS" )
 		fileName += ".peaks";
 	info.setFile( fileName );
 	if( info.exists() )
@@ -1140,13 +1140,13 @@ void PolyScope2::handleExportStripPeaks(Action & a)
 			"&OK", "&Cancel" ) != 0 )
 			return;
 	}
-	Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+	Root::AppAgent::setCurrentDir( info.absolutePath() );
 	try
 	{
 		Root::Ref<PointSet> ps = createStripPeaks();
 		if( ps.isNull() )
 			throw Root::Exception( "Cannot create Peaklist" );
-		ps->saveToFile( fileName.toAscii().data() );
+		ps->saveToFile( fileName.toLatin1().data() );
 	}catch( Root::Exception& e )
 	{
 		Root::ReportToUser::alert( this, "Error Exporting Peaklist", e.what() );
@@ -1213,10 +1213,8 @@ void PolyScope2::handleGotoResidue(Action & a)
 	Root::Index id;
 	if( a.getParam( 0 ).isNull() )
 	{
-		bool ok	= FALSE;
-		id	= QInputDialog::getInteger( "Goto Residue", 
-			"Please	enter a residue number:", 
-			0, -999999, 999999, 1, &ok, getQt() );
+		bool ok	= false;
+		id	= QInputDialog::getInt( getQt(), "Goto Residue", "Please	enter a residue number:", 0, -999999, 999999, 1, &ok );
 		if( !ok )
 			return;
 	}else
@@ -1243,11 +1241,10 @@ void PolyScope2::handleSetWidthFactor(Action & a)
 	float g;
 	if( a.getParam( 0 ).isNull() )
 	{
-		bool ok	= FALSE;
+		bool ok	= false;
 		QString res;
-		res.sprintf( "%0.2f", d_agent->getProject()->getWidthFactor() );
-		res	= QInputDialog::getText( "Set Strip Width Factor", 
-			"Please	enter a positive factor:", QLineEdit::Normal, res, &ok, getQt() );
+		res = QString::asprintf(  "%0.2f", d_agent->getProject()->getWidthFactor()  );
+		res	= QInputDialog::getText( getQt(), "Set Strip Width Factor", "Please	enter a positive factor:", QLineEdit::Normal, res, &ok );
 		if( !ok )
 			return;
 		g = res.toFloat( &ok );

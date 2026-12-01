@@ -107,9 +107,9 @@ bool SpinPointView::formatSelection( QByteArray & s, SpinPointView* v, Label l, 
 		return false; // RISK
 	QString str;
     if( v->d_found != 0 && v->d_found != int(sel.size()) && sel.size() == 1 )
-        str.sprintf( "Found %d peaks, one selected: ", v->d_found );
+        str = QString::asprintf( "Found %d peaks, one selected: ", v->d_found );
 	else
-		str.sprintf( "Selected %d peaks: ", int( sel.size() ) );
+		str = QString::asprintf( "Selected %d peaks: ", int( sel.size() ) );
 	int i = 0;
 	SpinPointView::Selection::const_iterator p;
 	for( p = sel.begin(); p != sel.end(); ++p, i++ )

@@ -22,9 +22,9 @@
 #include <qlineedit.h> 
 #include <qlayout.h>
 #include <qpushbutton.h>
-#include <Q3HBoxLayout>
-#include <Q3GridLayout>
-#include <Q3VBoxLayout>
+#include <QHBoxLayout>
+#include <QGridLayout>
+#include <QVBoxLayout>
 #include <QApplication>
 #include <QComboBox>
 #include <Root/Application.h>
@@ -289,7 +289,7 @@ void ResidueTypeView::handleOpenMolecule(Root::Action & a)
 	ACTION_ENABLED_IF( a, currentItem() && currentItem()->parent() == 0 );
 
 	_ResidueTypeItem* i = (_ResidueTypeItem*) currentItem();
-	QApplication::setOverrideCursor( Qt::waitCursor );
+	QApplication::setOverrideCursor( Qt::WaitCursor );
 	MoleculeViewer* mv = new MoleculeViewer( 0, i->getRt() );
 	mv->show();
 	QApplication::restoreOverrideCursor();
@@ -300,7 +300,7 @@ Gui::Menu* ResidueTypeView::createPopup()
 {
 	Gui::Menu* pop = new Gui::Menu();
 	Gui::Menu::item( pop,  "Open Molecule Viewer...", OpenMolecule, false );
-	pop->insertSeparator();
+	pop->addSeparator();
 	Gui::Menu::item( pop,  "New Residue Type...", NewType, false );
 	Gui::Menu::item( pop,  "Import Types...", ImportTypes, false );
 	Gui::Menu::item( pop,  "Rename Type...", RenameType, false );
@@ -310,16 +310,16 @@ Gui::Menu* ResidueTypeView::createPopup()
 	Gui::Menu::item( pop,  "Export Values...", ExportValues, false );
 	Gui::Menu::item( pop,  "Edit Attributes...", EditAtts, false );
 	Gui::Menu::item( pop,  "Open Object Table...", ShowTable, false );
-	pop->insertSeparator();
+	pop->addSeparator();
 	Gui::Menu::item( pop,  "Set Terminals...", SetTerminals, false );
 	Gui::Menu::item( pop,  "Generic Residue Type", SetGeneric, true );
-	pop->insertSeparator();
+	pop->addSeparator();
 	Gui::Menu::item( pop,  "Set Mean...", SetMean, false );
 	Gui::Menu::item( pop,  "Set Deviation...", SetDev, false );
-	pop->insertSeparator();
+	pop->addSeparator();
 	Gui::Menu::item( pop,  "Add Isotope...", AddIsotope, false );
 	Gui::Menu::item( pop,  "Remove Isotope", RemoveIsotope, false );
-	pop->insertSeparator();
+	pop->addSeparator();
 	Gui::Menu::item( pop,  "Reload", Reload, false );
 	return pop;
 }
@@ -393,12 +393,12 @@ Gui::ListViewItem* ResidueTypeView::findItem( ResidueType* rt ) const
 void ResidueTypeView::handleNewType(Root::Action & a)
 {
 	ACTION_ENABLED_IF( a, true );
-	QDialog dlg( this, "", true );
-	dlg.setCaption( "New Residue Type" );
+	QDialog dlg( this ); dlg.setModal( true );
+	dlg.setWindowTitle( "New Residue Type" );
 
-	Q3VBoxLayout* top = new Q3VBoxLayout(&dlg, 10);
-	Q3HBoxLayout* buttons = new Q3HBoxLayout();
-	Q3GridLayout* contents = new Q3GridLayout( 4, 2 );
+	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
+	QGridLayout* contents = new QGridLayout();
 
 	contents->addWidget( new QLabel( "Name:", &dlg ), 1, 0 ); 
 	QLineEdit* _name = new QLineEdit( &dlg );
@@ -452,8 +452,7 @@ void ResidueTypeView::handleSetDev(Root::Action & a)
 		res.setNum( dp.d_dev );
 	else
 		res = "-";
-	res = QInputDialog::getText( "Set Deviation", 
-		"Please insert a new deviation value or '-'", QLineEdit::Normal, res, &ok, this );
+	res = QInputDialog::getText( this, "Set Deviation", "Please insert a new deviation value or '-'", QLineEdit::Normal, res, &ok );
 	if( !ok )
 		return;
 	if( res == "-" )
@@ -487,8 +486,7 @@ void ResidueTypeView::handleSetMean(Root::Action & a)
 		res.setNum( dp.d_mean );
 	else
 		res = "-";
-	res = QInputDialog::getText( "Set Mean", 
-		"Please insert a new mean value or '-'", QLineEdit::Normal, res, &ok, this );
+	res = QInputDialog::getText( this, "Set Mean", "Please insert a new mean value or '-'", QLineEdit::Normal, res, &ok );
 	if( !ok )
 		return;
 	if( res == "-" )
@@ -528,11 +526,10 @@ void ResidueTypeView::handleRenameType(Root::Action & a)
 
 	_ResidueTypeItem* item = (_ResidueTypeItem*) currentItem();
 	bool ok;
-	QString res = QInputDialog::getText( "Rename Residue Type", 
-		"Please choose another name:", QLineEdit::Normal, item->getRt()->getName().data(), &ok, this );
+	QString res = QInputDialog::getText( this, "Rename Residue Type", "Please choose another name:", QLineEdit::Normal, item->getRt()->getName().data(), &ok );
 	if( !ok )
 		return;
-	if( !d_rep->rename( item->getRt(), res ) )
+	if( !d_rep->rename( item->getRt(), res.toLatin1().constData() ) )
 		QMessageBox::critical( this, "Rename Residue Type", 
 			"Cannot rename since name is already in use!", "&Cancel" );
 }
@@ -555,11 +552,10 @@ void ResidueTypeView::handleSetSysType(Root::Action & a)
 	}
 	l.sort();
 	if( item->getRt()->getSysType() )
-		cur = l.findIndex( item->getRt()->getSysType()->getName().data() );
+		cur = l.indexOf( item->getRt()->getSysType()->getName().data() );
 
 	bool ok;
-	QString res = QInputDialog::getItem( "Set System Type", "Select a spin system type:", 
-		l, cur, false, &ok, this );
+	QString res = QInputDialog::getItem( this, "Set System Type", "Select a spin system type:", l, cur, false, &ok );
 	if( !ok )
 		return;
 
@@ -663,10 +659,10 @@ void ResidueTypeView::handleImportValues(Root::Action & a)
 		return;
 
 	QFileInfo info( fileName );
-	Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+	Root::AppAgent::setCurrentDir( info.absolutePath() );
 	ResidueBase db;
-	QApplication::setOverrideCursor( Qt::waitCursor );
-	if( info.extension(false).upper() == "REL" )
+	QApplication::setOverrideCursor( Qt::WaitCursor );
+	if( info.suffix().toUpper() == "REL" )
 	{
 		if( !db.read( QFile::encodeName( fileName ).constData(), d_rep ) )
 		{
@@ -674,7 +670,7 @@ void ResidueTypeView::handleImportValues(Root::Action & a)
 					db.d_result.data(), "&Cancel" );
 		}else
 			refill();
-	}else if( info.extension(false).upper() == "STATS" )
+	}else if( info.suffix().toUpper() == "STATS" )
 	{
 		if( !db.readStats( QFile::encodeName( fileName ).constData(), d_rep ) )
 		{
@@ -702,7 +698,7 @@ void ResidueTypeView::handleExportValues(Root::Action & a)
 
 	QFileInfo info( fileName );
 
-	if( info.extension( false ).upper() != "REL" )
+	if( info.suffix().toUpper() != "REL" )
 		fileName += ".rel";
 	info.setFile( fileName );
 	if( info.exists() )
@@ -712,9 +708,9 @@ void ResidueTypeView::handleExportValues(Root::Action & a)
 			"&OK", "&Cancel" ) != 0 )
 			return;
 	}
-	Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+	Root::AppAgent::setCurrentDir( info.absolutePath() );
 	ResidueBase db;
-	if( !db.write( fileName, d_rep->getTypes() ) )
+	if( !db.write( QFile::encodeName( fileName ).constData(), d_rep->getTypes() ) )
 	{
 		QMessageBox::critical( this, "Error Export Values",
 				db.d_result.data(), "&Cancel" );
@@ -732,13 +728,13 @@ void ResidueTypeView::handleImportTypes(Root::Action & a)
 		return;
 
 	QFileInfo info( fileName );
-	Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+	Root::AppAgent::setCurrentDir( info.absolutePath() );
 
 	try
 	{
-		QApplication::setOverrideCursor( Qt::waitCursor );
+		QApplication::setOverrideCursor( Qt::WaitCursor );
 		Root::Ref<Repository> temp = new Repository();
-		temp->load( fileName, true );
+		temp->load( QFile::encodeName( fileName ).constData(), true );
 		Dlg::StringList l;
 		{
 			const Repository::ResidueTypeMap& rt = temp->getResidueTypes();
@@ -759,9 +755,7 @@ void ResidueTypeView::handleImportTypes(Root::Action & a)
 				t[ l[ j ] ] = l[ j ];
 				while( d_rep->getTypes()->findResidueType( l[ j ].data() ) )
 				{
-					QString res = QInputDialog::getText( "Import Residue Types", 
-						"Please choose another name:", QLineEdit::Normal, 
-						l[ j ].data(), &ok, this );
+					QString res = QInputDialog::getText( this, "Import Residue Types", "Please choose another name:", QLineEdit::Normal, l[ j ].data(), &ok );
 					if( !ok )
 						return;
 					t[ l[ j ] ] = res.toLatin1();

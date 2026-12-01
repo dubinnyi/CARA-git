@@ -41,8 +41,8 @@ static void emergencyWrite( Spec::Repository* rep )
 		else
 			name += ".dump";
 		QString str;
-		str.sprintf( "%s %s Dumped", AidaApplication::s_appName, AidaApplication::s_release );
-		rep->saveToFile( name, str );
+		str = QString::asprintf(  "%s %s Dumped", AidaApplication::s_appName, AidaApplication::s_release  );
+		rep->saveToFile( QFile::encodeName( name ).constData(), str.toLatin1().constData() );
 		::fprintf( stderr, "Repository has been dumped to %s", name.toLatin1().data() );
 	}catch( ... )
 	{
@@ -116,21 +116,21 @@ int main( int argc, char **argv )
 					// Reagiere nun auf übrige File-Typen
 					QFileInfo info( arg );
 
-					if( info.extension( false ).upper() == "XEP" || 
-						info.extension( false ).upper() == "XED" )
+					if( info.suffix().toUpper() == "XEP" || 
+						info.suffix().toUpper() == "XED" )
 					{
 #ifdef _HasNeasy_
 
-						Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+						Root::AppAgent::setCurrentDir( info.absolutePath() );
 						QMainWindow* w = Neasy::showMainWindow( false );
 						if( w )
 							w->raise();
 #endif
-					}else if( info.extension( false ).upper() == "PARAM" ||
-						info.extension( false ).upper() == "NMR" )
+					}else if( info.suffix().toUpper() == "PARAM" ||
+						info.suffix().toUpper() == "NMR" )
 					{
-						Root::AppAgent::setCurrentDir( info.dirPath( true ) );
-						w->openSpectrum(arg);
+						Root::AppAgent::setCurrentDir( info.absolutePath() );
+						w->openSpectrum( QFile::encodeName( arg ).constData() );
 					}			
 				}
 			}

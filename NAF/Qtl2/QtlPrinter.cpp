@@ -21,6 +21,8 @@
 #include "QtlPrinter.h"
 #include "QtlWidget.h"
 #include <QPrinter>
+#include <QPageSize>
+#include <QPageLayout>
 #include <Script2/ValueBinding.h>
 #include <Script/Util.h>
 #include <Script2/QtValue.h>
@@ -68,7 +70,7 @@ int Printer::docName(lua_State * L) // const : QString
 int Printer::doubleSidedPrinting(lua_State * L) // const : bool 
 {
 	QPrinter* lhs = ValueBinding<MyQPrinter>::check( L, 1 );
-	Util::push( L, lhs->doubleSidedPrinting() );
+	Util::push( L, ( lhs->duplex() != QPrinter::DuplexNone ) );
 	return 1;
 }
 int Printer::fontEmbeddingEnabled(lua_State * L) // const : bool 
@@ -98,13 +100,13 @@ int Printer::newPage(lua_State * L) // : bool
 int Printer::numCopies(lua_State * L) // const : int 
 {
 	QPrinter* lhs = ValueBinding<MyQPrinter>::check( L, 1 );
-	Util::push( L, lhs->numCopies() );
+	Util::push( L, lhs->copyCount() );
 	return 1;
 } 
 int Printer::orientation(lua_State * L) // const : Orientation 
 {
 	QPrinter* lhs = ValueBinding<MyQPrinter>::check( L, 1 );
-	Util::push( L, lhs->orientation() );
+	Util::push( L, (int)lhs->pageLayout().orientation() );
 	return 1; 
 } 
 int Printer::outputFileName(lua_State * L) // const : QString 
@@ -128,19 +130,19 @@ int Printer::pageOrder(lua_State * L) // const : PageOrder
 int Printer::pageRect(lua_State * L) // const : QRect 
 {
 	QPrinter* lhs = ValueBinding<MyQPrinter>::check( L, 1 );
-	*ValueBinding<QRectF>::create( L ) = lhs->pageRect();
+	*ValueBinding<QRectF>::create( L ) = lhs->pageRect( QPrinter::DevicePixel );
 	return 1; 
 }
 int Printer::pageSize(lua_State * L) // const : PageSize 
 {
 	QPrinter* lhs = ValueBinding<MyQPrinter>::check( L, 1 );
-	Util::push( L, lhs->pageSize() );
+	Util::push( L, (int)lhs->pageLayout().pageSize().id() );
 	return 1; 
 }
 int Printer::paperRect(lua_State * L) // const : QRect 
 {
 	QPrinter* lhs = ValueBinding<MyQPrinter>::check( L, 1 );
-	*ValueBinding<QRectF>::create( L ) = lhs->paperRect();
+	*ValueBinding<QRectF>::create( L ) = lhs->paperRect( QPrinter::DevicePixel );
 	return 1; 
 }
 int Printer::paperSource(lua_State * L) // const : PaperSource 
@@ -215,7 +217,7 @@ int Printer::setDocName(lua_State * L) // ( const QString & name )
 int Printer::setDoubleSidedPrinting(lua_State * L) // ( bool doubleSided )
 {
 	QPrinter* lhs = ValueBinding<MyQPrinter>::check( L, 1 );
-	lhs->setDoubleSidedPrinting( Util::toBool( L, 2 ) );
+	lhs->setDuplex( Util::toBool( L, 2 ) ? QPrinter::DuplexAuto : QPrinter::DuplexNone );
 	return 0;
 }
 int Printer::setFontEmbeddingEnabled(lua_State * L) // ( bool enable )
@@ -239,14 +241,13 @@ int Printer::setFullPage(lua_State * L) // ( bool fp )
 int Printer::setNumCopies(lua_State * L) // ( int numCopies )
 {
 	QPrinter* lhs = ValueBinding<MyQPrinter>::check( L, 1 );
-	lhs->setNumCopies( Util::toInt( L, 2 ) );
+	lhs->setCopyCount( Util::toInt( L, 2 ) );
 	return 0;
 }
 int Printer::setOrientation(lua_State * L) // (  Orientation orientation )
 {
 	QPrinter* lhs = ValueBinding<MyQPrinter>::check( L, 1 );
-	QPrinter::Orientation f=(QPrinter::Orientation)Util::toInt( L, 2 );
-	lhs->setOrientation( f );
+	lhs->setPageOrientation( (QPageLayout::Orientation)Util::toInt( L, 2 ) );
 	return 0;
 }
 int Printer::setOutputFileName(lua_State * L) // ( const QString & fileName )
@@ -272,8 +273,7 @@ int Printer::setPageOrder(lua_State * L) // (  PageOrder pageOrder  )
 int Printer::setPageSize(lua_State * L) // (  PageSize newPageSize  )
 {
 	QPrinter* lhs = ValueBinding<MyQPrinter>::check( L, 1 );
-	QPrinter::PageSize f=(QPrinter::PageSize)Util::toInt( L, 2 );
-	lhs->setPageSize( f );
+	lhs->setPageSize( QPageSize( (QPageSize::PageSizeId)Util::toInt( L, 2 ) ) );
 	return 0;
 }
 int Printer::setPaperSource(lua_State * L) // (  PaperSource source  )

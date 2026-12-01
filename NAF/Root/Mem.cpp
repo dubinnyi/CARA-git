@@ -93,8 +93,7 @@ void Mem::removeGuard(void **ptr)
         return;
     QWriteLocker locker(guardHashLock());
     GuardHash::iterator it = hash->find(*ptr);
-    const GuardHash::iterator end = hash->end();
-    for (; it.key() == *ptr && it != end; ++it) {
+    for (; it != hash->end() && it.key() == *ptr; ++it) {
         if (it.value() == ptr) {
             (void) hash->erase(it);
             break;
@@ -112,8 +111,7 @@ void Mem::changeGuard(void **ptr, void *o)
     QWriteLocker locker(guardHashLock());
     if (*ptr) {
         GuardHash::iterator it = hash->find(*ptr);
-        const GuardHash::iterator end = hash->end();
-        for (; it.key() == *ptr && it != end; ++it) {
+            for (; it != hash->end() && it.key() == *ptr; ++it) {
             if (it.value() == ptr) {
                 (void) hash->erase(it);
                 break;
@@ -133,8 +131,7 @@ void Mem::notifyGuard(void* o)
 	{
         QWriteLocker locker( guardHashLock() );
         GuardHash::iterator it = hash->find(o);
-        const GuardHash::iterator end = hash->end();
-        while( it.key() == o && it != end ) 
+            while( it != hash->end() && it.key() == o ) 
 		{
             *it.value() = 0;
             it = hash->erase(it);

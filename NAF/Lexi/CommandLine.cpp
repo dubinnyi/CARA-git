@@ -165,7 +165,7 @@ void CommandLine::execute(ActionCommand * cmd)
 			else
 				_printToLog( this );
 		}
-		str.sprintf( "%s: executed", cmd->getPrettyName() );
+		str = QString::asprintf( "%s: executed", cmd->getPrettyName() );
 		notify( str );
 		reset();
 		return;
@@ -174,25 +174,25 @@ void CommandLine::execute(ActionCommand * cmd)
 	d_actionHandler->event( cmd );
 	if( !cmd->isConsumed() )
 	{
-		str.sprintf( "%s: can't find a handler for this command", cmd->getPrettyName() );
+		str = QString::asprintf( "%s: can't find a handler for this command", cmd->getPrettyName() );
 		notify( str );
 		reset();
 		return;
 	}
 	if( !cmd->isEnabled() )
 	{
-		str.sprintf( "%s: not available in this state!", cmd->getPrettyName() );
+		str = QString::asprintf( "%s: not available in this state!", cmd->getPrettyName() );
 		notify( str );
 		reset();
 		return;
 	}
-	str.sprintf( "%s: executed", cmd->getPrettyName() );
+	str = QString::asprintf( "%s: executed", cmd->getPrettyName() );
 	notify( str );
 	cmd->execute();
 	d_actionHandler->event( cmd );
 	if( !cmd->isConsumed() )
 	{
-		str.sprintf( "%s: could not execute", cmd->getPrettyName() );
+		str = QString::asprintf( "%s: could not execute", cmd->getPrettyName() );
 		notify( str );
 	}
 	reset();
@@ -261,7 +261,7 @@ void CommandLine::handleReadSymbol(char ch)
 			execute( cmd );
 		else
 		{
-			str.sprintf( "%s: Invalid Command!", d_line.data() );
+			str = QString::asprintf( "%s: Invalid Command!", d_line.data() );
 			notify( str );
 			d_line = "";
 			d_state = Idle;
@@ -290,12 +290,12 @@ void CommandLine::handleReadSymbol(char ch)
 				writeCommand();
 			}else
 			{
-				str.sprintf( "%s: Command has no Parameters!", cmd->getPrettyName() );
+				str = QString::asprintf( "%s: Command has no Parameters!", cmd->getPrettyName() );
 				notify( str );
 			}
 		}else
 		{
-			str.sprintf( "%s: Invalid Command!", d_line.data() );
+			str = QString::asprintf( "%s: Invalid Command!", d_line.data() );
 			notify( str );
 		}
 		break;
@@ -334,7 +334,7 @@ void CommandLine::handleReadParam(char ch)
 		{
 			if( d_currentParam < d_current->getMandatory() - 1 )
 			{
-				str.sprintf( "%s: Command needs %d Parameter(s)!", d_current->getPrettyName(),
+				str = QString::asprintf( "%s: Command needs %d Parameter(s)!", d_current->getPrettyName(),
 					d_current->getMandatory() );
 				notify( str );
 			}else
@@ -366,7 +366,7 @@ void CommandLine::handleReadParam(char ch)
 			writeLine( d_current->getPrettyName(), d_line.data() );
 		}else if( d_currentParam >= d_current->getParamCount() - 1 )
 		{	
-			str.sprintf( "%s: Command accepts only %d Parameter(s)!", 
+			str = QString::asprintf( "%s: Command accepts only %d Parameter(s)!", 
 				d_current->getPrettyName(),	d_current->getParamCount() );
 			notify( str );
 		}else
@@ -395,7 +395,7 @@ void CommandLine::writeLine(const char * lhs, const char * rhs)
 	par += rhs;
 
 	QString str;
-    str.sprintf( "Input> %s %s", lhs, par.toAscii().data() );
+    str = QString::asprintf( "Input> %s %s", lhs, par.toLatin1().data() );
 	notify( str );
 }
 
@@ -433,7 +433,7 @@ bool CommandLine::interpretParam()
 	{
 		if( d_currentParam < d_current->getMandatory() )
 		{
-			str.sprintf( "%s: at least %d Parameters expected!", d_current->getPrettyName(),
+			str = QString::asprintf( "%s: at least %d Parameters expected!", d_current->getPrettyName(),
 				d_current->getMandatory() );
 			notify( str );
 			return false;
@@ -457,7 +457,7 @@ bool CommandLine::interpretParam()
 			val.setBoolean( false );
 		else
 		{
-			str.sprintf( "%s: '%s' invalid Boolean!", d_current->getPrettyName(), d_line.data() );
+			str = QString::asprintf( "%s: '%s' invalid Boolean!", d_current->getPrettyName(), d_line.data() );
 			notify( str );
 			return false;
 		}
@@ -466,7 +466,7 @@ bool CommandLine::interpretParam()
 	case Any::UChar:
 		if( d_line.size() != 1 )
 		{
-			str.sprintf( "%s: '%s' invalid Char!", d_current->getPrettyName(), d_line.data() );
+			str = QString::asprintf( "%s: '%s' invalid Char!", d_current->getPrettyName(), d_line.data() );
 			notify( str );
 			return false;
 		}else
@@ -476,7 +476,7 @@ bool CommandLine::interpretParam()
 		val.setShort( str.toShort( &ok ) );
 		if( !ok )
 		{
-			str.sprintf( "%s: '%s' invalid Short!", d_current->getPrettyName(), d_line.data() );
+			str = QString::asprintf( "%s: '%s' invalid Short!", d_current->getPrettyName(), d_line.data() );
 			notify( str );
 			return false;
 		}
@@ -485,7 +485,7 @@ bool CommandLine::interpretParam()
 		val.setUShort( str.toUShort( &ok ) );
 		if( !ok )
 		{
-			str.sprintf( "%s: '%s' invalid UShort!", d_current->getPrettyName(), d_line.data() );
+			str = QString::asprintf( "%s: '%s' invalid UShort!", d_current->getPrettyName(), d_line.data() );
 			notify( str );
 			return false;
 		}
@@ -494,7 +494,7 @@ bool CommandLine::interpretParam()
 		val.setLong( str.toLong( &ok ) );
 		if( !ok )
 		{
-			str.sprintf( "%s: '%s' invalid Long!", d_current->getPrettyName(), d_line.data() );
+			str = QString::asprintf( "%s: '%s' invalid Long!", d_current->getPrettyName(), d_line.data() );
 			notify( str );
 			return false;
 		}
@@ -503,7 +503,7 @@ bool CommandLine::interpretParam()
 		val.setULong( str.toULong( &ok ) );
 		if( !ok )
 		{
-			str.sprintf( "%s: '%s' invalid ULong!", d_current->getPrettyName(), d_line.data() );
+			str = QString::asprintf( "%s: '%s' invalid ULong!", d_current->getPrettyName(), d_line.data() );
 			notify( str );
 			return false;
 		}
@@ -512,7 +512,7 @@ bool CommandLine::interpretParam()
 		val.setFloat( str.toFloat( &ok ) );
 		if( !ok )
 		{
-			str.sprintf( "%s: '%s' invalid Float!", d_current->getPrettyName(), d_line.data() );
+			str = QString::asprintf( "%s: '%s' invalid Float!", d_current->getPrettyName(), d_line.data() );
 			notify( str );
 			return false;
 		}
@@ -521,7 +521,7 @@ bool CommandLine::interpretParam()
 		val.setDouble( str.toDouble( &ok ) );
 		if( !ok )
 		{
-			str.sprintf( "%s: '%s' invalid Double!", d_current->getPrettyName(), d_line.data() );
+			str = QString::asprintf( "%s: '%s' invalid Double!", d_current->getPrettyName(), d_line.data() );
 			notify( str );
 			return false;
 		}
@@ -543,7 +543,7 @@ bool CommandLine::nextParam()
 void CommandLine::writeLine(const char * s)
 {
 	QString str;
-	str.sprintf( "Input> %s", s );
+	str = QString::asprintf( "Input> %s", s );
 	notify( str );
 }
 

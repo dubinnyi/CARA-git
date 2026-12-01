@@ -722,9 +722,9 @@ int FourDScope2::selectLayer()
     for( int i = 0; i < d_plane.d_ol.size(); i++ )
     {
         if( d_plane.d_ol[ i ].d_iso->getBuf()->getSpectrum() )
-            str.sprintf( "&%d %s", i, d_plane.d_ol[ i ].d_iso->getBuf()->getSpectrum()->getName() );
+            str = QString::asprintf(  "&%d %s", i, d_plane.d_ol[ i ].d_iso->getBuf()->getSpectrum()->getName()  );
         else
-            str.sprintf( "&%d <empty>", i );
+            str = QString::asprintf(  "&%d <empty>", i  );
         l[ i + 1 ] = str.toLatin1();
     }
     int c = Dlg::getOption( this, l,
@@ -903,9 +903,7 @@ bool FourDScope2::askToClosePeaklist()
 bool FourDScope2::savePeakList()
 {
     bool ok;
-    QString res = QInputDialog::getText( "Name Peaklist",
-        "Please enter a unique short name:", QLineEdit::Normal,
-        d_pl->getName().data(), &ok, this );
+    QString res = QInputDialog::getText( this, "Name Peaklist", "Please enter a unique short name:", QLineEdit::Normal, d_pl->getName().data(), &ok );
     if( !ok )
         return false;
     if( res.isEmpty() || d_pro->findPeakList( res.toLatin1() ) != 0 )
@@ -1015,13 +1013,13 @@ void FourDScope2::updatePlaneLabel()
         spec = d_spec4D;
     QString str;
     if( spec == 0 )
-        str.sprintf( " %d <empty>", d_aol );
+        str = QString::asprintf(  " %d <empty>", d_aol  );
     else if( d_plane.d_ol.size() > 1 )
-        str.sprintf( " %d %s  %s / %s", d_aol, spec->getName(), spec->getDimName( DimX ),
-                     spec->getDimName( DimY ) );
+        str = QString::asprintf(  " %d %s  %s / %s", d_aol, spec->getName(), spec->getDimName( DimX ),
+                     spec->getDimName( DimY )  );
     else
-        str.sprintf( " %s  %s / %s", spec->getName(), spec->getDimName( DimX ),
-            spec->getDimName( DimY ) );
+        str = QString::asprintf(  " %s  %s / %s", spec->getName(), spec->getDimName( DimX ),
+            spec->getDimName( DimY )  );
     d_plane.d_viewer->setView( LABEL1,
         new LabelView( d_plane.d_viewer->getArea(), str, 0,
         (d_show4DPlane)?g_clrSlice4D:d_plane.d_points->getColor(),
@@ -1211,7 +1209,7 @@ void FourDScope2::setPeakList(PeakList * pl)
         d_plane.d_peakMdl->setPeakSpace( d_pl );
         d_ortho.d_peakMdl->setPeakSpace( d_pl );
         QString str;
-        str.sprintf( "%dD %s", d_pl->getDimCount(), pl->getName().data() );
+        str = QString::asprintf(  "%dD %s", d_pl->getDimCount(), pl->getName().data()  );
         d_plane.d_viewer->setView( LABEL3,
             new LabelView( d_plane.d_viewer->getArea(), str, 0,
             d_plane.d_peaks->getColor(), Qt::AlignLeft | Qt::AlignBottom ) );
@@ -1362,8 +1360,8 @@ void FourDScope2::notifyCursor(bool plane)
     QString str;
     QTextStream ts( &str, QIODevice::WriteOnly );
 
-    ts.setf( QTextStream::fixed );
-    ts.precision( 3 ); // drei Stellen
+    ts.setRealNumberNotation( QTextStream::FixedNotation );
+    ts.setRealNumberPrecision( 3  ); // drei Stellen
 
     ts <<  "Cursor:  ";
 
@@ -1393,8 +1391,8 @@ void FourDScope2::notifyCursor(bool plane)
             val = getSpec()->getAt( p, d_folding, d_folding );
         }else
             val = d_spec4D->getAt( d_pointMdl->getPpmPoint(DimCount), d_folding, d_folding );
-        ts.setf( QTextStream::showpos );
-        ts.precision( 0 );
+        ts.setNumberFlags( ts.numberFlags() | QTextStream::ForceSign );
+        ts.setRealNumberPrecision( 0  );
         ts << "Level=" << val;
     }catch( ... )
     {
@@ -1452,7 +1450,7 @@ void FourDScope2::updateRef()
     {
         QByteArray buf = d_plane.d_points->formatLabel( d_ref );
         QString str;
-        str.sprintf( "Reference: %s", buf.data() );
+        str = QString::asprintf(  "Reference: %s", buf.data()  );
         d_plane.d_viewer->setView( LABEL2,
             new LabelView( d_plane.d_viewer->getArea(), str, 0, g_clrLabel,
                 Qt::AlignRight | Qt::AlignTop ) );
@@ -1483,8 +1481,8 @@ void FourDScope2::selectCurSystem( bool force )
             new LabelView( d_ortho.d_viewer->getArea(), str, nil, g_clrSlice4D,
             Qt::AlignLeft | Qt::AlignTop ) );
 
-        str.sprintf( " %s/%s", d_spec4D->getDimName( DimW ),
-                     d_spec4D->getDimName( DimZ ) );
+        str = QString::asprintf(  " %s/%s", d_spec4D->getDimName( DimW ),
+                     d_spec4D->getDimName( DimZ )  );
 
         d_ortho.d_viewer->setView( LABEL2,
             new LabelView( d_ortho.d_viewer->getArea(), str, nil, g_clrSlice4D,
@@ -1504,10 +1502,8 @@ void FourDScope2::handleSetResolution()
 {
     ENABLED_IF( true );
 
-    bool ok	= FALSE;
-    int res	= QInputDialog::getInteger( "Set Resolution",
-        "Please	enter the minimal number of pixels per sample:",
-        d_resol, 1, 20, 1,	&ok, this );
+    bool ok	= false;
+    int res	= QInputDialog::getInt( this, "Set Resolution", "Please	enter the minimal number of pixels per sample:", d_resol, 1, 20, 1, &ok );
     if( ok )
     {
         d_resol = res;
@@ -2091,10 +2087,8 @@ void FourDScope2::handleAssign()
     SpinSystem* sys = tuple[ DimX ]->getSystem();
     bool ok;
     QString str;
-    str.sprintf( "Assignment for spin system %d:", sys->getId() );
-    int r = QInputDialog::getInteger( "Assign Strips",
-        str, (sys->getAssig())?sys->getAssig()->getId():0,
-        -999999, 999999, 1, &ok, this );
+    str = QString::asprintf(  "Assignment for spin system %d:", sys->getId()  );
+    int r = QInputDialog::getInt( this, "Assign Strips", str, (sys->getAssig())?sys->getAssig()->getId():0, -999999, 999999, 1, &ok );
     if( !ok )
         return;
     Residue* res = d_pro->getSequence()->getResidue( r );
@@ -2151,8 +2145,7 @@ void FourDScope2::handleSetSystemType()
             break;
         }
     bool ok;
-    QString res = QInputDialog::getItem( "Set System Type", "Select a spin system type:",
-        l, cur, false, &ok, this );
+    QString res = QInputDialog::getItem( this, "Set System Type", "Select a spin system type:", l, cur, false, &ok );
     if( !ok )
         return;
 
@@ -2964,9 +2957,8 @@ void FourDScope2::handleGotoSystem()
     QString id;
     if( a->property( "0" ).isNull() )
     {
-        bool ok	= FALSE;
-        id	= QInputDialog::getText( "Goto System",
-            "Please	enter a spin system id:", QLineEdit::Normal, "", &ok, this );
+        bool ok	= false;
+        id	= QInputDialog::getText( this, "Goto System", "Please	enter a spin system id:", QLineEdit::Normal, "", &ok );
         if( !ok )
             return;
     }else
@@ -3059,7 +3051,7 @@ void FourDScope2::handleLabelVerti()
 
     Gui2::UiFunction* a = Gui2::UiFunction::me();
     SpinLabel l;
-    if( !SpinLabel::parse( a->property( "0" ).toString(), l ) )
+    if( !SpinLabel::parse( a->property( "0" ).toString().toLatin1().constData(), l ) )
     {
         Root::ReportToUser::alert( this, "Label Vertical Spin", "Invalid spin label syntax!" );
         return;
@@ -3079,7 +3071,7 @@ void FourDScope2::handleLabelHori()
 
     Gui2::UiFunction* a = Gui2::UiFunction::me();
     SpinLabel l;
-    if( !SpinLabel::parse( a->property( "0" ).toString(), l ) )
+    if( !SpinLabel::parse( a->property( "0" ).toString().toLatin1().constData(), l ) )
     {
         Root::ReportToUser::alert( this, "Label Horizontal Spin", "Invalid spin label syntax!" );
         return;
@@ -3295,15 +3287,14 @@ void FourDScope2::handleGotoPeak()
     QString id;
     if( a->property( "0" ).isNull() )
     {
-        bool ok	= FALSE;
-        id	= QInputDialog::getText( "Goto Peak",
-            "Please	enter a spin system id:",QLineEdit::Normal, "", &ok, this );
+        bool ok	= false;
+        id	= QInputDialog::getText( this, "Goto Peak", "Please	enter a spin system id:", QLineEdit::Normal, "", &ok );
         if( !ok )
             return;
     }else
         id = a->property( "0" ).toString();
 
-    SpinSystem* sys = d_pro->getSpins()->findSystem( id );
+    SpinSystem* sys = d_pro->getSpins()->findSystem( id.toLatin1().constData() );
     if( sys == 0 )
     {
         setStatusMessage( "Goto Peak: unknown system" );
@@ -3352,10 +3343,8 @@ void FourDScope2::handleOverlayCount()
     Root::Index c;
     if( a->property( "0" ).isNull() )
     {
-        bool ok	= FALSE;
-        c = QInputDialog::getInteger( "Set Overlay Count",
-            "Please	enter a positive number:",
-            d_plane.d_ol.size(), 1, 9, 1, &ok, this );
+        bool ok	= false;
+        c = QInputDialog::getInt( this, "Set Overlay Count", "Please	enter a positive number:", d_plane.d_ol.size(), 1, 9, 1, &ok );
         if( !ok )
             return;
     }else
@@ -3382,9 +3371,9 @@ void FourDScope2::handleActiveOverlay()
         for( int i = 0; i < d_plane.d_ol.size(); i++ )
         {
             if( d_plane.d_ol[ i ].d_iso->getBuf()->getSpectrum() )
-                str.sprintf( "&%d %s", i, d_plane.d_ol[ i ].d_iso->getBuf()->getSpectrum()->getName() );
+                str = QString::asprintf(  "&%d %s", i, d_plane.d_ol[ i ].d_iso->getBuf()->getSpectrum()->getName()  );
             else
-                str.sprintf( "&%d <empty>", i );
+                str = QString::asprintf(  "&%d <empty>", i  );
             l[ i ] = str.toLatin1();
         }
         c = Dlg::getOption( this, l,
@@ -3615,7 +3604,7 @@ void FourDScope2::handleComposeLayers()
             l.push_back( d_plane.d_ol[i].d_iso->getBuf()->getSpectrum()->getId() );
     pl->setSpecs( l );
     SpecBatchList dlg( this, pl, d_pro );
-    dlg.setCaption( "Compose Layers" );
+    dlg.setWindowTitle( "Compose Layers" );
     if( dlg.doit() && !pl->getSpecs().empty() )
     {
         const PeakList::SpecList& s = pl->getSpecs();
@@ -3857,9 +3846,8 @@ void FourDScope2::handleLabelPlPeak()
     ENABLED_IF( d_pl && d_plane.d_peaks->getSel().size() == 1 );
 
     Root::Index peak = ( *d_plane.d_peaks->getSel().begin() );
-    bool ok	= FALSE;
-    QString res	= QInputDialog::getText( "Set Peak Label",
-        "Please	enter a label:", QLineEdit::Normal, d_pl->getTag( peak ).data(), &ok, this );
+    bool ok	= false;
+    QString res	= QInputDialog::getText( this, "Set Peak Label", "Please	enter a label:", QLineEdit::Normal, d_pl->getTag( peak ).data(), &ok );
     if( !ok )
         return;
     try
@@ -3982,10 +3970,8 @@ void FourDScope2::handleGotoPlPeak()
     Root::Index id;
     if( a->property( "0" ).isNull() )
     {
-        bool ok	= FALSE;
-        id	= QInputDialog::getInteger( "Goto Peak",
-            "Please	enter peak id:",
-            0, -999999, 999999, 1, &ok, this );
+        bool ok	= false;
+        id	= QInputDialog::getInt( this, "Goto Peak", "Please	enter peak id:", 0, -999999, 999999, 1, &ok );
         if( !ok )
             return;
     }else
@@ -4042,8 +4028,8 @@ void FourDScope2::handleAdjustIntensity()
 void FourDScope2::updateCaption()
 {
 	QString str;
-    str.sprintf( "FourDScope2 - %s", getSpec()->getName() );
-    setCaption( str );
+    str = QString::asprintf(  "FourDScope2 - %s", getSpec()->getName()  );
+    setWindowTitle( str );
 }
 
 void FourDScope2::buildMenus()
@@ -4215,7 +4201,7 @@ void FourDScope2::buildMenus()
     menuStrip->addCommand( "Use Link Color Codes",this,SLOT(handleUseLinkColors4D()) );
     menuStrip->addCommand( "Fit Window",this,SLOT(handleFitWindow4D()), Qt::Key_Home );
     sub = new Gui2::AutoMenu( this );
-	menuStrip->insertItem( "Show Labels", sub );
+	{ sub->setTitle( "Show Labels" ); menuStrip->addMenu( sub ); }
 	for( i = SpinPointView::None; i < SpinPointView::End; i++ )
 	{
         sub->addCommand( SpinPointView::menuText[ i ],this, SLOT(handleViewLabels4D()) )->setProperty("0", i );
@@ -4272,7 +4258,7 @@ void FourDScope2::buildViews()
 
     QDockWidget* dock = new QDockWidget( tr("Strip List"), this );
     dock->setAllowedAreas( Qt::AllDockWidgetAreas );
-    dock->setFeatures( QDockWidget::AllDockWidgetFeatures );
+    dock->setFeatures( QDockWidget::DockWidgetClosable | QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable );
     dock->setFloating( false );
     dock->setVisible( d_showList );
     addDockWidget( Qt::RightDockWidgetArea, dock );
@@ -4555,7 +4541,7 @@ void FourDScope2::handleExportPeaklist()
 		return;
 
 	QFileInfo info( fileName );
-	if( info.extension( false ).upper() != "PEAKS" )
+	if( info.suffix().toUpper() != "PEAKS" )
 		fileName += ".peaks";
 	info.setFile( fileName );
 	if( info.exists() )
@@ -4565,11 +4551,11 @@ void FourDScope2::handleExportPeaklist()
 			"&OK", "&Cancel" ) != 0 )
 			return;
 	}
-	Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+	Root::AppAgent::setCurrentDir( info.absolutePath() );
 	try
 	{
 		Root::Ref<PointSet> ps = createPlanePeaks();
-		ps->saveToFile( fileName.toAscii().data() );
+		ps->saveToFile( fileName.toLatin1().data() );
 	}catch( Root::Exception& e )
 	{
 		Root::ReportToUser::alert( this, "Error Exporting Peaklist", e.what() );
@@ -4616,12 +4602,12 @@ void FourDScope2::handleSetTolHori()
 	AtomType atom;
     atom = getSpec()->getColor( DimX );
 
-	bool ok	= FALSE;
+	bool ok	= false;
 	QString res;
 	QString str;
-	str.sprintf( "Please enter atom positive PPM value for %s:", atom.getIsoLabel() );
-    res.sprintf( "%0.3f", d_pro->getMatcher()->getTol( atom ) );
-    res	= QInputDialog::getText( "Set Matching Tolerance", str, QLineEdit::Normal, res, &ok, this );
+	str = QString::asprintf(  "Please enter atom positive PPM value for %s:", atom.getIsoLabel()  );
+    res = QString::asprintf(  "%0.3f", d_pro->getMatcher()->getTol( atom )  );
+    res	= QInputDialog::getText( this, "Set Matching Tolerance", str, QLineEdit::Normal, res, &ok );
 	if( !ok )
 		return;
 	PPM w = res.toFloat( &ok );
@@ -4641,12 +4627,12 @@ void FourDScope2::handleSetTolVerti()
 	AtomType atom;
     atom = getSpec()->getColor( DimY );
 
-	bool ok	= FALSE;
+	bool ok	= false;
 	QString res;
-    res.sprintf( "%0.3f", d_pro->getMatcher()->getTol( atom ) );
+    res = QString::asprintf(  "%0.3f", d_pro->getMatcher()->getTol( atom )  );
 	QString str;
-	str.sprintf( "Please enter atom positive PPM value for %s:", atom.getIsoLabel() );
-    res	= QInputDialog::getText( "Set Vertical Spin Tolerance", str, QLineEdit::Normal, res, &ok, this );
+	str = QString::asprintf(  "Please enter atom positive PPM value for %s:", atom.getIsoLabel()  );
+    res	= QInputDialog::getText( this, "Set Vertical Spin Tolerance", str, QLineEdit::Normal, res, &ok );
 	if( !ok )
 		return;
 	PPM w = res.toFloat( &ok );
@@ -4666,12 +4652,12 @@ void FourDScope2::handleSetTolStrip()
 	AtomType atom;
     atom = d_spec4D->getColor( DimZ );
 
-	bool ok	= FALSE;
+	bool ok	= false;
 	QString res;
-    res.sprintf( "%0.3f", d_pro->getMatcher()->getTol( atom ) );
+    res = QString::asprintf(  "%0.3f", d_pro->getMatcher()->getTol( atom )  );
 	QString str;
-	str.sprintf( "Please enter atom positive PPM value for %s:", atom.getIsoLabel() );
-    res	= QInputDialog::getText( "Set Orthogonal Tolerance", str, QLineEdit::Normal, res, &ok, this );
+	str = QString::asprintf(  "Please enter atom positive PPM value for %s:", atom.getIsoLabel()  );
+    res	= QInputDialog::getText( this, "Set Orthogonal Tolerance", str, QLineEdit::Normal, res, &ok );
 	if( !ok )
 		return;
 	PPM w = res.toFloat( &ok );
@@ -4696,7 +4682,7 @@ void FourDScope2::handleExportStripPeaks()
 
 	QFileInfo info( fileName );
 
-	if( info.extension( false ).upper() != "PEAKS" )
+	if( info.suffix().toUpper() != "PEAKS" )
 		fileName += ".peaks";
 	info.setFile( fileName );
 	if( info.exists() )
@@ -4706,13 +4692,13 @@ void FourDScope2::handleExportStripPeaks()
 			"&OK", "&Cancel" ) != 0 )
 			return;
 	}
-	Root::AppAgent::setCurrentDir( info.dirPath( true ) );
+	Root::AppAgent::setCurrentDir( info.absolutePath() );
 	try
 	{
 		Root::Ref<PointSet> ps = createStripPeaks();
 		if( ps.isNull() )
 			throw Root::Exception( "Cannot create Peaklist" );
-		ps->saveToFile( fileName.toAscii().data() );
+		ps->saveToFile( fileName.toLatin1().data() );
 	}catch( Root::Exception& e )
 	{
 		Root::ReportToUser::alert( this, "Error Exporting Peaklist", e.what() );
@@ -4780,10 +4766,8 @@ void FourDScope2::handleGotoResidue()
     Root::Index id;
     if( a->property( "0" ).isNull() )
 	{
-		bool ok	= FALSE;
-		id	= QInputDialog::getInteger( "Goto Residue", 
-			"Please	enter a residue number:", 
-            0, -999999, 999999, 1, &ok, this );
+		bool ok	= false;
+		id	= QInputDialog::getInt( this, "Goto Residue", "Please	enter a residue number:", 0, -999999, 999999, 1, &ok );
 		if( !ok )
 			return;
 	}else
@@ -4808,11 +4792,10 @@ void FourDScope2::handleSetWidthFactor()
     double g;
     if( a->property( "0" ).isNull() )
 	{
-		bool ok	= FALSE;
+		bool ok	= false;
 		QString res;
-        res.sprintf( "%0.2f", d_pro->getWidthFactor() );
-		res	= QInputDialog::getText( "Set Orthogonal Width Factor",
-            "Please	enter a positive factor:", QLineEdit::Normal, res, &ok, this );
+        res = QString::asprintf(  "%0.2f", d_pro->getWidthFactor()  );
+		res	= QInputDialog::getText( this, "Set Orthogonal Width Factor", "Please	enter a positive factor:", QLineEdit::Normal, res, &ok );
 		if( !ok )
 			return;
 		g = res.toFloat( &ok );

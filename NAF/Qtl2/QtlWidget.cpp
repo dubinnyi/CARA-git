@@ -31,7 +31,6 @@
 #include <QStyle>
 #include <QPaintEngine>
 #include <QString>
-#include <QInputContext>
 #include <QBitmap>
 #include <Script2/QtObject.h>
 #include <Script2/QtValue.h>
@@ -188,7 +187,7 @@ int Widget::getContentsMargins(lua_State * L) // ( int * left, int * top, int * 
 {
     QWidget* obj = QtObject<QWidget>::check( L, 1);
 	int left,top,right,bottom;
-	obj->getContentsMargins(&left,&top,&right,&bottom);
+	QMargins cm = obj->contentsMargins(); left = cm.left(); top = cm.top(); right = cm.right(); bottom = cm.bottom();
 	Util::push(L,left);
 	Util::push(L,top);
 	Util::push(L,right);
@@ -234,7 +233,7 @@ int Widget::heightForWidth(lua_State * L) // ( int w ) const : int
 int Widget::inputContext(lua_State * L) // QInputContext
 {
     QWidget* obj = QtObject<QWidget>::check( L, 1);
-    QtObject<QInputContext>::create( L, obj->inputContext());
+    lua_pushnil( L );
 	return 1;
 }
 int Widget::inputMethodQuery(lua_State * L) // ( Qt::InputMethodQuery query ) const : QVariant
@@ -243,8 +242,8 @@ int Widget::inputMethodQuery(lua_State * L) // ( Qt::InputMethodQuery query ) co
 	Qt::InputMethodQuery f;
 	switch( Util::toInt( L, 2 ) )
 	{
-	case Qt::ImMicroFocus: 
-		f = Qt::ImMicroFocus;
+	case Qt::ImCursorRectangle: 
+		f = Qt::ImCursorRectangle;
 		Variant::push( L, obj->inputMethodQuery( f ) );
 		break;
 	case Qt::ImFont: 
@@ -535,7 +534,7 @@ int Widget::setBackgroundRole(lua_State * L) // ( QPalette::ColorRole role )
 {
     QWidget* obj = QtObject<QWidget>::check( L, 1);
 	const int fInt = Util::toInt( L, 2 );
-	if( (fInt >= 0 && fInt <= QPalette::Background ) )
+	if( (fInt >= 0 && fInt <= QPalette::NColorRoles ) )
 	{
 		obj->setBackgroundRole( (QPalette::ColorRole) fInt );
 	}
@@ -616,8 +615,7 @@ int Widget::setForegroundRole(lua_State * L) // ( QPalette::ColorRole role )
 int Widget::setInputContext(lua_State * L) // ( QInputContext * context )
 {
     QWidget* obj = QtObject<QWidget>::check( L, 1);
-    QInputContext* rhs = QtObject<QInputContext>::check( L, 2);
-    obj->setInputContext( rhs );
+    Q_UNUSED(obj);
 	return 0;
 }
 int Widget::setLayout(lua_State * L) // ( QLayout * layout )

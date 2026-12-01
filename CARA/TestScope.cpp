@@ -36,7 +36,7 @@ TestScope::TestScope(Spectrum* spec, Project * pro):d_flag(false)
 
 	QDockWidget* dock = new QDockWidget( tr("All Points"), this );
 	dock->setAllowedAreas( Qt::AllDockWidgetAreas );
-	dock->setFeatures( QDockWidget::AllDockWidgetFeatures );
+	dock->setFeatures( QDockWidget::DockWidgetClosable | QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable );
 	dock->setFloating( false );
 	addDockWidget( Qt::RightDockWidgetArea, dock );
 	SpinPointList* list = new SpinPointList( dock, false );
@@ -48,7 +48,7 @@ TestScope::TestScope(Spectrum* spec, Project * pro):d_flag(false)
 	{
 		dock = new QDockWidget( tr("Projection"), this );
 		dock->setAllowedAreas( Qt::AllDockWidgetAreas );
-		dock->setFeatures( QDockWidget::AllDockWidgetFeatures );
+		dock->setFeatures( QDockWidget::DockWidgetClosable | QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable );
 		dock->setFloating( false );
 		addDockWidget( Qt::RightDockWidgetArea, dock );
 		list = new SpinPointList( dock );
@@ -66,7 +66,7 @@ TestScope::TestScope(Spectrum* spec, Project * pro):d_flag(false)
 
 	QDockWidget* dock = new QDockWidget( tr("All Points"), this );
 	dock->setAllowedAreas( Qt::AllDockWidgetAreas );
-	dock->setFeatures( QDockWidget::AllDockWidgetFeatures );
+	dock->setFeatures( QDockWidget::DockWidgetClosable | QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable );
 	dock->setFloating( false );
 	addDockWidget( Qt::RightDockWidgetArea, dock );
 	SpinPointList* list = new SpinPointList( dock );
@@ -94,7 +94,7 @@ TestScope::TestScope(Spectrum* spec, Project * pro):d_flag(false)
 
         dock = new QDockWidget( tr("2D Projection"), this );
         dock->setAllowedAreas( Qt::AllDockWidgetAreas );
-        dock->setFeatures( QDockWidget::AllDockWidgetFeatures );
+        dock->setFeatures( QDockWidget::DockWidgetClosable | QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable );
         dock->setFloating( false );
         addDockWidget( Qt::RightDockWidgetArea, dock );
         list = new SpinPointList( dock );
@@ -117,7 +117,7 @@ TestScope::TestScope(Spectrum* spec, Project * pro):d_flag(false)
 
         dock = new QDockWidget( tr("4D Projection"), this );
         dock->setAllowedAreas( Qt::AllDockWidgetAreas );
-        dock->setFeatures( QDockWidget::AllDockWidgetFeatures );
+        dock->setFeatures( QDockWidget::DockWidgetClosable | QDockWidget::DockWidgetMovable | QDockWidget::DockWidgetFloatable );
         dock->setFloating( false );
         addDockWidget( Qt::RightDockWidgetArea, dock );
         list = new SpinPointList( dock );

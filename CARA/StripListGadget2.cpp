@@ -1027,12 +1027,10 @@ void StripListGadget2::handleSetSpinTol()
     ENABLED_IF(spin != 0 );
 
 	AtomType t = spin->getAtom();
-	bool ok	= FALSE;
+	bool ok	= false;
 	QString res;
-    res.sprintf( "%0.3f", d_pro->getMatcher()->getTol( t ) );
-	res	= QInputDialog::getText( "Set Spin Tolerance", 
-		"Please	enter a positive PPM value:", QLineEdit::Normal, 
-        res, &ok, this );
+    res = QString::asprintf(  "%0.3f", d_pro->getMatcher()->getTol( t )  );
+	res	= QInputDialog::getText( this, "Set Spin Tolerance", "Please	enter a positive PPM value:", QLineEdit::Normal, res, &ok );
 	if( !ok )
 		return;
 	PPM w = res.toFloat( &ok );
@@ -1099,8 +1097,7 @@ void StripListGadget2::handleAssign()
 	if( spin )
 	{
 		bool ok = false;
-		int res = QInputDialog::getInteger( "Select Spin System",
-            "Enter system id:", 0, 1, 99999999, 1, &ok, this );
+		int res = QInputDialog::getInt( this, "Select Spin System", "Enter system id:", 0, 1, 99999999, 1, &ok );
 		if( !ok )
 			return;
         SpinSystem* target = d_pro->getSpins()->getSystem( res );
@@ -1125,10 +1122,8 @@ void StripListGadget2::handleAssign()
 	{
 		bool ok;
 		QString str;
-		str.sprintf( "Assignment for spin system %d:", sys->getId() );
-		int r = QInputDialog::getInteger( "Assign Spin System", 
-			str, (sys->getAssig())?sys->getAssig()->getId():0, 
-            -999999, 999999, 1, &ok, this );
+		str = QString::asprintf(  "Assignment for spin system %d:", sys->getId()  );
+		int r = QInputDialog::getInt( this, "Assign Spin System", str, (sys->getAssig())?sys->getAssig()->getId():0, -999999, 999999, 1, &ok );
 		if( !ok )
 			return;
 
@@ -1221,9 +1216,9 @@ void StripListGadget2::handleLinkThis()
 		assert( succ );
 		Dlg::StringList l( 2 );
 		QString str;
-		str.sprintf( "Pred. = %d / Succ.= %d", pred->getId(), succ->getId() );
+		str = QString::asprintf(  "Pred. = %d / Succ.= %d", pred->getId(), succ->getId()  );
 		l[ 0 ] = str.toLatin1().data();
-		str.sprintf( "Pred. = %d / Succ. = %d", succ->getId(), pred->getId() );
+		str = QString::asprintf(  "Pred. = %d / Succ. = %d", succ->getId(), pred->getId()  );
 		l[ 1 ] = str.toLatin1().data();
         int res = Dlg::getOption( this, l, "Select Direction" );
 		if( res == -1 )
@@ -1293,11 +1288,10 @@ void StripListGadget2::handleSetSysType()
 	}
 	l.sort();
 	if( sys->getSysType() )
-		cur = l.findIndex( sys->getSysType()->getName().data() );
+		cur = l.indexOf( sys->getSysType()->getName().data() );
 
 	bool ok;
-	QString res = QInputDialog::getItem( "Set System Type", "Select a spin system type:", 
-        l, cur, false, &ok, this );
+	QString res = QInputDialog::getItem( this, "Set System Type", "Select a spin system type:", l, cur, false, &ok );
 	if( !ok )
 		return;
 
@@ -1328,10 +1322,8 @@ void StripListGadget2::handleMoveSpin()
 
 	bool ok;
 	QString res;
-	res.sprintf( "%f", spin->getShift() );
-	res = QInputDialog::getText( "Move Spin", 
-		"Please	enter a new PPM value for spin:", QLineEdit::Normal, 
-        res, &ok, this );
+	res = QString::asprintf(  "%f", spin->getShift()  );
+	res = QInputDialog::getText( this, "Move Spin", "Please	enter a new PPM value for spin:", QLineEdit::Normal, res, &ok );
 	if( !ok )
 		return;
 	PPM p = res.toFloat( &ok );
@@ -1384,16 +1376,15 @@ void StripListGadget2::handleForceLabel()
 	Spin* spin = getSelectedSpin();
     ENABLED_IF(spin );
 
-	bool ok	= FALSE;
+	bool ok	= false;
 	QString res;
-	res.sprintf( "Please enter a valid label (%s):", SpinLabel::s_syntax );
-	res = QInputDialog::getText( "Force Spin Label", res, QLineEdit::Normal, 
-            spin->getLabel().data(), &ok, this );
+	res = QString::asprintf(  "Please enter a valid label (%s):", SpinLabel::s_syntax  );
+	res = QInputDialog::getText( this, "Force Spin Label", res, QLineEdit::Normal, spin->getLabel().data(), &ok );
 	if( !ok )
 		return;
 
 	SpinLabel l;
-	if( !SpinLabel::parse( res, l ) )
+	if( !SpinLabel::parse( res.toLatin1().constData(), l ) )
 	{
         QMessageBox::critical( this, "Force Spin Label",
 			"Invalid spin label syntax!", "&Cancel" );
@@ -1421,8 +1412,7 @@ void StripListGadget2::handleEatSystem()
     SpinSystem* sys = getSys();
     ENABLED_IF(sys );
 	bool ok = false;
-	int res = QInputDialog::getInteger( "Select Spin System",
-        "Enter the ID of the spin system to eat:", 0, 1, 99999999, 1, &ok, this );
+	int res = QInputDialog::getInt( this, "Select Spin System", "Enter the ID of the spin system to eat:", 0, 1, 99999999, 1, &ok );
 	if( !ok )
 		return;
     SpinSystem* source = d_pro->getSpins()->getSystem( res );
@@ -1461,8 +1451,7 @@ void StripListGadget2::handleCreateLink()
 	Spin* spin = getSelectedSpin();
     ENABLED_IF(spin );
 	bool ok = false;
-	int res = QInputDialog::getInteger( "Link Spin",
-        "Enter the ID of the spin to link to:", 0, 1, 99999999, 1, &ok, this );
+	int res = QInputDialog::getInt( this, "Link Spin", "Enter the ID of the spin to link to:", 0, 1, 99999999, 1, &ok );
 	if( !ok )
 		return;
     Spin* to = d_pro->getSpins()->getSpin( res );
@@ -1498,8 +1487,7 @@ void StripListGadget2::handleFindSpin()
 {
     ENABLED_IF(true );
 	bool ok = false;
-	int res = QInputDialog::getInteger( "Find Spin",
-        "Enter the ID of the spin to find:", 0, 1, 99999999, 1, &ok, this );
+	int res = QInputDialog::getInt( this, "Find Spin", "Enter the ID of the spin to find:", 0, 1, 99999999, 1, &ok );
 	if( !ok )
 		return;
     Spin* to = d_pro->getSpins()->getSpin( res );

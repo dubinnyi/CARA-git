@@ -209,8 +209,8 @@ SynchroScope2::~SynchroScope2()
 void SynchroScope2::updateCaption()
 {
 	QString str;
-	str.sprintf( "SynchroScope - %s", d_agent->getSpec2D()->getName() );
-	getQt()->setCaption( str );
+	str = QString::asprintf(  "SynchroScope - %s", d_agent->getSpec2D()->getName()  );
+	getQt()->setWindowTitle( str );
 }
 
 void SynchroScope2::buildMenus()
@@ -222,16 +222,16 @@ void SynchroScope2::buildMenus()
 	Gui::Menu* sub = new Gui::Menu( menuFile );
 	Gui::Menu::item( sub, this, "&Anchor Peaklist...", ExportPeaklist, false );
 	Gui::Menu::item( sub, this, "&Strip Peaklist...", ExportStripPeaks, false );
-	menuFile->insertItem( "Export", sub );
+	{ sub->setTitle( "Export" ); menuFile->addMenu( sub ); }
 
-	menuFile->insertSeparator();
+	menuFile->addSeparator();
     Gui::Menu::item( menuFile, this, Root::Action::WindowClose, Qt::CTRL+Qt::Key_W );
-	menuBar()->insertItem( "&File", menuFile );
+	{ menuFile->setTitle( "&File" ); menuBar()->addMenu( menuFile ); }
 
 	Gui::Menu* menuEdit = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuEdit, this, Root::Action::EditUndo, Qt::CTRL+Qt::Key_Z );
 	Gui::Menu::item( menuEdit, this, Root::Action::EditRedo, Qt::CTRL+Qt::Key_Y );
-	menuBar()->insertItem( "&Edit", menuEdit );
+	{ menuEdit->setTitle( "&Edit" ); menuBar()->addMenu( menuEdit ); }
 
 	Gui::Menu* menuView = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuView, d_agent, "Backward", 
@@ -242,24 +242,24 @@ void SynchroScope2::buildMenus()
 		PolyScopeAgent2::GotoPoint, false );
 	Gui::Menu::item( menuView, d_agent, "Goto System...", 
 		PolyScopeAgent2::GotoSystem, false );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, d_agent, "Set Resolution...", 
 		PolyScopeAgent2::SetResolution, false );
 	Gui::Menu::item( menuView, d_agent, "Show Low Resolution", 
 		PolyScopeAgent2::ShowLowRes, true );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, d_agent, "Hide 3D Slices", 
 		PolyScopeAgent2::AutoHide, true );
 	Gui::Menu::item( menuView, d_agent, "Show Folded", 
 		PolyScopeAgent2::ShowFolded, true );
-	menuView->insertSeparator();
+	menuView->addSeparator();
 	Gui::Menu::item( menuView, d_agent, "Center to Peak", 
 		PolyScopeAgent2::AutoCenter, true );
 	Gui::Menu::item( menuView, d_agent, "Sync to Global Cursor", 
 		PolyScopeAgent2::CursorSync, true );
 	Gui::Menu::item( menuView, d_agent, "Sync to Depth", 
 		PolyScopeAgent2::SyncDepth, true );
-	menuBar()->insertItem( "&View", menuView );
+	{ menuView->setTitle( "&View" ); menuBar()->addMenu( menuView ); }
 
 	Gui::Menu* menuPlane = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuPlane, d_agent, "Calibrate from System", 
@@ -268,7 +268,7 @@ void SynchroScope2::buildMenus()
 	Gui::Menu::item( menuPlane, d_agent, "Calibrate from Peak", 
 		PolyScopeAgent2::SpecCalibrate, false );
 		*/
-	menuPlane->insertSeparator();
+	menuPlane->addSeparator();
 	Gui::Menu::item( menuPlane, d_agent, "Show Contour", 
 		PolyScopeAgent2::ShowContour, true );
 	Gui::Menu::item( menuPlane, d_agent, "Show Intensity", 
@@ -277,12 +277,12 @@ void SynchroScope2::buildMenus()
 		PolyScopeAgent2::AutoContour, true );
 	Gui::Menu::item( menuPlane, d_agent, "Set Contour Parameters...", 
 		PolyScopeAgent2::ContourParams, false );
-	menuPlane->insertSeparator();
+	menuPlane->addSeparator();
 	Gui::Menu::item( menuPlane, d_agent, "Forward Plane", 
-		PolyScopeAgent2::ForwardPlane, false, Qt::SHIFT+Qt::Key_Next );
+		PolyScopeAgent2::ForwardPlane, false, Qt::SHIFT+Qt::Key_PageDown );
 	Gui::Menu::item( menuPlane, d_agent, "Backward Plane", 
-		PolyScopeAgent2::BackwardPlane, false, Qt::SHIFT+Qt::Key_Prior );
-	menuPlane->insertSeparator();
+		PolyScopeAgent2::BackwardPlane, false, Qt::SHIFT+Qt::Key_PageUp );
+	menuPlane->addSeparator();
 	Gui::Menu::item( menuPlane, d_agent, "Pick System", 
 		PolyScopeAgent2::PickSystem, false );
 	Gui::Menu::item( menuPlane, d_agent, "Move System", 
@@ -295,12 +295,12 @@ void SynchroScope2::buildMenus()
 		PolyScopeAgent2::DeletePeak, false );
 	Gui::Menu::item( menuPlane, d_agent, "&Edit Attributes...", 
 		PolyScopeAgent2::EditAttsSysH, false, Qt::CTRL+Qt::Key_Return );
-	menuPlane->insertSeparator();
+	menuPlane->addSeparator();
 	Gui::Menu::item( menuPlane, d_agent, "Show 3D Plane", 
 		PolyScopeAgent2::Show3dPlane, true, Qt::CTRL+Qt::Key_3 );
 	Gui::Menu::item( menuPlane, d_agent, "Fit Window", 
 		PolyScopeAgent2::FitWindow, false, Qt::CTRL+Qt::Key_Home );
-	menuBar()->insertItem( "&Plane", menuPlane );
+	{ menuPlane->setTitle( "&Plane" ); menuBar()->addMenu( menuPlane ); }
 
 	Gui::Menu* menuStrip = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuStrip, d_agent, "Calibrate Strip", 
@@ -311,8 +311,8 @@ void SynchroScope2::buildMenus()
 		PolyScopeAgent2::ContourParams2, false );
 
 	sub = new Gui::Menu( menuBar() );
-	menuStrip->insertItem( "Select Spectrum", d_agent->getPopSpec3D() );
-	menuStrip->insertSeparator();
+	{ d_agent->getPopSpec3D()->setTitle( "Select Spectrum" ); menuStrip->addMenu( d_agent->getPopSpec3D() ); }
+	menuStrip->addSeparator();
 	Gui::Menu::item( menuStrip, d_agent, "&Pick Spin", 
 		PolyScopeAgent2::PickSpin3D, false );
 	Gui::Menu::item( menuStrip, d_agent, "Pick Label...", 
@@ -322,7 +322,7 @@ void SynchroScope2::buildMenus()
 	Gui::Menu::item( menuStrip, d_agent, "&Move Spin Alias", 
 		PolyScopeAgent2::MoveSpinAlias3D, false );
 
-	menuStrip->insertItem( "Label Spin", d_agent->getPopLabel() );
+	{ d_agent->getPopLabel()->setTitle( "Label Spin" ); menuStrip->addMenu( d_agent->getPopLabel() ); }
 
 	Gui::Menu::item( menuStrip, d_agent, "&Select Label...", 
 		PolyScopeAgent2::LabelSpin3D, false );
@@ -332,10 +332,10 @@ void SynchroScope2::buildMenus()
 		PolyScopeAgent2::DeleteSpins3D, false );
 	Gui::Menu::item( menuStrip, d_agent, "&Edit Attributes...", 
 		PolyScopeAgent2::EditAttsSpin3D, false );
-	menuStrip->insertSeparator();
+	menuStrip->addSeparator();
 	Gui::Menu::item( menuStrip, d_agent, "Fit Window", 
 		PolyScopeAgent2::FitWindow3D, false, Qt::Key_Home );
-	menuBar()->insertItem( "&Strips", menuStrip );
+	{ menuStrip->setTitle( "&Strips" ); menuBar()->addMenu( menuStrip ); }
 
 	Gui::Menu* menuPeaks = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuPeaks, d_agent, "&New Peaklist", 
@@ -349,13 +349,13 @@ void SynchroScope2::buildMenus()
 	Gui::Menu::item( menuPeaks, d_agent, "Select Color...", 
 		PolyScopeAgent2::SetPlColor, false );
 	sub = new Gui::Menu( menuBar() );
-	menuPeaks->insertItem( "Show Labels", sub );
+	{ sub->setTitle( "Show Labels" ); menuPeaks->addMenu( sub ); }
 	for( short i = PeakPlaneView::NONE; i < PeakPlaneView::END; i++ )
 	{
 		Gui::Menu::item( sub, d_agent, PeakPlaneView::menuText[ i ], 
 			PolyScopeAgent2::ViewPlLabels, true )->addParam( i );
 	}
-	menuPeaks->insertSeparator();
+	menuPeaks->addSeparator();
 	Gui::Menu::item( menuPeaks, d_agent, "&Pick Peak", 
 		PolyScopeAgent2::PickPlPeak, false );
 	Gui::Menu::item( menuPeaks, d_agent, "&Move Peak", 
@@ -368,12 +368,12 @@ void SynchroScope2::buildMenus()
 		PolyScopeAgent2::DeletePlPeaks, false );
 	Gui::Menu::item( menuPeaks, d_agent, "&Edit Attributes...", 
 		PolyScopeAgent2::EditPlPeakAtts, false );
-	menuBar()->insertItem( "&Peaks", menuPeaks );
+	{ menuPeaks->setTitle( "&Peaks" ); menuBar()->addMenu( menuPeaks ); }
 
 
 	Gui::Menu* menuHelp = new Gui::Menu( menuBar() );
 	Gui::Menu::item( menuHelp, this, Root::Action::HelpAbout );
-	menuBar()->insertItem( "&?", menuHelp );
+	{ menuHelp->setTitle( "&?" ); menuBar()->addMenu( menuHelp ); }
 
 }
 
