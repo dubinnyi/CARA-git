@@ -92,15 +92,27 @@ jobs:
           (cd dist && zip -r ../CARA-windows-x86_64.zip CARA-windows-x86_64)
           ls -lh CARA-windows-x86_64.zip
 
-      - name: Headless smoke test (Windows Qt 6 offscreen)
+      - name: Headless smoke test (Windows Qt 6)
         run: |
-          QT_QPA_PLATFORM=offscreen ./dist/CARA-windows-x86_64/CARA.exe -b -a '
+          MSYS2_ARG_CONV_EXCL="*" timeout 30 ./dist/CARA-windows-x86_64/CARA.exe -b -a '
             local p = cara:createProject("ci_win")
             local sys = p:createSystem()
             local spin = p:createSpin("H", 8.123)
             p:assignSpin(spin, sys)
-            print("WINDOWS_QT6_CI_SMOKE_OK")
+            spin:setAttr("ci_key", "ok")
+            cara:save("ci_win_test.cara")
           '
+          MSYS2_ARG_CONV_EXCL="*" timeout 30 ./dist/CARA-windows-x86_64/CARA.exe ci_win_test.cara -b -a '
+            local p = cara:getProject("ci_win")
+            assert(p ~= nil, "Project not loaded")
+            assert(p:getSpin(1):getAttr("ci_key") == "ok", "Attribute mismatch")
+            local f = io.open("ci_win_ok.txt", "w")
+            f:write("WINDOWS_QT6_CI_SMOKE_OK\n")
+            f:close()
+          '
+          cat ci_win_ok.txt
+          grep -q "WINDOWS_QT6_CI_SMOKE_OK" ci_win_ok.txt
+          rm -f ci_win_test.cara ci_win_ok.txt
 
       - name: Upload Windows build artifact
         uses: actions/upload-artifact@v4

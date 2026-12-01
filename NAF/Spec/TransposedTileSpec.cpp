@@ -213,7 +213,7 @@ void TransposedTileSpec::fillBuffer(Buffer & buffer, const Rotation & dims,
 		const Dimension dMax = dimCount - 1;
 		const Index bufLen = ( endSamp[ dMax ] - startSamp[ dMax ] + 1 ) * d_word;
 		allocateTile( bufLen );
-		register int i;
+		int i;
 		do
 		{
 			currentSamp[ dMax ] = startSamp[ dMax ];

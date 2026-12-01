@@ -165,7 +165,7 @@ void SpecViewer3::paintEvent(QPaintEvent *event)
     //   QPen( clr, d_width, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin ).
     // Es nützt jedoch p.setRenderHint( QPainter::Antialiasing, true ); oder den Background auch nicht ganz an den Rand zu
     // füllen, was jedoch andere Dreckeffekte erzeugt.
-    foreach( QRect r, event->region().rects() )
+    for( const QRect& r : event->region() )
     {
 //        const int x = qrand();
 //        p.fillRect( rect(), QColor( ( x >> 8 ) & 0xff, ( x >> 16 ) & 0xff, x & 0xff ) );

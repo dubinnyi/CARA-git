@@ -572,7 +572,7 @@ void TileSpectrum::fillBuffer(Buffer & buffer, const Rotation & dims,
 
 		const Index bufLen = ( endSamp[ DimX ] - startSamp[ DimX ] + 1 ) * d_word;
 		allocateTile( bufLen );
-		register int i;
+		int i;
 		do
 		{
 			currentSamp[ DimX ] = startSamp[ DimX ];
