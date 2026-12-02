@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 from typing import List, Optional, Tuple
-from .lexer import Token, tokenize
+from .lexer import Comment, Token, tokenize, tokenize_with_trivia
 
 
 class ParseError(SyntaxError):
@@ -14,6 +14,7 @@ class ParseError(SyntaxError):
 @dataclass
 class Node:
     line: int = 0
+    end_line: int = 0
 
 
 @dataclass
@@ -127,7 +128,9 @@ class FuncDefStmt(Node):
 @dataclass
 class IfStmt(Node):
     branches: List[Tuple[Node, List[Node]]] = field(default_factory=list)
+    branch_lines: List[int] = field(default_factory=list)
     else_body: Optional[List[Node]] = None
+    else_line: Optional[int] = None
 
 
 @dataclass
@@ -140,6 +143,7 @@ class WhileStmt(Node):
 class RepeatStmt(Node):
     body: List[Node] = field(default_factory=list)
     cond: Node = None
+    until_line: int = 0
 
 
 @dataclass
@@ -224,10 +228,13 @@ class Parser:
         exp = f"{kind} {value!r}" if value else kind
         raise ParseError(f"Line {t.line}: expected {exp}, got {t.kind} {t.value!r}")
 
+    def prev_line(self) -> int:
+        return self.tokens[self.pos - 1].line if self.pos > 0 else 1
+
     def parse(self) -> Chunk:
         stmts = self.parse_block()
-        self.expect("EOF")
-        return Chunk(line=1, body=stmts)
+        eof_tok = self.expect("EOF")
+        return Chunk(line=1, end_line=eof_tok.line, body=stmts)
 
     def parse_block(self) -> List[Node]:
         stmts = []
@@ -256,8 +263,8 @@ class Parser:
             if t.value == "do":
                 self.advance()
                 body = self.parse_block()
-                self.expect("KW", "end")
-                return DoBlockStmt(line=t.line, body=body)
+                end_tok = self.expect("KW", "end")
+                return DoBlockStmt(line=t.line, end_line=end_tok.line, body=body)
             if t.value == "function":
                 return self.parse_funcdef(is_local=False)
             if t.value == "local":
@@ -266,7 +273,7 @@ class Parser:
                 return self.parse_return()
             if t.value == "break":
                 self.advance()
-                return BreakStmt(line=t.line)
+                return BreakStmt(line=t.line, end_line=t.line)
 
         # Assignment or function call expression statement
         expr = self.parse_suffixed_expr()
@@ -276,8 +283,8 @@ class Parser:
                 targets.append(self.parse_suffixed_expr())
             self.expect("OP", "=")
             values = self.parse_expr_list()
-            return AssignStmt(line=t.line, targets=targets, values=values, is_local=False)
-        return ExprStmt(line=t.line, expr=expr)
+            return AssignStmt(line=t.line, end_line=self.prev_line(), targets=targets, values=values, is_local=False)
+        return ExprStmt(line=t.line, end_line=self.prev_line(), expr=expr)
 
     def parse_if(self) -> IfStmt:
         line = self.expect("KW", "if").line
@@ -285,31 +292,37 @@ class Parser:
         self.expect("KW", "then")
         body = self.parse_block()
         branches = [(cond, body)]
-        while self.match("KW", "elseif"):
+        branch_lines = [line]
+        while self.cur().kind == "KW" and self.cur().value == "elseif":
+            el_line = self.advance().line
             econd = self.parse_expr()
             self.expect("KW", "then")
             ebody = self.parse_block()
             branches.append((econd, ebody))
+            branch_lines.append(el_line)
         else_body = None
-        if self.match("KW", "else"):
+        else_line = None
+        if self.cur().kind == "KW" and self.cur().value == "else":
+            else_line = self.advance().line
             else_body = self.parse_block()
-        self.expect("KW", "end")
-        return IfStmt(line=line, branches=branches, else_body=else_body)
+        end_line = self.expect("KW", "end").line
+        return IfStmt(line=line, end_line=end_line, branches=branches, branch_lines=branch_lines,
+                      else_body=else_body, else_line=else_line)
 
     def parse_while(self) -> WhileStmt:
         line = self.expect("KW", "while").line
         cond = self.parse_expr()
         self.expect("KW", "do")
         body = self.parse_block()
-        self.expect("KW", "end")
-        return WhileStmt(line=line, cond=cond, body=body)
+        end_line = self.expect("KW", "end").line
+        return WhileStmt(line=line, end_line=end_line, cond=cond, body=body)
 
     def parse_repeat(self) -> RepeatStmt:
         line = self.expect("KW", "repeat").line
         body = self.parse_block()
-        self.expect("KW", "until")
+        until_line = self.expect("KW", "until").line
         cond = self.parse_expr()
-        return RepeatStmt(line=line, body=body, cond=cond)
+        return RepeatStmt(line=line, end_line=self.prev_line(), body=body, cond=cond, until_line=until_line)
 
     def parse_for(self) -> Node:
         line = self.expect("KW", "for").line
@@ -321,8 +334,8 @@ class Parser:
             step = self.parse_expr() if self.match("OP", ",") else None
             self.expect("KW", "do")
             body = self.parse_block()
-            self.expect("KW", "end")
-            return ForNumStmt(line=line, var=first_var, start=start, stop=stop, step=step, body=body)
+            end_line = self.expect("KW", "end").line
+            return ForNumStmt(line=line, end_line=end_line, var=first_var, start=start, stop=stop, step=step, body=body)
         vars_list = [first_var]
         while self.match("OP", ","):
             vars_list.append(self.expect("IDENT").value)
@@ -330,8 +343,8 @@ class Parser:
         iters = self.parse_expr_list()
         self.expect("KW", "do")
         body = self.parse_block()
-        self.expect("KW", "end")
-        return ForInStmt(line=line, vars=vars_list, iters=iters, body=body)
+        end_line = self.expect("KW", "end").line
+        return ForInStmt(line=line, end_line=end_line, vars=vars_list, iters=iters, body=body)
 
     def parse_local(self) -> Node:
         line = self.expect("KW", "local").line
@@ -341,7 +354,7 @@ class Parser:
         while self.match("OP", ","):
             names.append(Ident(line=self.cur().line, name=self.expect("IDENT").value))
         values = self.parse_expr_list() if self.match("OP", "=") else []
-        return AssignStmt(line=line, targets=names, values=values, is_local=True)
+        return AssignStmt(line=line, end_line=self.prev_line(), targets=names, values=values, is_local=True)
 
     def parse_funcdef(self, is_local: bool) -> FuncDefStmt:
         line = self.expect("KW", "function").line
@@ -352,8 +365,8 @@ class Parser:
                 parts.append(self.expect("IDENT").value)
             if self.match("OP", ":"):
                 method_name = self.expect("IDENT").value
-        params, vararg, body = self.parse_func_body()
-        return FuncDefStmt(line=line, name_parts=parts, method_name=method_name,
+        params, vararg, body, end_line = self.parse_func_body()
+        return FuncDefStmt(line=line, end_line=end_line, name_parts=parts, method_name=method_name,
                            params=params, vararg=vararg, body=body, is_local=is_local)
 
     def parse_func_body(self):
@@ -370,16 +383,16 @@ class Parser:
                     break
         self.expect("OP", ")")
         body = self.parse_block()
-        self.expect("KW", "end")
-        return params, vararg, body
+        end_line = self.expect("KW", "end").line
+        return params, vararg, body, end_line
 
     def parse_return(self) -> ReturnStmt:
         line = self.expect("KW", "return").line
         t = self.cur()
         if t.kind == "EOF" or (t.kind == "OP" and t.value == ";") or (t.kind == "KW" and t.value in BLOCK_FOLLOW):
-            return ReturnStmt(line=line, values=[])
+            return ReturnStmt(line=line, end_line=line, values=[])
         vals = self.parse_expr_list()
-        return ReturnStmt(line=line, values=vals)
+        return ReturnStmt(line=line, end_line=self.prev_line(), values=vals)
 
     def parse_expr_list(self) -> List[Node]:
         exprs = [self.parse_expr()]
@@ -429,8 +442,8 @@ class Parser:
                 return BoolLit(line=t.line, value=False)
             if t.value == "function":
                 self.advance()
-                params, vararg, body = self.parse_func_body()
-                return FuncExpr(line=t.line, params=params, vararg=vararg, body=body)
+                params, vararg, body, end_line = self.parse_func_body()
+                return FuncExpr(line=t.line, end_line=end_line, params=params, vararg=vararg, body=body)
         if t.kind == "OP":
             if t.value == "...":
                 self.advance()
@@ -516,6 +529,11 @@ class Parser:
                 break
         self.expect("OP", "}")
         return TableLit(line=line, entries=entries)
+
+
+def parse_lua_with_trivia(source: str):
+    tokens, comments, blank_lines = tokenize_with_trivia(source)
+    return Parser(tokens).parse(), comments, blank_lines
 
 
 def parse_lua(source: str) -> Chunk:

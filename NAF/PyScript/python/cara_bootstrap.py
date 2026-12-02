@@ -235,6 +235,15 @@ def _set_tracing(enabled):
         sys.settrace(None)
 
 
+callback_errors = []
+
+
+def record_callback_error(msg):
+    callback_errors.append(str(msg))
+    if len(callback_errors) > 200:
+        del callback_errors[:-200]
+
+
 def invoke_callback(cb, args):
     """Invoke a Qt GUI callback, adapting argument count for Lua-style and Pythonic handlers."""
     import inspect

@@ -30,6 +30,7 @@
 #include <QMainWindow>
 #include <QMenu>
 #include <QMenuBar>
+#include <QPixmap>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QRadioButton>
@@ -85,9 +86,15 @@ static void invokePyCallback(const std::shared_ptr<py::object>& cbHolder, const 
         py::module_ boot = py::module_::import("_cara_bootstrap");
         boot.attr("invoke_callback")(*cbHolder, args);
     } catch (const py::error_already_set& e) {
+        try {
+            py::module_::import("_cara_bootstrap").attr("record_callback_error")(std::string(e.what()));
+        } catch (...) {}
         if (Engine::inst())
             Engine::inst()->error(e.what());
     } catch (const std::exception& e) {
+        try {
+            py::module_::import("_cara_bootstrap").attr("record_callback_error")(std::string(e.what()));
+        } catch (...) {}
         if (Engine::inst())
             Engine::inst()->error(e.what());
     }
@@ -662,6 +669,48 @@ void initGuiModule(py::module_& m)
         return WidgetHandle(h.checkAs<QMainWindow>("MainWindow")->menuBar());
     });
 
+    // Qt GUI introspection, automation, and screenshot capture (for headless testing & scripting)
+    defDual(wCls, "class_name", "className", [](const WidgetHandle& h) {
+        return std::string(h.check()->metaObject()->className());
+    });
+    defDual(wCls, "object_name", "objectName", [](const WidgetHandle& h) {
+        return toStdUtf8(h.check()->objectName());
+    });
+    defDual(wCls, "size", "getSize", [](const WidgetHandle& h) {
+        QWidget* w = h.check();
+        return py::make_tuple(w->width(), w->height());
+    });
+    defDual(wCls, "find_children", "findChildren", [](const WidgetHandle& h) {
+        QWidget* w = h.check();
+        py::list out;
+        for (QWidget* ch : w->findChildren<QWidget*>())
+            out.append(py::cast(WidgetHandle(ch)));
+        return out;
+    });
+    wCls.def("click", [](WidgetHandle& h) {
+        h.checkAs<QAbstractButton>("Button")->click();
+    });
+    defDual(wCls, "activate_item", "activateItem", [](WidgetHandle& h, py::object idxObj) {
+        auto* cb = h.checkAs<QComboBox>("ComboBox");
+        int idx0 = pyToInt(idxObj) - 1;
+        if (idx0 >= 0 && idx0 < cb->count()) {
+            cb->setCurrentIndex(idx0);
+            Q_EMIT cb->activated(idx0);
+        }
+    }, py::arg("index"));
+    defDual(wCls, "get_item_text", "getItemText", [](const WidgetHandle& h, py::object idxObj) {
+        auto* cb = h.checkAs<QComboBox>("ComboBox");
+        int idx0 = pyToInt(idxObj) - 1;
+        return toStdUtf8(cb->itemText(idx0));
+    }, py::arg("index"));
+    wCls.def("grab", [](const WidgetHandle& h, const std::string& path) {
+        QWidget* w = h.check();
+        if (w->width() <= 0 || w->height() <= 0)
+            w->adjustSize();
+        QPixmap pm = w->grab();
+        return pm.save(toQString(path));
+    }, py::arg("path"));
+
     // --- Widget factories (matching legacy gui.create* + snake_case) ---
     defDual(m, "create_widget", "createWidget", [](py::object parent) {
         QWidget* p = parentPtr(parent);
@@ -859,6 +908,37 @@ void initGuiModule(py::module_& m)
     defDual(m, "get_cursor_pos", "getCursorPos", []() {
         QPoint pt = QCursor::pos();
         return py::make_tuple(pt.x(), pt.y());
+    });
+
+    defDual(m, "top_level_widgets", "topLevelWidgets", []() {
+        py::list out;
+        for (QWidget* w : QApplication::topLevelWidgets())
+            out.append(py::cast(WidgetHandle(w)));
+        return out;
+    });
+
+    defDual(m, "active_modal_widget", "activeModalWidget", []() -> py::object {
+        QWidget* w = QApplication::activeModalWidget();
+        return w ? py::cast(WidgetHandle(w)) : py::none();
+    });
+
+    defDual(m, "process_events", "processEvents", []() {
+        QApplication::processEvents();
+    });
+
+    defDual(m, "close_all_windows", "closeAllWindows", []() {
+        QApplication::closeAllWindows();
+        QApplication::processEvents();
+    });
+
+    defDual(m, "get_callback_errors", "getCallbackErrors", []() {
+        py::module_ boot = py::module_::import("_cara_bootstrap");
+        return py::list(boot.attr("callback_errors"));
+    });
+
+    defDual(m, "clear_callback_errors", "clearCallbackErrors", []() {
+        py::module_ boot = py::module_::import("_cara_bootstrap");
+        boot.attr("callback_errors").attr("clear")();
     });
 }
 

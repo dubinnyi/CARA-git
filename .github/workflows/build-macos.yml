@@ -142,7 +142,7 @@ jobs:
 
       - name: Headless Python 3 & Lua->Python smoke test (bundled CARA.app)
         run: |
-          QT_QPA_PLATFORM=offscreen ./build-macos/CARA.app/Contents/MacOS/CARA -b -p '
+          ./build-macos/CARA.app/Contents/MacOS/CARA -b -p '
           import os, sys, json, cara
           from cara import spec
           print("Bundled os.__file__:", os.__file__)
@@ -153,7 +153,7 @@ jobs:
           p.assign_spin(spin, sys1)
           print("MACOS_PY3_CI_SMOKE_OK")
           '
-          QT_QPA_PLATFORM=offscreen ./build-macos/CARA.app/Contents/MacOS/CARA -b -a '
+          ./build-macos/CARA.app/Contents/MacOS/CARA -b -a '
           local p = cara:createProject("ci_mac_lua")
           assert(p ~= nil)
           print("MACOS_LUA2PY_CI_SMOKE_OK")

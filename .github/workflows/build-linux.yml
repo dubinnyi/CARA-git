@@ -42,6 +42,7 @@ jobs:
 
       - name: Headless Python 3 & Lua->Python smoke test (Qt 6 offscreen)
         run: |
+          python3 tests/test_lua2py_audit.py
           QT_QPA_PLATFORM=offscreen ./build-linux-x86_64/CARA -b -p '
           import cara
           from cara import spec, plot

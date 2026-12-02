@@ -3,6 +3,7 @@
 import keyword as _py_keyword
 from typing import List, Optional, Set, Tuple
 from . import parser as ast
+from .lexer import Comment
 
 PY_RESERVED = frozenset(_py_keyword.kwlist) | {"None", "True", "False"}
 WARN_FUNCS = frozenset({"loadstring", "setmetatable", "getmetatable", "setfenv", "getfenv", "rawget", "rawset", "coroutine"})
@@ -205,8 +206,40 @@ def _collect_free_global_reads(chunk: ast.Chunk) -> List[str]:
     return needed
 
 
+def _format_single_comment(raw: str) -> str:
+    txt = raw.rstrip()
+    if not txt:
+        return "#"
+    if txt.startswith(" "):
+        return "#" + txt
+    if txt.startswith("-"):
+        return "# " + txt
+    return "# " + txt
+
+
+def _format_comment_lines(c: Comment) -> List[str]:
+    if not c.is_block:
+        return [_format_single_comment(c.text)]
+    lines = c.text.split("\n")
+    # Trim single leading/trailing empty line from multiline --[[ ... ]] blocks
+    if len(lines) > 1 and lines[0].strip() == "":
+        lines = lines[1:]
+    if len(lines) > 1 and lines[-1].strip() == "":
+        lines = lines[:-1]
+    out = []
+    for ln in lines:
+        s = ln.rstrip()
+        if not s:
+            out.append("#")
+        elif s.startswith(" "):
+            out.append("#" + s)
+        else:
+            out.append("# " + s)
+    return out
+
+
 class CodeGen:
-    def __init__(self):
+    def __init__(self, comments: Optional[List[Comment]] = None, blank_lines: Optional[Set[int]] = None):
         self.lines: List[str] = []
         self.warnings: List[str] = []
         self.indent_level: int = 0
@@ -215,6 +248,10 @@ class CodeGen:
         self.uses_cara_xml: bool = False
         self.uses_sys: bool = False
         self.scope_stack: List[Set[str]] = []
+        self.comments: List[Comment] = comments or []
+        self.c_idx: int = 0
+        self.blank_lines: Set[int] = blank_lines or set()
+        self.last_src_line: int = 0
 
     def emit(self, line: str = ""):
         if line:
@@ -222,10 +259,63 @@ class CodeGen:
         else:
             self.lines.append("")
 
+    def _can_emit_blank(self) -> bool:
+        if not self.lines:
+            return False
+        prev = self.lines[-1]
+        if prev == "":
+            return False
+        # Avoid blank line immediately after opening a Python suite (`def ...:`, `if ...:`, etc.)
+        if prev.rstrip().endswith(":"):
+            return False
+        return True
+
+    def _maybe_emit_blank(self, target_line: int):
+        if target_line <= 0 or self.last_src_line <= 0 or target_line <= self.last_src_line + 1:
+            return
+        if not self._can_emit_blank():
+            return
+        for ln in range(self.last_src_line + 1, target_line):
+            if ln in self.blank_lines:
+                self.emit("")
+                return
+
+    def _emit_comments_before(self, line_limit: int, inclusive: bool = False):
+        while self.c_idx < len(self.comments):
+            c = self.comments[self.c_idx]
+            if inclusive:
+                if c.start_line > line_limit:
+                    break
+            else:
+                if c.start_line >= line_limit:
+                    break
+            self._maybe_emit_blank(c.start_line)
+            for cl in _format_comment_lines(c):
+                self.emit(cl)
+            self.last_src_line = max(self.last_src_line, c.end_line)
+            self.c_idx += 1
+
+    def _pop_inline_comment(self, line: int) -> str:
+        if line <= 0 or self.c_idx >= len(self.comments):
+            return ""
+        c = self.comments[self.c_idx]
+        if c.start_line == line and c.inline and not c.is_block:
+            self.c_idx += 1
+            self.last_src_line = max(self.last_src_line, c.end_line)
+            return "  " + _format_single_comment(c.text)
+        return ""
+
+    def _emit_stmt_line(self, code: str, line: int, end_line: int = 0):
+        suffix = self._pop_inline_comment(end_line if end_line > 0 else line)
+        self.emit(code + suffix)
+        self.last_src_line = max(self.last_src_line, end_line if end_line > 0 else line)
+
     def generate(self, chunk: ast.Chunk) -> Tuple[str, List[str]]:
         free_globals = _collect_free_global_reads(chunk)
         self.scope_stack = [set()]
-        self.gen_block_stmts(chunk.body, allow_empty=True)
+        self.gen_block_stmts(chunk.body, allow_empty=True, end_line=chunk.end_line)
+        if chunk.end_line > 0:
+            self._emit_comments_before(chunk.end_line + 1, inclusive=True)
 
         if free_globals:
             self.uses_lua_compat = True
@@ -247,13 +337,17 @@ class CodeGen:
         body_text = "\n".join(self.lines).rstrip() + "\n"
         return "\n".join(header) + "\n" + body_text, self.warnings
 
-    def gen_block_stmts(self, stmts: List[ast.Node], allow_empty: bool = False):
+    def gen_block_stmts(self, stmts: List[ast.Node], allow_empty: bool = False, end_line: int = 0):
         if not stmts:
+            if end_line > 0:
+                self._emit_comments_before(end_line, inclusive=False)
             if not allow_empty:
                 self.emit("pass")
             return
         for s in stmts:
             self.gen_stmt(s)
+        if end_line > 0:
+            self._emit_comments_before(end_line, inclusive=False)
 
     def _hoist_stmt_prefix(self, expr_fn):
         """Run expression generation, emitting any hoisted anonymous functions before the statement."""
@@ -265,10 +359,15 @@ class CodeGen:
         finally:
             self._hoist_queue = prev
         for fname, fnode in hoisted:
-            self._emit_func_def(fname, fnode.params, fnode.vararg, fnode.body)
+            self._emit_func_def(fname, fnode.params, fnode.vararg, fnode.body,
+                                start_line=fnode.line, end_line=fnode.end_line)
         return res
 
-    def _emit_func_def(self, name: str, params: List[str], vararg: bool, body: List[ast.Node]):
+    def _emit_func_def(self, name: str, params: List[str], vararg: bool, body: List[ast.Node],
+                       start_line: int = 0, end_line: int = 0):
+        if start_line > 0:
+            self._emit_comments_before(start_line, inclusive=False)
+            self._maybe_emit_blank(start_line)
         p_list = [_safe_ident(p) for p in params]
         if vararg:
             p_list.append("*_varargs")
@@ -282,7 +381,10 @@ class CodeGen:
         nonlocals = sorted(w for w in non_local_writes if w in enclosing_fn_locals)
         globals_ = sorted(w for w in non_local_writes if w not in enclosing_fn_locals)
 
-        self.emit(f"def {name}({', '.join(p_list)}):")
+        suffix = self._pop_inline_comment(start_line)
+        self.emit(f"def {name}({', '.join(p_list)}):{suffix}")
+        if start_line > 0:
+            self.last_src_line = max(self.last_src_line, start_line)
         self.indent_level += 1
         if globals_:
             self.emit(f"global {', '.join(globals_)}")
@@ -290,10 +392,16 @@ class CodeGen:
             self.emit(f"nonlocal {', '.join(nonlocals)}")
         self.scope_stack.append(fn_locals)
         try:
-            self.gen_block_stmts(body, allow_empty=False)
+            self.gen_block_stmts(body, allow_empty=False, end_line=end_line)
         finally:
             self.scope_stack.pop()
         self.indent_level -= 1
+        if end_line > 0:
+            self.last_src_line = max(self.last_src_line, end_line)
+            # Consume inline comment attached to Lua's closing `end` (e.g., `end -- function Foo`)
+            end_c = self._pop_inline_comment(end_line)
+            if end_c:
+                self.emit(end_c.strip())
 
     def gen_lvalue(self, t: ast.Node) -> str:
         """Generate an assignment target (keeps `obj[key]` writable instead of `_lua.get`)."""
@@ -306,42 +414,49 @@ class CodeGen:
         return self.gen_expr(t)
 
     def gen_stmt(self, s: ast.Node):
+        if s.line > 0:
+            self._emit_comments_before(s.line, inclusive=False)
+            self._maybe_emit_blank(s.line)
+
         if isinstance(s, ast.AssignStmt):
             if not s.values:
                 lhs = " = ".join(self.gen_lvalue(t) for t in s.targets)
-                self.emit(f"{lhs} = None")
+                self._emit_stmt_line(f"{lhs} = None", s.line, s.end_line)
                 return
             rhs_strs = self._hoist_stmt_prefix(lambda: [self.gen_expr(v) for v in s.values])
             lhs_strs = self._hoist_stmt_prefix(lambda: [self.gen_lvalue(t) for t in s.targets])
             n_lhs = len(lhs_strs)
             n_rhs = len(rhs_strs)
             if n_lhs == 1 and n_rhs == 1:
-                self.emit(f"{lhs_strs[0]} = {rhs_strs[0]}")
+                self._emit_stmt_line(f"{lhs_strs[0]} = {rhs_strs[0]}", s.line, s.end_line)
             elif n_lhs >= 2 and n_rhs == 1:
                 self.uses_lua_compat = True
-                self.emit(f"{', '.join(lhs_strs)} = _lua.unpack_n({rhs_strs[0]}, {n_lhs})")
+                self._emit_stmt_line(f"{', '.join(lhs_strs)} = _lua.unpack_n({rhs_strs[0]}, {n_lhs})", s.line, s.end_line)
             elif n_lhs > n_rhs and n_rhs >= 2:
                 self.uses_lua_compat = True
                 rem = n_lhs - (n_rhs - 1)
                 head = ", ".join(rhs_strs[:-1])
-                self.emit(f"{', '.join(lhs_strs)} = ({head}, *_lua.unpack_n({rhs_strs[-1]}, {rem}))")
+                self._emit_stmt_line(f"{', '.join(lhs_strs)} = ({head}, *_lua.unpack_n({rhs_strs[-1]}, {rem}))", s.line, s.end_line)
             elif n_lhs < n_rhs:
                 self.uses_lua_compat = True
-                self.emit(f"{', '.join(lhs_strs)} = _lua.unpack_n(({', '.join(rhs_strs)}), {n_lhs})" if n_lhs > 1
-                          else f"{lhs_strs[0]} = ({', '.join(rhs_strs)})[0]")
+                code = (f"{', '.join(lhs_strs)} = _lua.unpack_n(({', '.join(rhs_strs)}), {n_lhs})" if n_lhs > 1
+                        else f"{lhs_strs[0]} = ({', '.join(rhs_strs)})[0]")
+                self._emit_stmt_line(code, s.line, s.end_line)
             else:
-                self.emit(f"{', '.join(lhs_strs)} = {', '.join(rhs_strs)}")
+                self._emit_stmt_line(f"{', '.join(lhs_strs)} = {', '.join(rhs_strs)}", s.line, s.end_line)
 
         elif isinstance(s, ast.FuncDefStmt):
             params = list(s.params)
             if s.method_name is not None:
                 params = ["self"] + params
             if len(s.name_parts) == 1 and s.method_name is None:
-                self._emit_func_def(_safe_ident(s.name_parts[0]), params, s.vararg, s.body)
+                self._emit_func_def(_safe_ident(s.name_parts[0]), params, s.vararg, s.body,
+                                    start_line=s.line, end_line=s.end_line)
             else:
                 self.anon_counter += 1
                 tmp_name = f"_fn_{self.anon_counter}"
-                self._emit_func_def(tmp_name, params, s.vararg, s.body)
+                self._emit_func_def(tmp_name, params, s.vararg, s.body,
+                                    start_line=s.line, end_line=s.end_line)
                 target = ".".join(_safe_ident(p) for p in s.name_parts)
                 if s.method_name is not None:
                     self.uses_lua_compat = True
@@ -351,35 +466,71 @@ class CodeGen:
                     self.emit(f"{target} = {tmp_name}")
 
         elif isinstance(s, ast.IfStmt):
+            n_br = len(s.branches)
             for idx, (cond, body) in enumerate(s.branches):
+                br_line = s.branch_lines[idx] if idx < len(s.branch_lines) else s.line
+                if idx > 0 and br_line > 0:
+                    self._emit_comments_before(br_line, inclusive=False)
                 cond_s = self._hoist_stmt_prefix(lambda: self.gen_expr(cond))
                 kw = "if" if idx == 0 else "elif"
-                self.emit(f"{kw} {cond_s}:")
+                suffix = self._pop_inline_comment(br_line)
+                self.emit(f"{kw} {cond_s}:{suffix}")
+                if br_line > 0:
+                    self.last_src_line = max(self.last_src_line, br_line)
+                if idx + 1 < n_br:
+                    next_limit = s.branch_lines[idx + 1] if (idx + 1) < len(s.branch_lines) else 0
+                elif s.else_line:
+                    next_limit = s.else_line
+                else:
+                    next_limit = s.end_line
                 self.indent_level += 1
-                self.gen_block_stmts(body, allow_empty=False)
+                self.gen_block_stmts(body, allow_empty=False, end_line=next_limit)
                 self.indent_level -= 1
             if s.else_body is not None:
-                self.emit("else:")
+                el_line = s.else_line or 0
+                if el_line > 0:
+                    self._emit_comments_before(el_line, inclusive=False)
+                suffix = self._pop_inline_comment(el_line)
+                self.emit(f"else:{suffix}")
+                if el_line > 0:
+                    self.last_src_line = max(self.last_src_line, el_line)
                 self.indent_level += 1
-                self.gen_block_stmts(s.else_body, allow_empty=False)
+                self.gen_block_stmts(s.else_body, allow_empty=False, end_line=s.end_line)
                 self.indent_level -= 1
+            if s.end_line > 0:
+                self.last_src_line = max(self.last_src_line, s.end_line)
+                end_c = self._pop_inline_comment(s.end_line)
+                if end_c:
+                    self.emit(end_c.strip())
 
         elif isinstance(s, ast.WhileStmt):
             cond_s = self._hoist_stmt_prefix(lambda: self.gen_expr(s.cond))
-            self.emit(f"while {cond_s}:")
+            suffix = self._pop_inline_comment(s.line)
+            self.emit(f"while {cond_s}:{suffix}")
+            self.last_src_line = max(self.last_src_line, s.line)
             self.indent_level += 1
-            self.gen_block_stmts(s.body, allow_empty=False)
+            self.gen_block_stmts(s.body, allow_empty=False, end_line=s.end_line)
             self.indent_level -= 1
+            if s.end_line > 0:
+                self.last_src_line = max(self.last_src_line, s.end_line)
+                end_c = self._pop_inline_comment(s.end_line)
+                if end_c:
+                    self.emit(end_c.strip())
 
         elif isinstance(s, ast.RepeatStmt):
-            self.emit("while True:")
+            suffix = self._pop_inline_comment(s.line)
+            self.emit(f"while True:{suffix}")
+            self.last_src_line = max(self.last_src_line, s.line)
             self.indent_level += 1
-            self.gen_block_stmts(s.body, allow_empty=True)
+            self.gen_block_stmts(s.body, allow_empty=True, end_line=s.until_line)
             cond_s = self._hoist_stmt_prefix(lambda: self.gen_expr(s.cond))
-            self.emit(f"if {cond_s}:")
+            until_c = self._pop_inline_comment(s.end_line)
+            self.emit(f"if {cond_s}:{until_c}")
             self.indent_level += 1
             self.emit("break")
             self.indent_level -= 2
+            if s.end_line > 0:
+                self.last_src_line = max(self.last_src_line, s.end_line)
 
         elif isinstance(s, ast.ForNumStmt):
             self.uses_lua_compat = True
@@ -390,35 +541,54 @@ class CodeGen:
                 iter_s = f"_lua.num_range({start_s}, {stop_s}, {step_s})"
             else:
                 iter_s = f"_lua.num_range({start_s}, {stop_s})"
-            self.emit(f"for {_safe_ident(s.var)} in {iter_s}:")
+            suffix = self._pop_inline_comment(s.line)
+            self.emit(f"for {_safe_ident(s.var)} in {iter_s}:{suffix}")
+            self.last_src_line = max(self.last_src_line, s.line)
             self.indent_level += 1
-            self.gen_block_stmts(s.body, allow_empty=False)
+            self.gen_block_stmts(s.body, allow_empty=False, end_line=s.end_line)
             self.indent_level -= 1
+            if s.end_line > 0:
+                self.last_src_line = max(self.last_src_line, s.end_line)
+                end_c = self._pop_inline_comment(s.end_line)
+                if end_c:
+                    self.emit(end_c.strip())
 
         elif isinstance(s, ast.ForInStmt):
             vars_s = ", ".join(_safe_ident(v) for v in s.vars)
             iter_s = self._hoist_stmt_prefix(lambda: self.gen_expr(s.iters[0]))
-            self.emit(f"for {vars_s} in {iter_s}:")
+            suffix = self._pop_inline_comment(s.line)
+            self.emit(f"for {vars_s} in {iter_s}:{suffix}")
+            self.last_src_line = max(self.last_src_line, s.line)
             self.indent_level += 1
-            self.gen_block_stmts(s.body, allow_empty=False)
+            self.gen_block_stmts(s.body, allow_empty=False, end_line=s.end_line)
             self.indent_level -= 1
+            if s.end_line > 0:
+                self.last_src_line = max(self.last_src_line, s.end_line)
+                end_c = self._pop_inline_comment(s.end_line)
+                if end_c:
+                    self.emit(end_c.strip())
 
         elif isinstance(s, ast.DoBlockStmt):
-            self.gen_block_stmts(s.body, allow_empty=True)
+            self.gen_block_stmts(s.body, allow_empty=True, end_line=s.end_line)
+            if s.end_line > 0:
+                self.last_src_line = max(self.last_src_line, s.end_line)
+                end_c = self._pop_inline_comment(s.end_line)
+                if end_c:
+                    self.emit(end_c.strip())
 
         elif isinstance(s, ast.ReturnStmt):
             if not s.values:
-                self.emit("return")
+                self._emit_stmt_line("return", s.line, s.end_line)
             else:
                 vals = self._hoist_stmt_prefix(lambda: [self.gen_expr(v) for v in s.values])
-                self.emit(f"return {', '.join(vals)}")
+                self._emit_stmt_line(f"return {', '.join(vals)}", s.line, s.end_line)
 
         elif isinstance(s, ast.BreakStmt):
-            self.emit("break")
+            self._emit_stmt_line("break", s.line, s.end_line)
 
         elif isinstance(s, ast.ExprStmt):
             expr_s = self._hoist_stmt_prefix(lambda: self.gen_expr(s.expr))
-            self.emit(expr_s)
+            self._emit_stmt_line(expr_s, s.line, s.end_line)
 
     def _gen_call_args(self, args: List[ast.Node]) -> str:
         if not args:
@@ -571,5 +741,5 @@ class CodeGen:
 
 
 def transpile(source: str) -> Tuple[str, List[str]]:
-    chunk = ast.parse_lua(source)
-    return CodeGen().generate(chunk)
+    chunk, comments, blank_lines = ast.parse_lua_with_trivia(source)
+    return CodeGen(comments=comments, blank_lines=blank_lines).generate(chunk)

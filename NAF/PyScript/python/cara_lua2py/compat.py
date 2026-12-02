@@ -674,13 +674,22 @@ class _LuaMathLib:
         return (i, f)
 
 
+def _check_write_arg(idx, a):
+    """Lua file:write / io.write accepts only strings and numbers (not tables/nil/bool)."""
+    if isinstance(a, str):
+        return a
+    if isinstance(a, (int, float)) and not isinstance(a, bool):
+        return tostring(a)
+    raise TypeError(f"bad argument #{idx} to 'write' (string expected, got {lua_type(a)})")
+
+
 class _LuaFileWrapper:
     def __init__(self, f):
         self._f = f
 
     def write(self, *args):
-        for a in args:
-            self._f.write(tostring(a) if a is not None else "")
+        for idx, a in enumerate(args, 1):
+            self._f.write(_check_write_arg(idx, a))
         return self
 
     def read(self, fmt="*l"):
@@ -764,8 +773,8 @@ class _LuaIoLib:
         target = self._default_out
         if target is not None:
             return target.write(*args)
-        for a in args:
-            _py_sys.stdout.write(tostring(a) if a is not None else "")
+        for idx, a in enumerate(args, 1):
+            _py_sys.stdout.write(_check_write_arg(idx, a))
         return None
 
     def read(self, fmt="*l"):

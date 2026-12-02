@@ -19,6 +19,15 @@ class Token:
     line: int
 
 
+@dataclass(frozen=True)
+class Comment:
+    text: str
+    start_line: int
+    end_line: int
+    inline: bool = False
+    is_block: bool = False
+
+
 class LexError(SyntaxError):
     pass
 
@@ -50,13 +59,20 @@ def _read_long_string(src: str, eq_count: int, start: int, line: int):
     return content, idx + len(close), line
 
 
-def tokenize(src: str):
-    """Tokenize Lua 5.1 source string into a list of Token objects ending with EOF."""
+def tokenize_with_trivia(src: str):
+    """Tokenize Lua 5.1 source string into (tokens, comments, blank_lines)."""
     src = src.replace("\r\n", "\n").replace("\r", "\n")
     tokens = []
+    comments = []
+    # Pre-compute blank lines (1-based) outside multiline strings/comments
+    raw_lines = src.split("\n")
+    blank_lines = {idx for idx, ln in enumerate(raw_lines, 1) if ln.strip() == ""}
+    multiline_spans = []
+
     pos = 0
     n = len(src)
     line = 1
+    last_code_line = 0
 
     # Skip optional shebang
     if src.startswith("#!"):
@@ -78,23 +94,35 @@ def tokenize(src: str):
 
         # Comments: -- or --[=[ ... ]=]
         if ch == "-" and pos + 1 < n and src[pos + 1] == "-":
+            start_line = line
+            is_inline = (last_code_line == start_line)
             pos += 2
             lb = _match_long_bracket(src, pos)
             if lb is not None:
                 eq_count, cstart = lb
-                _, pos, line = _read_long_string(src, eq_count, cstart, line)
+                content, pos, line = _read_long_string(src, eq_count, cstart, line)
+                comments.append(Comment(content, start_line, line, inline=is_inline, is_block=True))
+                if line > start_line:
+                    multiline_spans.append((start_line, line))
             else:
                 nl = src.find("\n", pos)
-                pos = n if nl == -1 else nl
+                end_pos = n if nl == -1 else nl
+                content = src[pos:end_pos]
+                pos = end_pos
+                comments.append(Comment(content, start_line, start_line, inline=is_inline, is_block=False))
             continue
 
         # Long bracket string: [[...]] or [=[...]=]
         if ch == "[":
             lb = _match_long_bracket(src, pos)
             if lb is not None:
+                start_line = line
                 eq_count, cstart = lb
                 content, pos, line = _read_long_string(src, eq_count, cstart, line)
-                tokens.append(Token("STR", content, line))
+                tokens.append(Token("STR", content, start_line))
+                last_code_line = line
+                if line > start_line:
+                    multiline_spans.append((start_line, line))
                 continue
 
         # Quoted strings: "..." or '...'
@@ -137,6 +165,7 @@ def tokenize(src: str):
                 raise LexError(f"Unfinished string at line {start_line}")
             pos += 1
             tokens.append(Token("STR", "".join(buf), start_line))
+            last_code_line = line
             continue
 
         # Numbers
@@ -160,6 +189,7 @@ def tokenize(src: str):
                     while pos < n and src[pos].isdigit():
                         pos += 1
             tokens.append(Token("NUM", src[start:pos], line))
+            last_code_line = line
             continue
 
         # Identifiers / Keywords
@@ -171,27 +201,40 @@ def tokenize(src: str):
             word = src[start:pos]
             kind = "KW" if word in KEYWORDS else "IDENT"
             tokens.append(Token(kind, word, line))
+            last_code_line = line
             continue
 
         # Three-char operator ...
         if src[pos:pos + 3] == "...":
             tokens.append(Token("OP", "...", line))
+            last_code_line = line
             pos += 3
             continue
 
         # Two-char operators
         if src[pos:pos + 2] in TWO_CHAR_OPS:
             tokens.append(Token("OP", src[pos:pos + 2], line))
+            last_code_line = line
             pos += 2
             continue
 
         # Single-char punctuation/operators
         if ch in SINGLE_CHAR_TOKENS:
             tokens.append(Token("OP", ch, line))
+            last_code_line = line
             pos += 1
             continue
 
         raise LexError(f"Unexpected character {ch!r} at line {line}")
 
+    for s_ln, e_ln in multiline_spans:
+        for ln in range(s_ln, e_ln + 1):
+            blank_lines.discard(ln)
+
     tokens.append(Token("EOF", "", line))
-    return tokens
+    return tokens, comments, blank_lines
+
+
+def tokenize(src: str):
+    """Tokenize Lua 5.1 source string into a list of Token objects ending with EOF."""
+    return tokenize_with_trivia(src)[0]
