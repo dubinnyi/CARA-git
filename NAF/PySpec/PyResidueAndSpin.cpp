@@ -42,17 +42,17 @@ void bindResidueAndSpin(py::module_& m)
             d[py::str(nb->getName().data())] = py::cast(Root::Ref<Atom>(nb));
         return d;
     });
-    defDual(atomCls, "get_value", "getValue", [](const Atom& a) {
+    defDual(atomCls, "get_value", "getValue", [](const Atom& a) -> py::object {
         DisPar dp = a.getDisPar();
         if (dp.isValid())
             return py::make_tuple(py::float_(double(dp.d_mean)), py::float_(double(dp.d_dev)));
-        return py::make_tuple(py::none(), py::none());
+        return py::none();
     });
     defDual(atomCls, "set_value", "setValue", [](Atom& a, py::object meanObj, py::object devObj) {
         DisPar dp;
         if (!meanObj.is_none() && !devObj.is_none()) {
-            dp.d_mean = meanObj.cast<PPM>();
-            dp.d_dev = devObj.cast<PPM>();
+            dp.d_mean = static_cast<PPM>(pyToDouble(meanObj));
+            dp.d_dev = static_cast<PPM>(pyToDouble(devObj));
         }
         a.getOwner()->setDisPar(&a, dp);
     }, py::arg("mean") = py::none(), py::arg("dev") = py::none());
@@ -60,7 +60,8 @@ void bindResidueAndSpin(py::module_& m)
         return a.getGroup() ? py::cast(Root::Ref<AtomGroup>(a.getGroup())) : py::none();
     });
     defDual(atomCls, "get_magnitude", "getMagnitude", [](const Atom& a) { return int(a.getNum()); });
-    defDual(atomCls, "set_magnitude", "setMagnitude", [](Atom& a, int v) {
+    defDual(atomCls, "set_magnitude", "setMagnitude", [](Atom& a, py::object vObj) {
+        int v = pyToInt(vObj);
         if (v < 0)
             throw std::invalid_argument("Expected magnitude >= 0");
         a.getOwner()->setNum(&a, v);
@@ -123,8 +124,8 @@ void bindResidueAndSpin(py::module_& m)
             throw std::invalid_argument("Atom cannot be None");
         DisPar dp;
         if (!meanObj.is_none() && !devObj.is_none()) {
-            dp.d_mean = meanObj.cast<PPM>();
-            dp.d_dev = devObj.cast<PPM>();
+            dp.d_mean = static_cast<PPM>(pyToDouble(meanObj));
+            dp.d_dev = static_cast<PPM>(pyToDouble(devObj));
         }
         rt.setDisPar(atom, dp);
     }, py::arg("atom"), py::arg("mean") = py::none(), py::arg("dev") = py::none());
@@ -179,12 +180,12 @@ void bindResidueAndSpin(py::module_& m)
     defDual(resCls, "get_succ", "getSucc", [](const Residue& r) -> py::object {
         return r.getSucc() ? py::cast(Root::Ref<Residue>(r.getSucc())) : py::none();
     });
-    defDual(resCls, "get_value", "getValue", [](const Residue& r, const std::string& atomName) {
+    defDual(resCls, "get_value", "getValue", [](const Residue& r, const std::string& atomName) -> py::object {
         QByteArray b = toLatin1(atomName);
         DisPar dp = r.getDisPar(b.constData());
         if (dp.isValid())
             return py::make_tuple(py::float_(double(dp.d_mean)), py::float_(double(dp.d_dev)));
-        return py::make_tuple(py::none(), py::none());
+        return py::none();
     }, py::arg("atom"));
 
     // --- Spec::SpinLink ---
@@ -241,14 +242,14 @@ void bindResidueAndSpin(py::module_& m)
         SpinLink* sl = s.findLink(other);
         return sl ? py::cast(Root::Ref<SpinLink>(sl)) : py::none();
     }, py::arg("other"));
-    defDual(spinCls, "get_location", "getLocation", [](const Spin& s) {
+    defDual(spinCls, "get_location", "getLocation", [](const Spin& s) -> py::object {
         const Location* loc = s.getLoc();
         if (loc)
             return py::make_tuple(py::float_(double(loc->d_pos[DimX])),
                                   py::float_(double(loc->d_pos[DimY])),
                                   py::float_(double(loc->d_pos[DimZ])),
                                   py::float_(double(loc->d_dev)));
-        return py::make_tuple(py::none(), py::none(), py::none(), py::none());
+        return py::none();
     });
 
     // --- Spec::SpinSystem ---

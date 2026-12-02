@@ -235,6 +235,30 @@ def _set_tracing(enabled):
         sys.settrace(None)
 
 
+def invoke_callback(cb, args):
+    """Invoke a Qt GUI callback, adapting argument count for Lua-style and Pythonic handlers."""
+    import inspect
+    try:
+        sig = inspect.signature(cb)
+        params = list(sig.parameters.values())
+        has_varargs = any(p.kind == inspect.Parameter.VAR_POSITIONAL for p in params)
+        if has_varargs:
+            return cb(*args)
+        pos_params = [
+            p for p in params
+            if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+        ]
+        max_pos = len(pos_params)
+        min_pos = sum(1 for p in pos_params if p.default is inspect.Parameter.empty)
+        if len(args) > max_pos:
+            args = args[:max_pos]
+        elif len(args) < min_pos:
+            args = tuple(args) + (None,) * (min_pos - len(args))
+    except (ValueError, TypeError):
+        pass
+    return cb(*args)
+
+
 def bootstrap():
     sys.stdout = _CaraStream(_cara_core._internal.write_stdout, is_error=False)
     sys.stderr = _CaraStream(_cara_core._internal.write_stderr, is_error=True)

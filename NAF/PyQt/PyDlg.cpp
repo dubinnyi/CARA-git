@@ -304,35 +304,44 @@ void initDlgModule(py::module_& m)
           py::arg("title"), py::arg("fields"), py::arg("_exec") = true);
 
     // --- Standard input dialogs ---
-    defDual(m, "get_text", "getText", [](const std::string& title, const std::string& msg, const std::string& val) -> py::object {
+    defDual(m, "get_text", "getText", [](py::object titleObj, py::object msgObj, py::object valObj, py::args /*extra*/) -> py::object {
+        QString title = titleObj.is_none() ? QString("Python Text Input") : pyToQString(titleObj);
+        QString msg = msgObj.is_none() ? QString("Please enter a string:") : pyToQString(msgObj);
+        QString val = valObj.is_none() ? QString() : pyToQString(valObj);
         bool ok = false;
-        QString res = QInputDialog::getText(nullptr, toQString(title), toQString(msg), QLineEdit::Normal, toQString(val), &ok);
+        QString res = QInputDialog::getText(nullptr, title, msg, QLineEdit::Normal, val, &ok);
         if (ok && !res.isEmpty())
             return py::str(toStdUtf8(res));
         return py::none();
-    }, py::arg("title") = "Python Text Input", py::arg("message") = "Please enter a string:", py::arg("default") = "");
+    }, py::arg("title") = py::none(), py::arg("message") = py::none(), py::arg("default") = py::none());
 
-    auto fnGetFloat = [](const std::string& title, const std::string& msg, double val) -> py::object {
+    auto fnGetFloat = [](py::object titleObj, py::object msgObj, py::object valObj, py::args /*extra*/) -> py::object {
+        QString title = titleObj.is_none() ? QString("Python Decimal Input") : pyToQString(titleObj);
+        QString msg = msgObj.is_none() ? QString("Please enter a decimal number:") : pyToQString(msgObj);
+        double val = valObj.is_none() ? 0.0 : pyToDouble(valObj);
         bool ok = false;
-        double res = QInputDialog::getDouble(nullptr, toQString(title), toQString(msg), val, -1e12, 1e12, 4, &ok);
+        double res = QInputDialog::getDouble(nullptr, title, msg, val, -1e12, 1e12, 4, &ok);
         return ok ? py::object(py::float_(res)) : py::none();
     };
     defDual(m, "get_float", "getDecimal", fnGetFloat,
-            py::arg("title") = "Python Decimal Input", py::arg("message") = "Please enter a decimal number:", py::arg("default") = 0.0);
+            py::arg("title") = py::none(), py::arg("message") = py::none(), py::arg("default") = py::none());
     m.def("get_decimal", fnGetFloat,
-          py::arg("title") = "Python Decimal Input", py::arg("message") = "Please enter a decimal number:", py::arg("default") = 0.0);
+          py::arg("title") = py::none(), py::arg("message") = py::none(), py::arg("default") = py::none());
 
-    auto fnGetInt = [](const std::string& title, const std::string& msg, int val) -> py::object {
+    auto fnGetInt = [](py::object titleObj, py::object msgObj, py::object valObj, py::args /*extra*/) -> py::object {
+        QString title = titleObj.is_none() ? QString("Python Integer Input") : pyToQString(titleObj);
+        QString msg = msgObj.is_none() ? QString("Please enter an integer:") : pyToQString(msgObj);
+        int val = valObj.is_none() ? 0 : pyToInt(valObj);
         bool ok = false;
-        int res = QInputDialog::getInt(nullptr, toQString(title), toQString(msg), val, -2147483647, 2147483647, 1, &ok);
+        int res = QInputDialog::getInt(nullptr, title, msg, val, -2147483647, 2147483647, 1, &ok);
         return ok ? py::object(py::int_(res)) : py::none();
     };
     defDual(m, "get_int", "getInteger", fnGetInt,
-            py::arg("title") = "Python Integer Input", py::arg("message") = "Please enter an integer:", py::arg("default") = 0);
+            py::arg("title") = py::none(), py::arg("message") = py::none(), py::arg("default") = py::none());
     m.def("get_integer", fnGetInt,
-          py::arg("title") = "Python Integer Input", py::arg("message") = "Please enter an integer:", py::arg("default") = 0);
+          py::arg("title") = py::none(), py::arg("message") = py::none(), py::arg("default") = py::none());
 
-    auto fnGetItem = [](const std::string& title, const std::string& msg, py::args items) -> py::object {
+    auto fnGetItem = [](py::object titleObj, py::object msgObj, py::args items) -> py::object {
         QStringList lst;
         if (items.size() == 1 && py::isinstance<py::sequence>(items[0]) && !py::isinstance<py::str>(items[0])) {
             for (py::handle h : items[0].cast<py::sequence>())
@@ -342,39 +351,39 @@ void initDlgModule(py::module_& m)
                 lst << pyToQString(h);
         }
         bool ok = false;
-        QString res = QInputDialog::getItem(nullptr, toQString(title), toQString(msg), lst, 0, false, &ok);
+        QString res = QInputDialog::getItem(nullptr, pyToQString(titleObj), pyToQString(msgObj), lst, 0, false, &ok);
         return ok ? py::object(py::str(toStdUtf8(res))) : py::none();
     };
     defDual(m, "get_item", "getSymbol", fnGetItem);
     m.def("get_symbol", fnGetItem);
 
     // --- Message boxes ---
-    defDual(m, "show_info", "showInfo", [](const std::string& t, const std::string& msg, py::object b0, py::object b1, py::object b2) {
-        return runMsgBox(QMessageBox::Information, t, msg, b0, b1, b2);
+    defDual(m, "show_info", "showInfo", [](py::object t, py::object msg, py::object b0, py::object b1, py::object b2) {
+        return runMsgBox(QMessageBox::Information, toStdUtf8(pyToQString(t)), toStdUtf8(pyToQString(msg)), b0, b1, b2);
     }, py::arg("title"), py::arg("message"), py::arg("b0") = py::none(), py::arg("b1") = py::none(), py::arg("b2") = py::none());
-    defDual(m, "show_warning", "showWarning", [](const std::string& t, const std::string& msg, py::object b0, py::object b1, py::object b2) {
-        return runMsgBox(QMessageBox::Warning, t, msg, b0, b1, b2);
+    defDual(m, "show_warning", "showWarning", [](py::object t, py::object msg, py::object b0, py::object b1, py::object b2) {
+        return runMsgBox(QMessageBox::Warning, toStdUtf8(pyToQString(t)), toStdUtf8(pyToQString(msg)), b0, b1, b2);
     }, py::arg("title"), py::arg("message"), py::arg("b0") = py::none(), py::arg("b1") = py::none(), py::arg("b2") = py::none());
-    defDual(m, "show_error", "showError", [](const std::string& t, const std::string& msg, py::object b0, py::object b1, py::object b2) {
-        return runMsgBox(QMessageBox::Critical, t, msg, b0, b1, b2);
+    defDual(m, "show_error", "showError", [](py::object t, py::object msg, py::object b0, py::object b1, py::object b2) {
+        return runMsgBox(QMessageBox::Critical, toStdUtf8(pyToQString(t)), toStdUtf8(pyToQString(msg)), b0, b1, b2);
     }, py::arg("title"), py::arg("message"), py::arg("b0") = py::none(), py::arg("b1") = py::none(), py::arg("b2") = py::none());
 
     // --- File, color, font dialogs ---
-    defDual(m, "get_open_filename", "getOpenFileName", [](const std::string& title, const std::string& pattern) -> py::object {
-        QString fn = Gui::getOpenFileName(nullptr, toQString(title), Root::AppAgent::getCurrentDir(), toQString(pattern));
-        if (fn.isNull())
+    defDual(m, "get_open_filename", "getOpenFileName", [](py::object title, py::object pattern) -> py::object {
+        QString fn = Gui::getOpenFileName(nullptr, pyToQString(title), Root::AppAgent::getCurrentDir(), pyToQString(pattern));
+        if (fn.isEmpty())
             return py::none();
         Root::AppAgent::setCurrentDir(QFileInfo(fn).absolutePath().toLocal8Bit().constData());
         return py::str(toStdUtf8(fn));
-    }, py::arg("title") = "", py::arg("pattern") = "");
+    }, py::arg("title") = py::str(""), py::arg("pattern") = py::str(""));
 
-    defDual(m, "get_save_filename", "getSaveFileName", [](const std::string& title, const std::string& pattern) -> py::object {
-        QString fn = QFileDialog::getSaveFileName(nullptr, toQString(title), Root::AppAgent::getCurrentDir(), toQString(pattern));
-        if (fn.isNull())
+    defDual(m, "get_save_filename", "getSaveFileName", [](py::object title, py::object pattern) -> py::object {
+        QString fn = QFileDialog::getSaveFileName(nullptr, pyToQString(title), Root::AppAgent::getCurrentDir(), pyToQString(pattern));
+        if (fn.isEmpty())
             return py::none();
         Root::AppAgent::setCurrentDir(QFileInfo(fn).absolutePath().toLocal8Bit().constData());
         return py::str(toStdUtf8(fn));
-    }, py::arg("title") = "", py::arg("pattern") = "");
+    }, py::arg("title") = py::str(""), py::arg("pattern") = py::str(""));
 
     defDual(m, "get_current_dir", "getCurrentDir", []() {
         return std::string(Root::AppAgent::getCurrentDir() ? Root::AppAgent::getCurrentDir() : "");

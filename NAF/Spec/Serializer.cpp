@@ -48,6 +48,8 @@ using namespace Xml;
 const int Serializer::s_version = 37;	// TODO: bei jeder Element-Änderung anpassen
 const int Serializer::s_subversion = 0;	// TODO: bei jeder Attribut-Änderung anpassen
 
+bool Serializer::s_interactive = true;
+
 static QString s_tmp; // RISK: Threads
 
 static const char* INIT						= "init";
@@ -116,7 +118,7 @@ namespace Spec
 		//-
 
 		_XmlParser( Repository* p, bool asTemplate ):
-			d_rep( p ), d_asTemplate( asTemplate ), d_interactive( true ), 
+			d_rep( p ), d_asTemplate( asTemplate ), d_interactive( Serializer::s_interactive ), 
 			d_pathChanged( false )
 			{ d_state.push_back( INIT ); }
 

@@ -329,29 +329,29 @@ void bindObjectAndRepo(py::module_& m)
     py::class_<EasyProtonList, Root::Object, Root::Ref<EasyProtonList>> plCls(m, "ProtonList");
     defDual(plCls, "get_count", "getCount", [](const EasyProtonList& pl) { return int(pl.getCount()); });
     plCls.def("__len__", [](const EasyProtonList& pl) { return int(pl.getCount()); });
-    defDual(plCls, "is_valid", "isValid", [](const EasyProtonList& pl, int idx1) {
-        int i = idx1 - 1;
+    defDual(plCls, "is_valid", "isValid", [](const EasyProtonList& pl, py::object idx1Obj) {
+        int i = pyToInt(idx1Obj) - 1;
         if (i < 0 || i >= int(pl.getCount()))
             throw std::out_of_range("Index out of valid range");
         return pl.getAtom(i).isValid();
     }, py::arg("index"));
-    defDual(plCls, "get_atom", "getAtom", [](const EasyProtonList& pl, int idx1) {
-        int i = idx1 - 1;
+    defDual(plCls, "get_atom", "getAtom", [](const EasyProtonList& pl, py::object idx1Obj) {
+        int i = pyToInt(idx1Obj) - 1;
         if (i < 0 || i >= int(pl.getCount()))
             throw std::out_of_range("Index out of valid range");
         const EasyProtonList::Atom& a = pl.getAtom(i);
         return py::make_tuple(int(a.d_spin), double(a.d_shift), std::string(a.d_label.data()), int(a.d_sys));
     }, py::arg("index"));
-    defDual(plCls, "set_atom", "setAtom", [](EasyProtonList& pl, int idx1, int spinId, double shift,
-                                             const std::string& label, int sysId) {
-        int i = idx1 - 1;
+    defDual(plCls, "set_atom", "setAtom", [](EasyProtonList& pl, py::object idx1Obj, py::object spinIdObj, py::object shiftObj,
+                                             py::object labelObj, py::object sysIdObj) {
+        int i = pyToInt(idx1Obj) - 1;
         if (i < 0 || i >= int(pl.getCount()))
             throw std::out_of_range("Index out of valid range");
         EasyProtonList::Atom a;
-        a.d_spin = spinId;
-        a.d_shift = static_cast<PPM>(shift);
-        a.d_label = toLatin1(label).constData();
-        a.d_sys = sysId;
+        a.d_spin = pyToInt(spinIdObj);
+        a.d_shift = static_cast<PPM>(pyToDouble(shiftObj));
+        a.d_label = pyToLatin1(labelObj).constData();
+        a.d_sys = pyToInt(sysIdObj);
         pl.setAtom(i, a);
     }, py::arg("index"), py::arg("spin_id"), py::arg("shift"), py::arg("label"), py::arg("sys_id"));
     defDual(plCls, "save_to_file", "saveToFile", [](EasyProtonList& pl, const std::string& path) {

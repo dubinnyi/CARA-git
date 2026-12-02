@@ -68,14 +68,22 @@ enum Type {
 };
 }
 
-// Helper to safely invoke a Python callback from a Qt signal
+// Per-widget persistent Python data store (for legacy widget:getData()), cleaned on widget destruction
+static std::map<const QWidget*, py::object>& widgetDataStore()
+{
+    static std::map<const QWidget*, py::object> store;
+    return store;
+}
+
+// Helper to safely invoke a Python callback from a Qt signal (adapting arity for Lua-style handlers)
 static void invokePyCallback(const std::shared_ptr<py::object>& cbHolder, const py::tuple& args)
 {
     if (!cbHolder || !Py_IsInitialized())
         return;
     py::gil_scoped_acquire gil;
     try {
-        (*cbHolder)(*args);
+        py::module_ boot = py::module_::import("_cara_bootstrap");
+        boot.attr("invoke_callback")(*cbHolder, args);
     } catch (const py::error_already_set& e) {
         if (Engine::inst())
             Engine::inst()->error(e.what());
@@ -104,10 +112,13 @@ static void addToParentLayout(QWidget* parent, QWidget* child)
     }
     if (QLayout* lay = parent->layout()) {
         if (auto* gl = qobject_cast<QGridLayout*>(lay)) {
-            int cols = parent->property("cara_grid_cols").toInt();
-            if (cols <= 0) cols = 2;
+            int n = parent->property("cara_grid_n").toInt();
+            if (n <= 0) n = 2;
+            bool vertical = parent->property("cara_grid_vertical").toBool();
             int idx = parent->property("cara_grid_count").toInt();
-            gl->addWidget(child, idx / cols, idx % cols);
+            int row = vertical ? (idx % n) : (idx / n);
+            int col = vertical ? (idx / n) : (idx % n);
+            gl->addWidget(child, row, col);
             parent->setProperty("cara_grid_count", idx + 1);
         } else {
             lay->addWidget(child);
@@ -188,11 +199,27 @@ static void connectWidgetCallback(WidgetHandle& wh, int eventId, py::object fn)
         }
     }
     if (auto* combo = qobject_cast<QComboBox*>(w)) {
-        if (eventId == GuiEvent::Activated || eventId == GuiEvent::Changed || eventId == GuiEvent::Selection) {
-            QObject::connect(combo, qOverload<int>(&QComboBox::currentIndexChanged), combo,
-                             [cb, selfHandle, combo](int idx) {
+        if (eventId == GuiEvent::Activated) {
+            QObject::connect(combo, qOverload<int>(&QComboBox::activated), combo,
+                             [cb, selfHandle](int idx) {
                 py::gil_scoped_acquire gil;
-                invokePyCallback(cb, py::make_tuple(selfHandle, toStdUtf8(combo->itemText(idx)), idx + 1));
+                invokePyCallback(cb, py::make_tuple(selfHandle, idx + 1));
+            });
+            return;
+        }
+        if (eventId == GuiEvent::Changed) {
+            QObject::connect(combo, &QComboBox::currentTextChanged, combo,
+                             [cb, selfHandle](const QString& txt) {
+                py::gil_scoped_acquire gil;
+                invokePyCallback(cb, py::make_tuple(selfHandle, toStdUtf8(txt)));
+            });
+            return;
+        }
+        if (eventId == GuiEvent::Selection) {
+            QObject::connect(combo, qOverload<int>(&QComboBox::currentIndexChanged), combo,
+                             [cb, selfHandle](int idx) {
+                py::gil_scoped_acquire gil;
+                invokePyCallback(cb, py::make_tuple(selfHandle, idx + 1));
             });
             return;
         }
@@ -260,21 +287,21 @@ void initGuiModule(py::module_& m)
 
     // --- ListViewItem ---
     py::class_<ListViewItemHandle> lviCls(m, "ListViewItem");
-    defDual(lviCls, "set_text", "setText", [](ListViewItemHandle& h, int col1, const std::string& txt) {
-        h.check()->setText(std::max(0, col1 - 1), toQString(txt));
+    defDual(lviCls, "set_text", "setText", [](ListViewItemHandle& h, py::object col1, py::object txt) {
+        h.check()->setText(std::max(0, pyToInt(col1) - 1), pyToQString(txt));
     }, py::arg("col"), py::arg("text"));
     defDual(lviCls, "get_text", "getText", [](const ListViewItemHandle& h, int col1) {
         return toStdUtf8(h.check()->text(std::max(0, col1 - 1)));
     }, py::arg("col") = 1);
     defDual(lviCls, "set_selected", "setSelected", [](ListViewItemHandle& h, bool sel) {
         h.check()->setSelected(sel);
-    }, py::arg("selected"));
+    }, py::arg("selected") = true);
     defDual(lviCls, "is_selected", "isSelected", [](const ListViewItemHandle& h) {
         return h.check()->isSelected();
     });
     defDual(lviCls, "set_open", "setOpen", [](ListViewItemHandle& h, bool open) {
         h.check()->setExpanded(open);
-    }, py::arg("open"));
+    }, py::arg("open") = true);
     defDual(lviCls, "create_item", "createItem", [](ListViewItemHandle& h, py::args texts) {
         auto* child = new QTreeWidgetItem(h.check());
         for (size_t i = 0; i < texts.size(); ++i)
@@ -296,38 +323,56 @@ void initGuiModule(py::module_& m)
     wCls.def("show", [](WidgetHandle& h) { h.check()->show(); });
     wCls.def("hide", [](WidgetHandle& h) { h.check()->hide(); });
     wCls.def("close", [](WidgetHandle& h) { return h.check()->close(); });
-    wCls.def("destroy", [](WidgetHandle& h) {
-        if (!h.ptr.isNull())
-            h.ptr->deleteLater();
-    });
-    wCls.def("resize", [](WidgetHandle& h, int w, int hh) { h.check()->resize(w, hh); }, py::arg("w"), py::arg("h"));
-    wCls.def("move", [](WidgetHandle& h, int x, int y) { h.check()->move(x, y); }, py::arg("x"), py::arg("y"));
+    wCls.def("destroy", [](WidgetHandle& h, bool /*deferred*/) {
+        if (!h.ptr.isNull()) {
+            QWidget* w = h.ptr.data();
+            QWidget* p = w->parentWidget();
+            if (p && p->layout()) {
+                p->layout()->removeWidget(w);
+                if (auto* gl = qobject_cast<QGridLayout*>(p->layout())) {
+                    if (gl->count() == 0)
+                        p->setProperty("cara_grid_count", 0);
+                }
+            }
+            w->hide();
+            w->setParent(nullptr);
+            w->deleteLater();
+        }
+    }, py::arg("deferred") = true);
+    wCls.def("resize", [](WidgetHandle& h, py::object w, py::object hh) {
+        h.check()->resize(pyToInt(w), pyToInt(hh));
+    }, py::arg("w"), py::arg("h"));
+    wCls.def("move", [](WidgetHandle& h, py::object x, py::object y) {
+        h.check()->move(pyToInt(x), pyToInt(y));
+    }, py::arg("x"), py::arg("y"));
     defDual(wCls, "get_size", "getSize", [](const WidgetHandle& h) {
         QSize sz = h.check()->size();
         return py::make_tuple(sz.width(), sz.height());
     });
-    defDual(wCls, "set_minimum_size", "setMinimumSize", [](WidgetHandle& h, int w, int hh) {
-        h.check()->setMinimumSize(w, hh);
+    defDual(wCls, "set_minimum_size", "setMinimumSize", [](WidgetHandle& h, py::object w, py::object hh) {
+        h.check()->setMinimumSize(pyToInt(w), pyToInt(hh));
     }, py::arg("w"), py::arg("h"));
-    defDual(wCls, "set_maximum_size", "setMaximumSize", [](WidgetHandle& h, int w, int hh) {
-        h.check()->setMaximumSize(w, hh);
+    defDual(wCls, "set_maximum_size", "setMaximumSize", [](WidgetHandle& h, py::object w, py::object hh) {
+        h.check()->setMaximumSize(pyToInt(w), pyToInt(hh));
     }, py::arg("w"), py::arg("h"));
-    defDual(wCls, "set_caption", "setCaption", [](WidgetHandle& h, const std::string& t) {
-        h.check()->setWindowTitle(toQString(t));
+    defDual(wCls, "set_caption", "setCaption", [](WidgetHandle& h, py::object t) {
+        h.check()->setWindowTitle(pyToQString(t));
     }, py::arg("title"));
     defDual(wCls, "get_caption", "getCaption", [](const WidgetHandle& h) {
         return toStdUtf8(h.check()->windowTitle());
     });
     defDual(wCls, "set_enabled", "setEnabled", [](WidgetHandle& h, bool on) {
         h.check()->setEnabled(on);
-    }, py::arg("enabled"));
+    }, py::arg("enabled") = true);
     defDual(wCls, "is_enabled", "isEnabled", [](const WidgetHandle& h) { return h.check()->isEnabled(); });
     defDual(wCls, "is_visible", "isVisible", [](const WidgetHandle& h) { return h.check()->isVisible(); });
-    defDual(wCls, "set_bg_color", "setBgColor", [](WidgetHandle& h, const std::string& c) {
+    defDual(wCls, "set_bg_color", "setBgColor", [](WidgetHandle& h, py::object c) {
         QWidget* w = h.check();
+        QColor clr(pyToQString(c));
         w->setAutoFillBackground(true);
         QPalette pal = w->palette();
-        pal.setColor(QPalette::Window, QColor(toQString(c)));
+        pal.setColor(QPalette::Window, clr);
+        pal.setColor(QPalette::Base, clr);
         w->setPalette(pal);
     }, py::arg("color"));
     defDual(wCls, "update_all", "updateAll", [](WidgetHandle& h) { h.check()->update(); });
@@ -342,21 +387,48 @@ void initGuiModule(py::module_& m)
         QWidget* p = h.check()->parentWidget();
         return p ? py::cast(WidgetHandle(p)) : py::none();
     });
+    defDual(wCls, "get_top_level_widget", "getTopLevelWidget", [](const WidgetHandle& h) -> py::object {
+        QWidget* p = h.check()->window();
+        return p ? py::cast(WidgetHandle(p)) : py::none();
+    });
+    defDual(wCls, "get_data", "getData", [](const WidgetHandle& h) -> py::object {
+        QWidget* w = h.check();
+        auto& store = widgetDataStore();
+        auto it = store.find(w);
+        if (it != store.end())
+            return it->second;
+        py::object tbl;
+        try {
+            tbl = py::module_::import("cara_lua2py.compat").attr("Table")();
+        } catch (...) {
+            tbl = py::dict();
+        }
+        store[w] = tbl;
+        QObject::connect(w, &QObject::destroyed, [w]() {
+            if (!Py_IsInitialized())
+                return;
+            py::gil_scoped_acquire gil;
+            widgetDataStore().erase(w);
+        });
+        return tbl;
+    });
 
     // Layout container methods (HBox, VBox, Grid, GroupBox)
-    defDual(wCls, "set_margin", "setMargin", [](WidgetHandle& h, int mVal) {
+    defDual(wCls, "set_margin", "setMargin", [](WidgetHandle& h, py::object mVal) {
+        int mv = pyToInt(mVal);
         if (QLayout* lay = h.check()->layout())
-            lay->setContentsMargins(mVal, mVal, mVal, mVal);
+            lay->setContentsMargins(mv, mv, mv, mv);
     }, py::arg("margin"));
-    defDual(wCls, "set_spacing", "setSpacing", [](WidgetHandle& h, int sp) {
+    defDual(wCls, "set_spacing", "setSpacing", [](WidgetHandle& h, py::object sp) {
         if (QLayout* lay = h.check()->layout())
-            lay->setSpacing(sp);
+            lay->setSpacing(pyToInt(sp));
     }, py::arg("spacing"));
-    defDual(wCls, "set_title", "setTitle", [](WidgetHandle& h, const std::string& t) {
+    defDual(wCls, "set_title", "setTitle", [](WidgetHandle& h, py::object t) {
+        QString qt = pyToQString(t);
         if (auto* gb = qobject_cast<QGroupBox*>(h.check()))
-            gb->setTitle(toQString(t));
+            gb->setTitle(qt);
         else
-            h.check()->setWindowTitle(toQString(t));
+            h.check()->setWindowTitle(qt);
     }, py::arg("title"));
     defDual(wCls, "set_central_widget", "setCentralWidget", [](WidgetHandle& h, WidgetHandle child) {
         QWidget* w = h.check();
@@ -379,19 +451,19 @@ void initGuiModule(py::module_& m)
     wCls.def("reject", [](WidgetHandle& h) { h.checkAs<QDialog>("Dialog")->reject(); });
     defDual(wCls, "set_modal", "setModal", [](WidgetHandle& h, bool modal) {
         h.checkAs<QDialog>("Dialog")->setModal(modal);
-    }, py::arg("modal"));
+    }, py::arg("modal") = true);
 
     // Label / Button / LineEdit / MultiLineEdit / TextView text methods
-    defDual(wCls, "set_text", "setText", [](WidgetHandle& h, const std::string& txt) {
+    defDual(wCls, "set_text", "setText", [](WidgetHandle& h, py::object txt) {
         QWidget* w = h.check();
-        QString qt = toQString(txt);
+        QString qt = pyToQString(txt);
         if (auto* lbl = qobject_cast<QLabel*>(w)) lbl->setText(qt);
         else if (auto* btn = qobject_cast<QAbstractButton*>(w)) btn->setText(qt);
         else if (auto* le = qobject_cast<QLineEdit*>(w)) le->setText(qt);
         else if (auto* pte = qobject_cast<QPlainTextEdit*>(w)) pte->setPlainText(qt);
         else if (auto* te = qobject_cast<QTextEdit*>(w)) te->setText(qt);
         else throw std::runtime_error("Widget does not support set_text()");
-    }, py::arg("text"));
+    }, py::arg("text") = py::str(""));
     defDual(wCls, "get_text", "getText", [](const WidgetHandle& h) {
         QWidget* w = h.check();
         if (auto* lbl = qobject_cast<QLabel*>(w)) return toStdUtf8(lbl->text());
@@ -407,7 +479,7 @@ void initGuiModule(py::module_& m)
         if (auto* le = qobject_cast<QLineEdit*>(w)) le->setReadOnly(ro);
         else if (auto* pte = qobject_cast<QPlainTextEdit*>(w)) pte->setReadOnly(ro);
         else if (auto* te = qobject_cast<QTextEdit*>(w)) te->setReadOnly(ro);
-    }, py::arg("read_only"));
+    }, py::arg("read_only") = true);
 
     // Button / CheckBox / RadioButton methods
     defDual(wCls, "is_checked", "isChecked", [](const WidgetHandle& h) {
@@ -418,33 +490,34 @@ void initGuiModule(py::module_& m)
     });
     defDual(wCls, "set_checked", "setChecked", [](WidgetHandle& h, bool on) {
         h.checkAs<QAbstractButton>("Button")->setChecked(on);
-    }, py::arg("checked"));
+    }, py::arg("checked") = true);
     defDual(wCls, "set_on", "setOn", [](WidgetHandle& h, bool on) {
         h.checkAs<QAbstractButton>("Button")->setChecked(on);
-    }, py::arg("on"));
+    }, py::arg("on") = true);
     defDual(wCls, "set_default", "setDefault", [](WidgetHandle& h, bool on) {
         h.checkAs<QPushButton>("PushButton")->setDefault(on);
-    }, py::arg("default"));
+    }, py::arg("default") = true);
     defDual(wCls, "set_flat", "setFlat", [](WidgetHandle& h, bool on) {
         h.checkAs<QPushButton>("PushButton")->setFlat(on);
-    }, py::arg("flat"));
+    }, py::arg("flat") = true);
     defDual(wCls, "set_toggle_button", "setToggleButton", [](WidgetHandle& h, bool on) {
         h.checkAs<QAbstractButton>("Button")->setCheckable(on);
-    }, py::arg("checkable"));
+    }, py::arg("checkable") = true);
 
     // ComboBox methods
-    defDual(wCls, "add_item", "addItem", [](WidgetHandle& h, const std::string& txt) {
+    defDual(wCls, "add_item", "addItem", [](WidgetHandle& h, py::object txt) {
         auto* cb = h.checkAs<QComboBox>("ComboBox");
-        cb->addItem(toQString(txt));
+        cb->addItem(pyToQString(txt));
         return cb->count();
     }, py::arg("text"));
-    defDual(wCls, "set_current_item", "setCurrentItem", [](WidgetHandle& h, int idx1) {
+    defDual(wCls, "set_current_item", "setCurrentItem", [](WidgetHandle& h, py::object idxObj) {
+        int idx0 = idxObj.is_none() ? -1 : (pyToInt(idxObj) - 1);
         if (auto* cb = qobject_cast<QComboBox*>(h.check()))
-            cb->setCurrentIndex(idx1 - 1);
+            cb->setCurrentIndex(idx0);
         else if (auto* tab = qobject_cast<QTabWidget*>(h.check()))
-            tab->setCurrentIndex(idx1 - 1);
+            tab->setCurrentIndex(idx0);
         else if (auto* sw = qobject_cast<QStackedWidget*>(h.check()))
-            sw->setCurrentIndex(idx1 - 1);
+            sw->setCurrentIndex(idx0);
     }, py::arg("index"));
     defDual(wCls, "get_current_item", "getCurrentItem", [](const WidgetHandle& h) -> py::object {
         if (auto* cb = qobject_cast<QComboBox*>(h.check()))
@@ -459,6 +532,19 @@ void initGuiModule(py::module_& m)
     });
     defDual(wCls, "get_current_text", "getCurrentText", [](const WidgetHandle& h) {
         return toStdUtf8(h.checkAs<QComboBox>("ComboBox")->currentText());
+    });
+    defDual(wCls, "set_editable", "setEditable", [](WidgetHandle& h, bool on) {
+        h.checkAs<QComboBox>("ComboBox")->setEditable(on);
+    }, py::arg("editable") = true);
+    defDual(wCls, "set_edit_text", "setEditText", [](WidgetHandle& h, py::object txt) {
+        h.checkAs<QComboBox>("ComboBox")->setEditText(pyToQString(txt));
+    }, py::arg("text"));
+    defDual(wCls, "get_item_count", "count", [](const WidgetHandle& h) {
+        if (auto* cb = qobject_cast<QComboBox*>(h.check()))
+            return cb->count();
+        if (auto* tw = qobject_cast<QTreeWidget*>(h.check()))
+            return tw->topLevelItemCount();
+        return 0;
     });
     defDual(wCls, "clear", "clear", [](WidgetHandle& h) {
         QWidget* w = h.check();
@@ -508,7 +594,7 @@ void initGuiModule(py::module_& m)
     defDual(wCls, "set_multi_selection", "setMultiSelection", [](WidgetHandle& h, bool multi) {
         h.checkAs<QTreeWidget>("ListView")->setSelectionMode(
             multi ? QAbstractItemView::ExtendedSelection : QAbstractItemView::SingleSelection);
-    }, py::arg("multi"));
+    }, py::arg("multi") = true);
     defDual(wCls, "get_selected_items", "getSelectedItems", [](const WidgetHandle& h) {
         auto* tw = h.checkAs<QTreeWidget>("ListView");
         py::list out;
@@ -613,32 +699,51 @@ void initGuiModule(py::module_& m)
         return WidgetHandle(f);
     }, py::arg("parent") = py::none());
 
-    defDual(m, "create_grid", "createGrid", [](py::object parent, int cols) {
+    defDual(m, "create_grid", "createGrid", [](py::object parent, py::object nObj, bool vertical) {
         QWidget* p = parentPtr(parent);
+        int n = nObj.is_none() ? 2 : std::max(1, pyToInt(nObj));
         auto* f = new QFrame(p);
         auto* lay = new QGridLayout(f);
         lay->setContentsMargins(2, 2, 2, 2);
-        f->setProperty("cara_grid_cols", std::max(1, cols));
+        f->setProperty("cara_grid_n", n);
+        f->setProperty("cara_grid_vertical", vertical);
         f->setProperty("cara_grid_count", 0);
+        if (!p) f->setAttribute(Qt::WA_DeleteOnClose);
         addToParentLayout(p, f);
         return WidgetHandle(f);
-    }, py::arg("parent") = py::none(), py::arg("cols") = 2);
+    }, py::arg("parent") = py::none(), py::arg("cols") = 2, py::arg("vertical") = false);
 
-    defDual(m, "create_group_box", "createGroupBox", [](py::object parent, const std::string& title) {
+    defDual(m, "create_group_box", "createGroupBox", [](py::object parent, py::object title, py::object colsObj) {
         QWidget* p = parentPtr(parent);
-        auto* gb = new QGroupBox(toQString(title), p);
-        new QVBoxLayout(gb);
+        int cols = colsObj.is_none() ? 1 : std::max(1, pyToInt(colsObj));
+        auto* gb = new QGroupBox(pyToQString(title), p);
+        if (cols > 1) {
+            new QGridLayout(gb);
+            gb->setProperty("cara_grid_n", cols);
+            gb->setProperty("cara_grid_vertical", false);
+            gb->setProperty("cara_grid_count", 0);
+        } else {
+            new QVBoxLayout(gb);
+        }
         addToParentLayout(p, gb);
         return WidgetHandle(gb);
-    }, py::arg("parent") = py::none(), py::arg("title") = "");
+    }, py::arg("parent") = py::none(), py::arg("title") = py::str(""), py::arg("cols") = 1);
 
-    defDual(m, "create_button_group", "createButtonGroup", [](py::object parent, const std::string& title) {
+    defDual(m, "create_button_group", "createButtonGroup", [](py::object parent, py::object title, py::object colsObj) {
         QWidget* p = parentPtr(parent);
-        auto* gb = new QGroupBox(toQString(title), p);
-        new QVBoxLayout(gb);
+        int cols = colsObj.is_none() ? 1 : std::max(1, pyToInt(colsObj));
+        auto* gb = new QGroupBox(pyToQString(title), p);
+        if (cols > 1) {
+            new QGridLayout(gb);
+            gb->setProperty("cara_grid_n", cols);
+            gb->setProperty("cara_grid_vertical", false);
+            gb->setProperty("cara_grid_count", 0);
+        } else {
+            new QVBoxLayout(gb);
+        }
         addToParentLayout(p, gb);
         return WidgetHandle(gb);
-    }, py::arg("parent") = py::none(), py::arg("title") = "");
+    }, py::arg("parent") = py::none(), py::arg("title") = py::str(""), py::arg("cols") = 1);
 
     defDual(m, "create_frame", "createFrame", [](py::object parent) {
         QWidget* p = parentPtr(parent);
@@ -648,56 +753,58 @@ void initGuiModule(py::module_& m)
         return WidgetHandle(f);
     }, py::arg("parent") = py::none());
 
-    defDual(m, "create_label", "createLabel", [](py::object parent, const std::string& text) {
+    defDual(m, "create_label", "createLabel", [](py::object parent, py::object text) {
         QWidget* p = parentPtr(parent);
-        auto* lbl = new QLabel(toQString(text), p);
+        auto* lbl = new QLabel(pyToQString(text), p);
         addToParentLayout(p, lbl);
         return WidgetHandle(lbl);
-    }, py::arg("parent") = py::none(), py::arg("text") = "");
+    }, py::arg("parent") = py::none(), py::arg("text") = py::str(""));
 
-    defDual(m, "create_line_edit", "createLineEdit", [](py::object parent, const std::string& text) {
+    defDual(m, "create_line_edit", "createLineEdit", [](py::object parent, py::object text) {
         QWidget* p = parentPtr(parent);
-        auto* le = new QLineEdit(toQString(text), p);
+        auto* le = new QLineEdit(pyToQString(text), p);
         addToParentLayout(p, le);
         return WidgetHandle(le);
-    }, py::arg("parent") = py::none(), py::arg("text") = "");
+    }, py::arg("parent") = py::none(), py::arg("text") = py::str(""));
 
-    defDual(m, "create_multi_line_edit", "createMultiLineEdit", [](py::object parent, const std::string& text) {
+    defDual(m, "create_multi_line_edit", "createMultiLineEdit", [](py::object parent, py::object text) {
         QWidget* p = parentPtr(parent);
-        auto* te = new QPlainTextEdit(toQString(text), p);
+        auto* te = new QPlainTextEdit(pyToQString(text), p);
         addToParentLayout(p, te);
         return WidgetHandle(te);
-    }, py::arg("parent") = py::none(), py::arg("text") = "");
+    }, py::arg("parent") = py::none(), py::arg("text") = py::str(""));
 
-    defDual(m, "create_text_view", "createTextView", [](py::object parent, const std::string& text) {
+    defDual(m, "create_text_view", "createTextView", [](py::object parent, py::object text) {
         QWidget* p = parentPtr(parent);
         auto* tv = new QTextEdit(p);
         tv->setReadOnly(true);
-        if (!text.empty()) tv->setText(toQString(text));
+        QString qt = pyToQString(text);
+        if (!qt.isEmpty()) tv->setText(qt);
         addToParentLayout(p, tv);
         return WidgetHandle(tv);
-    }, py::arg("parent") = py::none(), py::arg("text") = "");
+    }, py::arg("parent") = py::none(), py::arg("text") = py::str(""));
 
-    defDual(m, "create_push_button", "createPushButton", [](py::object parent, const std::string& text) {
+    defDual(m, "create_push_button", "createPushButton", [](py::object parent, py::object text) {
         QWidget* p = parentPtr(parent);
-        auto* btn = new QPushButton(toQString(text), p);
+        auto* btn = new QPushButton(pyToQString(text), p);
         addToParentLayout(p, btn);
         return WidgetHandle(btn);
-    }, py::arg("parent") = py::none(), py::arg("text") = "");
+    }, py::arg("parent") = py::none(), py::arg("text") = py::str(""));
 
-    defDual(m, "create_check_box", "createCheckBox", [](py::object parent, const std::string& text) {
+    defDual(m, "create_check_box", "createCheckBox", [](py::object parent, py::object text) {
         QWidget* p = parentPtr(parent);
-        auto* cb = new QCheckBox(toQString(text), p);
+        auto* cb = new QCheckBox(pyToQString(text), p);
         addToParentLayout(p, cb);
         return WidgetHandle(cb);
-    }, py::arg("parent") = py::none(), py::arg("text") = "");
+    }, py::arg("parent") = py::none(), py::arg("text") = py::str(""));
 
-    defDual(m, "create_radio_button", "createRadioButton", [](py::object parent, const std::string& text) {
+    defDual(m, "create_radio_button", "createRadioButton", [](py::object parent, py::object text) {
         QWidget* p = parentPtr(parent);
-        auto* rb = new QRadioButton(toQString(text), p);
+        auto* rb = new QRadioButton(pyToQString(text), p);
+        rb->setAutoExclusive(false);
         addToParentLayout(p, rb);
         return WidgetHandle(rb);
-    }, py::arg("parent") = py::none(), py::arg("text") = "");
+    }, py::arg("parent") = py::none(), py::arg("text") = py::str(""));
 
     defDual(m, "create_combo_box", "createComboBox", [](py::object parent) {
         QWidget* p = parentPtr(parent);

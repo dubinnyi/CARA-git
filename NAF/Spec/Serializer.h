@@ -63,6 +63,7 @@ namespace Spec
 
 		static const int s_version;
 		static const int s_subversion;
+		static bool s_interactive;
 	private:
 		void writeObjectDef( QTextStream&, ObjectDef* );
 		void writeObject( QTextStream&, Root::Object* );

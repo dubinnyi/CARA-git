@@ -85,6 +85,21 @@ inline QString pyToQString(py::handle h)
     return toQString(s);
 }
 
+inline double pyToDouble(py::handle h)
+{
+    if (py::isinstance<py::float_>(h) || py::isinstance<py::int_>(h))
+        return h.cast<double>();
+    py::object f = py::float_(py::reinterpret_borrow<py::object>(h));
+    return f.cast<double>();
+}
+
+inline int pyToInt(py::handle h)
+{
+    if (py::isinstance<py::int_>(h) && !py::isinstance<py::bool_>(h))
+        return h.cast<int>();
+    return static_cast<int>(pyToDouble(h));
+}
+
 inline py::object anyToPy(const Root::Any& a)
 {
     switch (a.getType()) {

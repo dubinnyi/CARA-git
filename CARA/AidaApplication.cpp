@@ -9,6 +9,7 @@
 
 #include <PyScript/PyEngine.h>
 #include <PySpec/PySpec.h>
+#include <Spec/Serializer.h>
 #include <Root/MessageLog.h>
 
 #include <QApplication>
@@ -195,6 +196,8 @@ AidaApplication::AidaApplication()
         print_error("Silent mode not supported in batch or terminal mode!");
         d_silent = false;
     }
+
+    Spec::Serializer::s_interactive = hasGui();
 
     if (!rep.isEmpty()) {
         try {

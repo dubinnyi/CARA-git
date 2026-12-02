@@ -153,11 +153,11 @@ void bindBufferAndSpectrum(py::module_& m)
     defDual(bufCls, "get_sample_count", "getSampleCount", [](const Buffer& b, int dim) {
         return int(b.getScale(checkDim1(dim, b.getDimCount())).getSampleCount());
     }, py::arg("dim"));
-    defDual(bufCls, "get_index", "getIndex", [](const Buffer& b, int dim, double ppm) {
-        return int(b.getScale(checkDim1(dim, b.getDimCount())).getIndex(static_cast<PPM>(ppm))) + 1;
+    defDual(bufCls, "get_index", "getIndex", [](const Buffer& b, py::object dimObj, py::object ppmObj) {
+        return int(b.getScale(checkDim1(pyToInt(dimObj), b.getDimCount())).getIndex(static_cast<PPM>(pyToDouble(ppmObj)))) + 1;
     }, py::arg("dim"), py::arg("ppm"));
-    defDual(bufCls, "get_freq", "getFreq", [](const Buffer& b, int dim, double idx1) {
-        return double(b.getScale(checkDim1(dim, b.getDimCount())).getFreq(static_cast<float>(idx1 - 1.0)));
+    defDual(bufCls, "get_freq", "getFreq", [](const Buffer& b, py::object dimObj, py::object idx1Obj) {
+        return double(b.getScale(checkDim1(pyToInt(dimObj), b.getDimCount())).getFreq(static_cast<float>(pyToDouble(idx1Obj) - 1.0)));
     }, py::arg("dim"), py::arg("index"));
     defDual(bufCls, "get_at", "getAt", [](const Buffer& b, py::args args) {
         const int dim = b.getDimCount();
@@ -166,7 +166,7 @@ void bindBufferAndSpectrum(py::module_& m)
         Point p;
         p.assign(dim, 0);
         for (int d = 0; d < dim; ++d)
-            p[d] = args[d].cast<int>() - 1;
+            p[d] = pyToInt(args[d]) - 1;
         return double(b.getAt(p));
     });
     defDual(bufCls, "set_at", "setAt", [](Buffer& b, py::args args) {
@@ -176,17 +176,17 @@ void bindBufferAndSpectrum(py::module_& m)
         Point p;
         p.assign(dim, 0);
         for (int d = 0; d < dim; ++d)
-            p[d] = args[d].cast<int>() - 1;
-        b.setAt(p, args[dim].cast<Amplitude>());
+            p[d] = pyToInt(args[d]) - 1;
+        b.setAt(p, static_cast<Amplitude>(pyToDouble(args[dim])));
     });
     defDual(bufCls, "get_at_ppm", "getAtPpm", [](const Buffer& b, py::args args) {
         const int dim = b.getDimCount();
         if (int(args.size()) != dim)
             throw std::invalid_argument("Expected " + std::to_string(dim) + " ppm arguments");
         if (dim == 2)
-            return double(b.getAtPpm(args[0].cast<PPM>(), args[1].cast<PPM>()));
+            return double(b.getAtPpm(static_cast<PPM>(pyToDouble(args[0])), static_cast<PPM>(pyToDouble(args[1]))));
         if (dim == 1)
-            return double(b.getAtPpm(args[0].cast<PPM>()));
+            return double(b.getAtPpm(static_cast<PPM>(pyToDouble(args[0]))));
         throw std::runtime_error("Only 1D or 2D buffers support get_at_ppm");
     });
     bufCls.def("resample", [](Buffer& b, int nx, int ny) {
@@ -405,14 +405,14 @@ void bindBufferAndSpectrum(py::module_& m)
         const char* lbl = s.getLabel(checkDim1(dim, s.getDimCount()));
         return std::string(lbl ? lbl : "");
     }, py::arg("dim"));
-    defDual(specCls, "get_sample_count", "getSampleCount", [](const Spectrum& s, int dim) {
-        return int(s.getScale(checkDim1(dim, s.getDimCount())).getSampleCount());
+    defDual(specCls, "get_sample_count", "getSampleCount", [](const Spectrum& s, py::object dimObj) {
+        return int(s.getScale(checkDim1(pyToInt(dimObj), s.getDimCount())).getSampleCount());
     }, py::arg("dim"));
-    defDual(specCls, "get_index", "getIndex", [](const Spectrum& s, int dim, double ppm) {
-        return int(s.getScale(checkDim1(dim, s.getDimCount())).getIndex(static_cast<PPM>(ppm))) + 1;
+    defDual(specCls, "get_index", "getIndex", [](const Spectrum& s, py::object dimObj, py::object ppmObj) {
+        return int(s.getScale(checkDim1(pyToInt(dimObj), s.getDimCount())).getIndex(static_cast<PPM>(pyToDouble(ppmObj)))) + 1;
     }, py::arg("dim"), py::arg("ppm"));
-    defDual(specCls, "get_freq", "getFreq", [](const Spectrum& s, int dim, double idx1) {
-        return double(s.getScale(checkDim1(dim, s.getDimCount())).getFreq(static_cast<float>(idx1 - 1.0)));
+    defDual(specCls, "get_freq", "getFreq", [](const Spectrum& s, py::object dimObj, py::object idx1Obj) {
+        return double(s.getScale(checkDim1(pyToInt(dimObj), s.getDimCount())).getFreq(static_cast<float>(pyToDouble(idx1Obj) - 1.0)));
     }, py::arg("dim"), py::arg("index"));
     defDual(specCls, "get_at", "getAt", [](Spectrum& s, py::args args) {
         const int dim = s.getDimCount();
@@ -421,7 +421,7 @@ void bindBufferAndSpectrum(py::module_& m)
         Point p;
         p.assign(dim, 0);
         for (int d = 0; d < dim; ++d)
-            p[d] = args[d].cast<int>() - 1;
+            p[d] = pyToInt(args[d]) - 1;
         py::gil_scoped_release release;
         return double(s.getAt(p));
     });
@@ -432,7 +432,7 @@ void bindBufferAndSpectrum(py::module_& m)
         PpmPoint p;
         p.assign(dim, 0);
         for (int d = 0; d < dim; ++d)
-            p[d] = args[d].cast<PPM>();
+            p[d] = static_cast<PPM>(pyToDouble(args[d]));
         py::gil_scoped_release release;
         return double(s.getAt(p, true, true));
     });

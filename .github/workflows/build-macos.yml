@@ -30,16 +30,18 @@ jobs:
 
       - name: Install Qt 6, Python 3.12, CMake, and Ninja via Homebrew
         run: |
-          brew install qt cmake ninja python@3.12
+          brew install qt cmake ninja
+          brew install python@3.12 || brew link --overwrite python@3.12 || true
           QT_PREFIX="$(brew --prefix qt)"
           PY_PREFIX="$(brew --prefix python@3.12)"
           PY_FRAMEWORK="${PY_PREFIX}/Frameworks/Python.framework"
+          test -d "${PY_FRAMEWORK}/Versions/3.12"
           echo "QT_PREFIX=${QT_PREFIX}" >> "$GITHUB_ENV"
           echo "PY_PREFIX=${PY_PREFIX}" >> "$GITHUB_ENV"
           echo "PY_FRAMEWORK=${PY_FRAMEWORK}" >> "$GITHUB_ENV"
           echo "${QT_PREFIX}/bin" >> "$GITHUB_PATH"
           "${QT_PREFIX}/bin/qmake" -version
-          "${PY_PREFIX}/bin/python3.12" --version
+          "${PY_FRAMEWORK}/Versions/3.12/bin/python3.12" --version
 
       - name: Configure and build CARA (macOS Release)
         run: |
@@ -52,40 +54,99 @@ jobs:
           file build-macos/CARA.app/Contents/MacOS/CARA
           ls -lh build-macos/CARA.app/Contents/MacOS/CARA
 
-      - name: Bundle Qt 6 and standalone Python 3.12 framework and ad-hoc sign CARA.app
+      - name: Bundle Qt 6 and standalone Python 3.12 runtime and ad-hoc sign CARA.app
         run: |
           "${QT_PREFIX}/bin/macdeployqt" build-macos/CARA.app -verbose=1
 
-          # Copy standalone Python 3.12 framework into CARA.app/Contents/Frameworks/
-          mkdir -p build-macos/CARA.app/Contents/Frameworks
-          ditto "${PY_FRAMEWORK}" build-macos/CARA.app/Contents/Frameworks/Python.framework
-          # Prune unneeded test suites, caches, and tkinter/idle to keep bundle compact
-          rm -rf build-macos/CARA.app/Contents/Frameworks/Python.framework/Versions/3.12/lib/python3.12/test \
-                 build-macos/CARA.app/Contents/Frameworks/Python.framework/Versions/3.12/lib/python3.12/idlelib \
-                 build-macos/CARA.app/Contents/Frameworks/Python.framework/Versions/3.12/lib/python3.12/tkinter \
-                 build-macos/CARA.app/Contents/Frameworks/Python.framework/Versions/3.12/lib/python3.12/ensurepip \
-                 build-macos/CARA.app/Contents/Frameworks/Python.framework/Versions/3.12/Resources/Python.app
-          find build-macos/CARA.app/Contents/Frameworks/Python.framework -name "__pycache__" -type d -exec rm -rf {} + 2>/dev/null || true
+          # Bundle Python 3.12 as a plain dylib in Contents/Frameworks/ and stdlib in Contents/Resources/python/
+          # (Avoids Homebrew Python.framework layout quirks that fail codesign verification.)
+          mkdir -p build-macos/CARA.app/Contents/Frameworks \
+                   build-macos/CARA.app/Contents/Resources/python/lib
+          cp -f "${PY_FRAMEWORK}/Versions/3.12/Python" \
+            build-macos/CARA.app/Contents/Frameworks/libpython3.12.dylib
+          chmod 755 build-macos/CARA.app/Contents/Frameworks/libpython3.12.dylib
+          ditto "${PY_FRAMEWORK}/Versions/3.12/lib/python3.12" \
+            build-macos/CARA.app/Contents/Resources/python/lib/python3.12
 
-          # Rewrite CARA's libpython reference to load bundled framework via @executable_path
-          ORIG_PY_LIB="$(otool -L build-macos/CARA.app/Contents/MacOS/CARA | awk '/Python\.framework/ {print $1; exit}')"
+          # Prune unneeded test suites, caches, and tkinter/idle to keep bundle compact
+          rm -rf build-macos/CARA.app/Contents/Resources/python/lib/python3.12/test \
+                 build-macos/CARA.app/Contents/Resources/python/lib/python3.12/idlelib \
+                 build-macos/CARA.app/Contents/Resources/python/lib/python3.12/tkinter \
+                 build-macos/CARA.app/Contents/Resources/python/lib/python3.12/ensurepip \
+                 build-macos/CARA.app/Contents/Resources/python/lib/python3.12/site-packages \
+                 build-macos/CARA.app/Contents/Resources/python/lib/python3.12/config-3.12-darwin
+          find build-macos/CARA.app/Contents/Resources/python -name "__pycache__" -type d -exec rm -rf {} + 2>/dev/null || true
+
+          # Rewrite CARA's libpython reference and relocate any Homebrew dylib deps of libpython/lib-dynload
+          ORIG_PY_LIB="$(otool -L build-macos/CARA.app/Contents/MacOS/CARA | awk '/Python\.framework|libpython/ {print $1; exit}')"
           if [ -n "${ORIG_PY_LIB}" ]; then
             install_name_tool -change "${ORIG_PY_LIB}" \
-              "@executable_path/../Frameworks/Python.framework/Versions/3.12/Python" \
+              "@executable_path/../Frameworks/libpython3.12.dylib" \
               build-macos/CARA.app/Contents/MacOS/CARA
           fi
-          install_name_tool -id "@executable_path/../Frameworks/Python.framework/Versions/3.12/Python" \
-            build-macos/CARA.app/Contents/Frameworks/Python.framework/Versions/3.12/Python
+          install_name_tool -id "@executable_path/../Frameworks/libpython3.12.dylib" \
+            build-macos/CARA.app/Contents/Frameworks/libpython3.12.dylib
+
+          "${PY_FRAMEWORK}/Versions/3.12/bin/python3.12" - <<'PY'
+          import os, shutil, stat, subprocess
+
+          fw_dir = "build-macos/CARA.app/Contents/Frameworks"
+          dynload_dir = "build-macos/CARA.app/Contents/Resources/python/lib/python3.12/lib-dynload"
+          targets = [os.path.join(fw_dir, "libpython3.12.dylib")]
+          if os.path.isdir(dynload_dir):
+              for fn in os.listdir(dynload_dir):
+                  if fn.endswith(".so"):
+                      targets.append(os.path.join(dynload_dir, fn))
+
+          seen = set()
+          copied = []
+          while targets:
+              bin_path = targets.pop(0)
+              if bin_path in seen or not os.path.exists(bin_path):
+                  continue
+              seen.add(bin_path)
+              out = subprocess.check_output(["otool", "-L", bin_path], text=True)
+              for line in out.splitlines()[1:]:
+                  dep = line.strip().split(" ", 1)[0]
+                  if not (dep.startswith("/opt/homebrew/") or dep.startswith("/usr/local/")):
+                      continue
+                  if "Python.framework" in dep:
+                      subprocess.check_call([
+                          "install_name_tool", "-change", dep,
+                          "@executable_path/../Frameworks/libpython3.12.dylib",
+                          bin_path,
+                      ])
+                      continue
+                  base = os.path.basename(dep)
+                  dst = os.path.join(fw_dir, base)
+                  if not os.path.exists(dst) and os.path.exists(dep):
+                      shutil.copy2(os.path.realpath(dep), dst)
+                      os.chmod(dst, os.stat(dst).st_mode | stat.S_IWUSR | stat.S_IRUSR | stat.S_IXUSR)
+                      subprocess.check_call(["install_name_tool", "-id", f"@executable_path/../Frameworks/{base}", dst])
+                      copied.append(base)
+                      targets.append(dst)
+                  os.chmod(bin_path, os.stat(bin_path).st_mode | stat.S_IWUSR)
+                  subprocess.check_call([
+                      "install_name_tool", "-change", dep,
+                      f"@executable_path/../Frameworks/{base}",
+                      bin_path,
+                  ])
+          print(f"Relocated {len(copied)} extra Python Homebrew dylibs:", ", ".join(sorted(copied)))
+          PY
 
           otool -L build-macos/CARA.app/Contents/MacOS/CARA
+          find build-macos/CARA.app/Contents/Resources/python -name "*.so" -exec codesign --force --sign - {} \;
+          find build-macos/CARA.app/Contents/Frameworks -maxdepth 1 -name "*.dylib" -exec codesign --force --sign - {} \;
           codesign --force --deep --sign - build-macos/CARA.app
-          codesign --verify --verbose=1 build-macos/CARA.app
+          codesign --verify --deep --verbose=1 build-macos/CARA.app
 
       - name: Headless Python 3 & Lua->Python smoke test (bundled CARA.app)
         run: |
           QT_QPA_PLATFORM=offscreen ./build-macos/CARA.app/Contents/MacOS/CARA -b -p '
-          import cara
+          import os, sys, json, cara
           from cara import spec
+          print("Bundled os.__file__:", os.__file__)
+          assert "CARA.app/Contents/Resources/python" in os.__file__, f"Not using bundled stdlib: {os.__file__}"
           p = cara.create_project("ci_mac")
           sys1 = p.create_system()
           spin = p.create_spin("H", 8.123)

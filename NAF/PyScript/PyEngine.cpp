@@ -57,7 +57,8 @@ static QString detectBundledPythonHome()
             continue;
         // Check for a stdlib indicator inside candidate home
         bool hasStdlib = false;
-        const QStringList subdirs = { "lib", "Lib", "lib/python3.12", "lib/python3.13", "lib/python3.11", "lib/python3.10" };
+        const QString verDir = QString("lib/python%1.%2").arg(PY_MAJOR_VERSION).arg(PY_MINOR_VERSION);
+        const QStringList subdirs = { verDir, "lib", "Lib" };
         for (const QString& sd : subdirs) {
             if (QFileInfo::exists(d.filePath(sd + "/os.py")) ||
                 QFileInfo::exists(d.filePath(sd + "/encodings/__init__.py"))) {
@@ -189,9 +190,10 @@ struct Engine::Impl
                 PyConfig config;
                 PyConfig_InitPythonConfig(&config);
                 config.install_signal_handlers = 0;
-                std::wstring wHome = bundledHome.toStdWString();
+                std::wstring wHome = QDir::toNativeSeparators(bundledHome).toStdWString();
                 PyConfig_SetString(&config, &config.home, wHome.c_str());
                 py::initialize_interpreter(&config, 0, nullptr, false);
+                PyConfig_Clear(&config);
             } else {
                 py::initialize_interpreter(false, 0, nullptr, false);
             }

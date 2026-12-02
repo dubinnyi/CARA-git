@@ -130,24 +130,24 @@ void bindPeakListAndProject(py::module_& m)
     py::class_<Peak, Root::Object, Root::Ref<Peak>> peakCls(m, "Peak");
     defDual(peakCls, "get_id", "getId", [](const Peak& p) { return int(p.getId()); });
     defDual(peakCls, "get_color", "getColor", [](const Peak& p) { return int(p.getColor()); });
-    defDual(peakCls, "set_color", "setColor", [](Peak& p, int c) {
-        p.getOwner()->setColor(&p, static_cast<Root::UInt8>(c));
+    defDual(peakCls, "set_color", "setColor", [](Peak& p, py::object c) {
+        p.getOwner()->setColor(&p, static_cast<Root::UInt8>(pyToInt(c)));
     }, py::arg("color"));
     defDual(peakCls, "get_label", "getLabel", [](const Peak& p) { return std::string(p.getTag().data()); });
-    defDual(peakCls, "set_label", "setLabel", [](Peak& p, const std::string& lbl) {
-        p.getOwner()->setTag(&p, toLatin1(lbl).constData());
-    }, py::arg("label") = std::string());
+    defDual(peakCls, "set_label", "setLabel", [](Peak& p, py::object lbl) {
+        p.getOwner()->setTag(&p, pyToLatin1(lbl).constData());
+    }, py::arg("label") = py::str(""));
     defDual(peakCls, "get_vol", "getVol", [](const Peak& p, Spectrum* spec) {
         return double(p.getVol(spec));
     }, py::arg("spectrum") = py::none());
-    defDual(peakCls, "set_vol", "setVol", [](Peak& p, double v, Spectrum* spec) {
-        p.getOwner()->setVol(&p, static_cast<Amplitude>(v), spec);
+    defDual(peakCls, "set_vol", "setVol", [](Peak& p, py::object v, Spectrum* spec) {
+        p.getOwner()->setVol(&p, static_cast<Amplitude>(pyToDouble(v)), spec);
     }, py::arg("vol") = 0.0, py::arg("spectrum") = py::none());
     defDual(peakCls, "get_amp", "getAmp", [](const Peak& p, Spectrum* spec) {
         return double(p.getAmp(spec));
     }, py::arg("spectrum") = py::none());
-    defDual(peakCls, "set_amp", "setAmp", [](Peak& p, double a, Spectrum* spec) {
-        p.getOwner()->setAmp(&p, static_cast<Amplitude>(a), spec);
+    defDual(peakCls, "set_amp", "setAmp", [](Peak& p, py::object a, Spectrum* spec) {
+        p.getOwner()->setAmp(&p, static_cast<Amplitude>(pyToDouble(a)), spec);
     }, py::arg("amp") = 0.0, py::arg("spectrum") = py::none());
     defDual(peakCls, "get_pos", "getPos", [](const Peak& p, Spectrum* spec) {
         const PeakPos& a = p.getPos(spec);
@@ -159,12 +159,24 @@ void bindPeakListAndProject(py::module_& m)
     }, py::arg("spectrum") = py::none());
     defDual(peakCls, "set_pos", "setPos", [](Peak& p, py::args args) {
         const int dim = p.getDimCount();
-        if (int(args.size()) < dim)
-            throw std::invalid_argument("Expected at least " + std::to_string(dim) + " coordinates");
         PpmPoint pt;
-        for (int i = 0; i < dim; ++i)
-            pt.push_back(args[i].cast<PPM>());
-        Spectrum* spec = (int(args.size()) > dim && !args[dim].is_none()) ? args[dim].cast<Spectrum*>() : nullptr;
+        Spectrum* spec = nullptr;
+        if (args.size() >= 1 && (py::isinstance<py::tuple>(args[0]) || py::isinstance<py::list>(args[0]))) {
+            py::sequence seq = args[0].cast<py::sequence>();
+            if (int(seq.size()) < dim)
+                throw std::invalid_argument("Expected at least " + std::to_string(dim) + " coordinates");
+            for (int i = 0; i < dim; ++i)
+                pt.push_back(static_cast<PPM>(pyToDouble(seq[i])));
+            if (args.size() > 1 && !args[1].is_none())
+                spec = args[1].cast<Spectrum*>();
+        } else {
+            if (int(args.size()) < dim)
+                throw std::invalid_argument("Expected at least " + std::to_string(dim) + " coordinates");
+            for (int i = 0; i < dim; ++i)
+                pt.push_back(static_cast<PPM>(pyToDouble(args[i])));
+            if (int(args.size()) > dim && !args[dim].is_none())
+                spec = args[dim].cast<Spectrum*>();
+        }
         p.getOwner()->setPos(&p, pt, spec);
     });
     defDual(peakCls, "get_assig", "getAssig", [](const Peak& p) {
@@ -177,11 +189,19 @@ void bindPeakListAndProject(py::module_& m)
     });
     defDual(peakCls, "set_assig", "setAssig", [](Peak& p, py::args args) {
         const int dim = p.getDimCount();
-        if (int(args.size()) != dim)
-            throw std::invalid_argument("Expected " + std::to_string(dim) + " spin IDs");
         Peak::Assig a;
-        for (int i = 0; i < dim; ++i)
-            a[i] = args[i].cast<Root::Index>();
+        if (args.size() == 1 && (py::isinstance<py::tuple>(args[0]) || py::isinstance<py::list>(args[0]))) {
+            py::sequence seq = args[0].cast<py::sequence>();
+            if (int(seq.size()) != dim)
+                throw std::invalid_argument("Expected " + std::to_string(dim) + " spin IDs");
+            for (int i = 0; i < dim; ++i)
+                a[i] = static_cast<Root::Index>(pyToInt(seq[i]));
+        } else {
+            if (int(args.size()) != dim)
+                throw std::invalid_argument("Expected " + std::to_string(dim) + " spin IDs");
+            for (int i = 0; i < dim; ++i)
+                a[i] = static_cast<Root::Index>(pyToInt(args[i]));
+        }
         p.getOwner()->setAssig(&p, a);
     });
     defDual(peakCls, "get_model", "getModel", [](const Peak& p, Spectrum* spec) {
@@ -233,53 +253,81 @@ void bindPeakListAndProject(py::module_& m)
             d[py::int_(int(kv.first))] = py::cast(kv.second);
         return d;
     });
-    defDual(plCls, "get_peak", "getPeak", [](const PeakList& pl, int id) -> py::object {
-        auto it = pl.getPeaks().find(id);
+    defDual(plCls, "get_peak", "getPeak", [](const PeakList& pl, py::object idObj) -> py::object {
+        auto it = pl.getPeaks().find(pyToInt(idObj));
         return it == pl.getPeaks().end() ? py::none() : py::cast(it->second);
     }, py::arg("id"));
     defDual(plCls, "create_peak", "createPeak", [](PeakList& pl, py::args args) {
         const int dim = pl.getDimCount();
-        if (int(args.size()) != dim)
-            throw std::invalid_argument("Expected " + std::to_string(dim) + " coordinates");
         Peak::Position pos;
-        for (int i = 0; i < dim; ++i)
-            pos.d_pos[i] = args[i].cast<PPM>();
+        if (args.size() == 1 && (py::isinstance<py::tuple>(args[0]) || py::isinstance<py::list>(args[0]))) {
+            py::sequence seq = args[0].cast<py::sequence>();
+            if (int(seq.size()) != dim)
+                throw std::invalid_argument("Expected " + std::to_string(dim) + " coordinates");
+            for (int i = 0; i < dim; ++i)
+                pos.d_pos[i] = static_cast<PPM>(pyToDouble(seq[i]));
+        } else {
+            if (int(args.size()) != dim)
+                throw std::invalid_argument("Expected " + std::to_string(dim) + " coordinates");
+            for (int i = 0; i < dim; ++i)
+                pos.d_pos[i] = static_cast<PPM>(pyToDouble(args[i]));
+        }
         return Root::Ref<Peak>(pl.addPosition(pos));
     });
     defDual(plCls, "remove_peak", "removePeak", [](PeakList& pl, Peak* p) {
         if (p) pl.deletePosition(p);
     }, py::arg("peak"));
-    defDual(plCls, "set_vol", "setVol", [](PeakList& pl, Peak* p, double v, Spectrum* spec) {
-        if (p) pl.setVol(p, static_cast<Amplitude>(v), spec);
+    defDual(plCls, "set_vol", "setVol", [](PeakList& pl, Peak* p, py::object v, Spectrum* spec) {
+        if (p) pl.setVol(p, static_cast<Amplitude>(pyToDouble(v)), spec);
     }, py::arg("peak"), py::arg("vol") = 0.0, py::arg("spectrum") = py::none());
-    defDual(plCls, "set_amp", "setAmp", [](PeakList& pl, Peak* p, double a, Spectrum* spec) {
-        if (p) pl.setAmp(p, static_cast<Amplitude>(a), spec);
+    defDual(plCls, "set_amp", "setAmp", [](PeakList& pl, Peak* p, py::object a, Spectrum* spec) {
+        if (p) pl.setAmp(p, static_cast<Amplitude>(pyToDouble(a)), spec);
     }, py::arg("peak"), py::arg("amp") = 0.0, py::arg("spectrum") = py::none());
-    defDual(plCls, "set_color", "setColor", [](PeakList& pl, Peak* p, int c) {
-        if (p) pl.setColor(p, static_cast<Root::UInt8>(c));
+    defDual(plCls, "set_color", "setColor", [](PeakList& pl, Peak* p, py::object c) {
+        if (p) pl.setColor(p, static_cast<Root::UInt8>(pyToInt(c)));
     }, py::arg("peak"), py::arg("color"));
-    defDual(plCls, "set_label", "setLabel", [](PeakList& pl, Peak* p, const std::string& lbl) {
-        if (p) pl.setTag(p, toLatin1(lbl).constData());
-    }, py::arg("peak"), py::arg("label") = std::string());
+    defDual(plCls, "set_label", "setLabel", [](PeakList& pl, Peak* p, py::object lbl) {
+        if (p) pl.setTag(p, pyToLatin1(lbl).constData());
+    }, py::arg("peak"), py::arg("label") = py::str(""));
     defDual(plCls, "set_pos", "setPos", [](PeakList& pl, Peak* p, py::args args) {
         if (!p) throw std::invalid_argument("Peak cannot be None");
         const int dim = pl.getDimCount();
-        if (int(args.size()) < dim)
-            throw std::invalid_argument("Expected at least " + std::to_string(dim) + " coordinates");
         PpmPoint pt;
-        for (int i = 0; i < dim; ++i)
-            pt.push_back(args[i].cast<PPM>());
-        Spectrum* spec = (int(args.size()) > dim && !args[dim].is_none()) ? args[dim].cast<Spectrum*>() : nullptr;
+        Spectrum* spec = nullptr;
+        if (args.size() >= 1 && (py::isinstance<py::tuple>(args[0]) || py::isinstance<py::list>(args[0]))) {
+            py::sequence seq = args[0].cast<py::sequence>();
+            if (int(seq.size()) < dim)
+                throw std::invalid_argument("Expected at least " + std::to_string(dim) + " coordinates");
+            for (int i = 0; i < dim; ++i)
+                pt.push_back(static_cast<PPM>(pyToDouble(seq[i])));
+            if (args.size() > 1 && !args[1].is_none())
+                spec = args[1].cast<Spectrum*>();
+        } else {
+            if (int(args.size()) < dim)
+                throw std::invalid_argument("Expected at least " + std::to_string(dim) + " coordinates");
+            for (int i = 0; i < dim; ++i)
+                pt.push_back(static_cast<PPM>(pyToDouble(args[i])));
+            if (int(args.size()) > dim && !args[dim].is_none())
+                spec = args[dim].cast<Spectrum*>();
+        }
         pl.setPos(p, pt, spec);
     });
     defDual(plCls, "set_assig", "setAssig", [](PeakList& pl, Peak* p, py::args args) {
         if (!p) throw std::invalid_argument("Peak cannot be None");
         const int dim = pl.getDimCount();
-        if (int(args.size()) != dim)
-            throw std::invalid_argument("Expected " + std::to_string(dim) + " spin IDs");
         Peak::Assig a;
-        for (int i = 0; i < dim; ++i)
-            a[i] = args[i].cast<Root::Index>();
+        if (args.size() == 1 && (py::isinstance<py::tuple>(args[0]) || py::isinstance<py::list>(args[0]))) {
+            py::sequence seq = args[0].cast<py::sequence>();
+            if (int(seq.size()) != dim)
+                throw std::invalid_argument("Expected " + std::to_string(dim) + " spin IDs");
+            for (int i = 0; i < dim; ++i)
+                a[i] = static_cast<Root::Index>(pyToInt(seq[i]));
+        } else {
+            if (int(args.size()) != dim)
+                throw std::invalid_argument("Expected " + std::to_string(dim) + " spin IDs");
+            for (int i = 0; i < dim; ++i)
+                a[i] = static_cast<Root::Index>(pyToInt(args[i]));
+        }
         pl.setAssig(p, a);
     });
     defDual(plCls, "get_batch_list", "getBatchList", [](const PeakList& pl) {
@@ -470,8 +518,8 @@ void bindPeakListAndProject(py::module_& m)
         }
         return d;
     });
-    defDual(projCls, "get_spectrum", "getSpectrum", [](const Project& p, int id) -> py::object {
-        Spectrum* s = p.getSpec(id);
+    defDual(projCls, "get_spectrum", "getSpectrum", [](const Project& p, py::object idObj) -> py::object {
+        Spectrum* s = p.getSpec(pyToInt(idObj));
         if (!s) return py::none();
         s->open();
         return py::cast(Root::Ref<Spectrum>(s));
@@ -535,16 +583,16 @@ void bindPeakListAndProject(py::module_& m)
         }
         p.getRepository()->touch();
     }, py::arg("spec_id"));
-    defDual(projCls, "get_calibration", "getCalibration", [](const Project& p, int id, int dim) {
-        SpectrumPeer* spec = p.getSpec(id);
+    defDual(projCls, "get_calibration", "getCalibration", [](const Project& p, py::object idObj, py::object dimObj) {
+        SpectrumPeer* spec = p.getSpec(pyToInt(idObj));
         if (!spec) throw std::invalid_argument("Invalid spectrum id");
-        return double(spec->getScaleAdjust(checkModelDim1(dim, spec->getDimCount())));
+        return double(spec->getScaleAdjust(checkModelDim1(pyToInt(dimObj), spec->getDimCount())));
     }, py::arg("spec_id"), py::arg("dim"));
-    defDual(projCls, "set_calibration", "setCalibration", [](Project& p, int id, int dim, double off) {
-        SpectrumPeer* spec = p.getSpec(id);
+    defDual(projCls, "set_calibration", "setCalibration", [](Project& p, py::object idObj, py::object dimObj, py::object offObj) {
+        SpectrumPeer* spec = p.getSpec(pyToInt(idObj));
         if (!spec) throw std::invalid_argument("Invalid spectrum id");
-        int d = checkModelDim1(dim, spec->getDimCount());
-        spec->setOffset(spec->getRotation()[d], static_cast<PPM>(off));
+        int d = checkModelDim1(pyToInt(dimObj), spec->getDimCount());
+        spec->setOffset(spec->getRotation()[d], static_cast<PPM>(pyToDouble(offObj)));
     }, py::arg("spec_id"), py::arg("dim"), py::arg("offset"));
 
     defDual(projCls, "get_sequence", "getSequence", [](const Project& p) {
@@ -553,8 +601,8 @@ void bindPeakListAndProject(py::module_& m)
             d[py::int_(int(kv.first))] = py::cast(kv.second);
         return d;
     });
-    defDual(projCls, "get_residue", "getResidue", [](const Project& p, int id) -> py::object {
-        Residue* r = p.getSequence()->getResidue(id);
+    defDual(projCls, "get_residue", "getResidue", [](const Project& p, py::object idObj) -> py::object {
+        Residue* r = p.getSequence()->getResidue(pyToInt(idObj));
         return r ? py::cast(Root::Ref<Residue>(r)) : py::none();
     }, py::arg("id"));
     defDual(projCls, "add_residue", "addResidue",
@@ -567,7 +615,7 @@ void bindPeakListAndProject(py::module_& m)
         else if (nrObj.is_none())
             p.getSequence()->addResidue(r, pyToLatin1(chainObj).constData());
         else
-            p.getSequence()->addResidue(r, pyToLatin1(chainObj).constData(), nrObj.cast<int>());
+            p.getSequence()->addResidue(r, pyToLatin1(chainObj).constData(), pyToInt(nrObj));
         return r;
     }, py::arg("residue_type"), py::arg("chain") = py::none(), py::arg("nr") = py::none());
     defDual(projCls, "set_value", "setValue",
@@ -575,8 +623,8 @@ void bindPeakListAndProject(py::module_& m)
         if (!res) throw std::invalid_argument("Residue cannot be None");
         DisPar dp;
         if (!meanObj.is_none() && !devObj.is_none()) {
-            dp.d_mean = meanObj.cast<PPM>();
-            dp.d_dev = devObj.cast<PPM>();
+            dp.d_mean = static_cast<PPM>(pyToDouble(meanObj));
+            dp.d_dev = static_cast<PPM>(pyToDouble(devObj));
         }
         p.getSequence()->setDisPar(res, toLatin1(atomName).constData(), dp);
     }, py::arg("residue"), py::arg("atom"), py::arg("mean") = py::none(), py::arg("dev") = py::none());
@@ -587,22 +635,22 @@ void bindPeakListAndProject(py::module_& m)
             d[py::int_(int(kv.first))] = py::cast(kv.second);
         return d;
     });
-    defDual(projCls, "get_spin", "getSpin", [](const Project& p, int id) -> py::object {
-        Spin* s = p.getSpins()->getSpin(id);
+    defDual(projCls, "get_spin", "getSpin", [](const Project& p, py::object idObj) -> py::object {
+        Spin* s = p.getSpins()->getSpin(pyToInt(idObj));
         return s ? py::cast(Root::Ref<Spin>(s)) : py::none();
     }, py::arg("id"));
     defDual(projCls, "create_spin", "createSpin",
-            [](Project& p, const std::string& atomType, double shift, Spectrum* spec) {
+            [](Project& p, const std::string& atomType, py::object shiftObj, Spectrum* spec) {
         AtomType::Isotope iso = AtomType::parseLabel(toLatin1(atomType).constData());
         if (iso == AtomType::None)
             throw std::invalid_argument("Invalid atom type: " + atomType);
-        return Root::Ref<Spin>(p.getSpins()->addSpin(iso, static_cast<PPM>(shift), spec));
+        return Root::Ref<Spin>(p.getSpins()->addSpin(iso, static_cast<PPM>(pyToDouble(shiftObj)), spec));
     }, py::arg("atom_type"), py::arg("shift"), py::arg("spectrum") = py::none());
     defDual(projCls, "remove_spin", "removeSpin", [](Project& p, Spin* s) {
         if (s) p.getSpins()->deleteSpin(s);
     }, py::arg("spin"));
-    defDual(projCls, "set_shift", "setShift", [](Project& p, Spin* s, double shift, Spectrum* spec) {
-        if (s) p.getSpins()->setShift(s, static_cast<PPM>(shift), spec);
+    defDual(projCls, "set_shift", "setShift", [](Project& p, Spin* s, py::object shiftObj, Spectrum* spec) {
+        if (s) p.getSpins()->setShift(s, static_cast<PPM>(pyToDouble(shiftObj)), spec);
     }, py::arg("spin"), py::arg("shift"), py::arg("spectrum") = py::none());
     defDual(projCls, "set_label", "setLabel", [](Project& p, Spin* s, py::object labelObj) {
         if (!s) throw std::invalid_argument("Spin cannot be None");
@@ -621,10 +669,10 @@ void bindPeakListAndProject(py::module_& m)
             p.getSpins()->setLoc(s);
         } else {
             Location loc;
-            loc.d_pos[DimX] = x.cast<double>();
-            loc.d_pos[DimY] = y.cast<double>();
-            loc.d_pos[DimZ] = z.cast<double>();
-            if (!r.is_none()) loc.d_dev = r.cast<double>();
+            loc.d_pos[DimX] = pyToDouble(x);
+            loc.d_pos[DimY] = pyToDouble(y);
+            loc.d_pos[DimZ] = pyToDouble(z);
+            if (!r.is_none()) loc.d_dev = pyToDouble(r);
             p.getSpins()->setLoc(s, loc);
         }
     }, py::arg("spin"), py::arg("x") = py::none(), py::arg("y") = py::none(),
@@ -636,8 +684,8 @@ void bindPeakListAndProject(py::module_& m)
             d[py::int_(int(kv.first))] = py::cast(kv.second);
         return d;
     };
-    auto fnGetSystem = [](const Project& p, int id) -> py::object {
-        SpinSystem* s = p.getSpins()->getSystem(id);
+    auto fnGetSystem = [](const Project& p, py::object idObj) -> py::object {
+        SpinSystem* s = p.getSpins()->getSystem(pyToInt(idObj));
         return s ? py::cast(Root::Ref<SpinSystem>(s)) : py::none();
     };
     defDual(projCls, "get_systems", "getSystems", fnGetSystems);
@@ -679,8 +727,12 @@ void bindPeakListAndProject(py::module_& m)
         return out;
     });
     defDual(projCls, "set_link_params", "setLinkParams",
-            [](Project& p, SpinLink* sl, Spectrum* spec, double rate, int code, bool visible) {
-        if (sl) p.getSpins()->setAlias(sl, spec, static_cast<Root::Float>(rate), static_cast<Root::UInt8>(code), visible);
+            [](Project& p, SpinLink* sl, Spectrum* spec, py::object rateObj, py::object codeObj, bool visible) {
+        if (sl) {
+            double rate = rateObj.is_none() ? 0.0 : pyToDouble(rateObj);
+            int code = codeObj.is_none() ? 0 : pyToInt(codeObj);
+            p.getSpins()->setAlias(sl, spec, static_cast<Root::Float>(rate), static_cast<Root::UInt8>(code), visible);
+        }
     }, py::arg("link"), py::arg("spectrum") = py::none(),
        py::arg("rating") = 0.0, py::arg("code") = 0, py::arg("visible") = true);
 
@@ -782,8 +834,8 @@ void bindPeakListAndProject(py::module_& m)
             d[py::int_(int(kv.first))] = py::cast(kv.second);
         return d;
     });
-    defDual(projCls, "get_peak_list", "getPeakList", [](const Project& p, int id) -> py::object {
-        auto it = p.getPeakLists().find(id);
+    defDual(projCls, "get_peak_list", "getPeakList", [](const Project& p, py::object idObj) -> py::object {
+        auto it = p.getPeakLists().find(pyToInt(idObj));
         return it == p.getPeakLists().end() ? py::none() : py::cast(it->second);
     }, py::arg("id"));
     defDual(projCls, "add_peak_list", "addPeakList", [](Project& p, PeakList* pl) {
