@@ -25,6 +25,8 @@
 #include <QFontDialog>
 #include <QStyleFactory>
 #include <QDockWidget>
+#include <QAbstractItemView>
+#include <QTimer>
 
 #include <Root/Mem.h>
 #include <Gui/Menu.h> 
@@ -60,6 +62,8 @@ using namespace Py;
 #include <SpectrumListView.h>
 #include <SliceScope.h>
 #include <ReportViewer.h>
+#include <Spec/SpectrumPathManager.h>
+#include "SpectrumRelocateDlg.h"
 
 static const Root::UInt32 s_max = 2000000000;
 static const char* CAPTION2 = "CARA - Computer Aided Resonance Assignment";
@@ -94,6 +98,8 @@ namespace DoThis
 	static Action::CmdStr ShowStyle = "ShowStyle";
 	static Action::CmdStr LuaBox = "LuaBox";
     static Action::CmdStr SetupPeakColors = "SetupPeakColors";
+    static Action::CmdStr RelocateSpectra = "RelocateSpectra";
+    static Action::CmdStr ExportPortableProject = "ExportPortableProject";
 }		
 
 ACTION_SLOTS_BEGIN( AidaCentral )
@@ -126,6 +132,8 @@ ACTION_SLOTS_BEGIN( AidaCentral )
     { Action::FileOpen, &AidaCentral::handleFileOpen },
     { Action::FileSave, &AidaCentral::handleFileSave },
     { Action::FileSaveAs, &AidaCentral::handleFileSaveAs },
+    { DoThis::RelocateSpectra, &AidaCentral::handleRelocateSpectra },
+    { DoThis::ExportPortableProject, &AidaCentral::handleExportPortableProject },
     { Action::HelpAbout, &AidaCentral::handleHelpAbout },
 ACTION_SLOTS_END( AidaCentral )
 //////////////////////////////////////////////////////////////////////
@@ -185,6 +193,9 @@ AidaCentral::AidaCentral(Root::Agent* parent, AidaApplication* app):
     getQt()->addDockWidget( Qt::BottomDockWidgetArea, d_locals );
 
 	Engine::inst()->addObserver(this);
+	QTimer::singleShot( 0, getQt(), [this]() {
+		promptRelocateMissingSpectraIfNeeded();
+	} );
     // d_app->runScripts(); // wird in run oder runTerminal ausgefhrt
 
 	/* TEST
@@ -220,6 +231,8 @@ void AidaCentral::buildMenus()
 	menuFile->addSeparator();
     Gui::Menu::item( menuFile, this, Root::Action::FileSave, Qt::CTRL+Qt::Key_S );
     Gui::Menu::item( menuFile, this, Root::Action::FileSaveAs );
+	Gui::Menu::item( menuFile, this, "Relocate Missing Spectra...", DoThis::RelocateSpectra, false );
+	Gui::Menu::item( menuFile, this, "Export Portable Project...", DoThis::ExportPortableProject, false );
 	menuFile->addSeparator();
     Gui::Menu::item( menuFile, Root::Action::FilePrint, Qt::CTRL+Qt::Key_P );
     Gui::Menu::item( menuFile, Root::Action::FileExportPdf );
@@ -618,6 +631,7 @@ void AidaCentral::openRepository(const char * path)
 		Root::ReportToUser::alert( this, "Error Opening Repository", e.what() );
 		return;
 	}
+	promptRelocateMissingSpectraIfNeeded();
 }
 
 void AidaCentral::handleFileQuit( Action& a )
@@ -668,6 +682,42 @@ void AidaCentral::handleFileSaveAs( Action& a )
 {
 	ACTION_ENABLED_IF( a, true );
 	handleSave( true );
+}
+
+void AidaCentral::promptRelocateMissingSpectraIfNeeded()
+{
+	if( !qgetenv( "CARA_NO_AUTO_RELOCATE" ).isEmpty() )
+		return;
+	if( !getRep() || SpectrumPathManager::countMissingSpectra( getRep() ) <= 0 )
+		return;
+	SpectrumRelocateDlg dlg( getRep(), getQt() );
+	dlg.exec();
+	if( dlg.appliedCount() > 0 )
+	{
+		for( QAbstractItemView* v : getQt()->findChildren<QAbstractItemView*>() )
+			v->viewport()->update();
+	}
+	updateTitle();
+}
+
+void AidaCentral::handleRelocateSpectra( Action& a )
+{
+	ACTION_ENABLED_IF( a, getRep() != 0 );
+	SpectrumRelocateDlg dlg( getRep(), getQt() );
+	dlg.exec();
+	if( dlg.appliedCount() > 0 )
+	{
+		for( QAbstractItemView* v : getQt()->findChildren<QAbstractItemView*>() )
+			v->viewport()->update();
+	}
+	updateTitle();
+}
+
+void AidaCentral::handleExportPortableProject( Action& a )
+{
+	ACTION_ENABLED_IF( a, getRep() != 0 && !getRep()->getProjects().empty() );
+	PortableExportDlg dlg( getRep(), getQt() );
+	dlg.exec();
 }
 
 void AidaCentral::handleHelpAbout( Action& a )

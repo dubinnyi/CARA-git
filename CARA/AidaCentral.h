@@ -75,6 +75,9 @@ private:
 	void handleTest( Action& a );
 	void handleHelpAbout( Action& a );
     void handleSetupPeakColors( Action& a );
+    void handleRelocateSpectra( Action& a );
+    void handleExportPortableProject( Action& a );
+    void promptRelocateMissingSpectraIfNeeded();
 	FRIEND_ACTION_HANDLER( AidaCentral );
 	void buildMenus();
 	bool askToCloseWindow() const;	// Override

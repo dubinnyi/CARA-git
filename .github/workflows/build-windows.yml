@@ -2,10 +2,10 @@ name: Build CARA (Windows x86_64)
 
 on:
   push:
-    branches: [ master, main, qt6-modernize, python-scripting ]
+    branches: [ master, main, qt6-modernize, python-scripting, 'maint/**', 'release/**' ]
     tags: [ 'v*' ]
   pull_request:
-    branches: [ master, main, qt6-modernize, python-scripting ]
+    branches: [ master, main, qt6-modernize, python-scripting, 'maint/**', 'release/**' ]
   workflow_dispatch:
 
 permissions:

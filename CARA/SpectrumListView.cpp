@@ -41,6 +41,7 @@
 #include <Dlg.h>
 #include <Gui/InputDlg.h>
 #include "PyCaraExplorer.h"
+#include "SpectrumRelocateDlg.h"
 #include "TestScope.h"
 using namespace Spec;
 using namespace Gui;
@@ -68,6 +69,7 @@ Root::Action::CmdStr SpectrumListView::WriteParamFile = "WriteParamFile";
 Root::Action::CmdStr SpectrumListView::AddColumn = "AddColumn";
 Root::Action::CmdStr SpectrumListView::RemoveCols = "RemoveCols";
 Root::Action::CmdStr SpectrumListView::ReplaceSpec = "ReplaceSpec";
+Root::Action::CmdStr SpectrumListView::RelocateSpecs = "RelocateSpecs";
 Root::Action::CmdStr SpectrumListView::ShowTable = "ShowTable";
 Root::Action::CmdStr SpectrumListView::MapToType = "MapToType";
 Root::Action::CmdStr SpectrumListView::OpenMonoScopeRot = "OpenMonoScopeRot";
@@ -109,6 +111,7 @@ ACTION_SLOTS_BEGIN( SpectrumListView )
     { SpectrumListView::MapToType, &SpectrumListView::handleMapToType },
     { SpectrumListView::ShowTable, &SpectrumListView::handleShowTable },
     { SpectrumListView::ReplaceSpec, &SpectrumListView::handleReplaceSpec },
+    { SpectrumListView::RelocateSpecs, &SpectrumListView::handleRelocateSpecs },
     { SpectrumListView::RemoveCols, &SpectrumListView::handleRemoveCols },
     { SpectrumListView::AddColumn, &SpectrumListView::handleAddColumn },
     { SpectrumListView::WriteParamFile, &SpectrumListView::handleWriteParamFile },
@@ -164,6 +167,8 @@ public:
 			else
 				return "";
 		case 5:
+			if( d_spec->isDummy() )
+				return QStringLiteral("[OFFLINE] ") + QString::fromLocal8Bit( d_spec->getFilePath() );
 			return d_spec->getFilePath();
 		default:
 			{
@@ -402,6 +407,7 @@ Gui::Menu* SpectrumListView::createPopup(Spec::Repository* rep )
 	Gui::Menu::item( pop, "&Rename Spectrum...", RenameSpectrum, false );
 	Gui::Menu::item( pop, "Assign Sample...", SetSample, false );
 	Gui::Menu::item( pop, "Re&place Spectrum...", ReplaceSpec, false );
+	Gui::Menu::item( pop, "Relocate Missing Spectra...", RelocateSpecs, false );
 	Gui::Menu::item( pop, "Duplicate Spectrum...", DuplicateSpec, false );
 	Gui::Menu::item( pop, "Remove Spectrum...", RemoveSpectrum, false );
 	Gui::Menu::item( pop, "Calibrate Spectrum...", Calibrate, false );
@@ -1669,6 +1675,15 @@ void SpectrumListView::handleRemoveCols(Root::Action & a)
     for( int i = 0; i < int(s_cols.size()); i++ )
 		removeColumn( columns() - 1 );
 	s_cols.clear();
+}
+
+void SpectrumListView::handleRelocateSpecs(Root::Action & a)
+{
+	ACTION_ENABLED_IF( a, d_rep != 0 );
+	SpectrumRelocateDlg dlg( d_rep, this );
+	dlg.exec();
+	if( dlg.appliedCount() > 0 )
+		viewport()->update();
 }
 
 void SpectrumListView::handleReplaceSpec(Root::Action & a)

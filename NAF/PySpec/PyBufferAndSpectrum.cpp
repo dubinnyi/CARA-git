@@ -14,6 +14,7 @@
 #include <Spec/EasySpectrum.h>
 #include <Spec/EasyNumber.h>
 #include <Spec/Spectrum.h>
+#include <Spec/SpectrumPeer.h>
 #include <Spec/SpectrumType.h>
 #include <Spec/BioSample.h>
 #include <Spec/SpecRotator.h>
@@ -359,6 +360,22 @@ void bindBufferAndSpectrum(py::module_& m)
     defDual(specCls, "get_dim_count", "getDimCount", [](const Spectrum& s) { return int(s.getDimCount()); });
     defDual(specCls, "get_file_path", "getFilePath", [](const Spectrum& s) {
         return std::string(s.getFilePath() ? s.getFilePath() : "");
+    });
+    defDual(specCls, "is_dummy", "isDummy", [](const Spectrum& s) {
+        return s.isDummy();
+    });
+    defDual(specCls, "is_offline", "isOffline", [](const Spectrum& s) {
+        return s.isDummy();
+    });
+    defDual(specCls, "get_stored_path", "getStoredPath", [](const Spectrum& s) {
+        if (const auto* sp = dynamic_cast<const SpectrumPeer*>(&s))
+            return std::string(sp->getStoredPath().constData());
+        return std::string(s.getFilePath() ? s.getFilePath() : "");
+    });
+    defDual(specCls, "get_stored_rel_path", "getStoredRelPath", [](const Spectrum& s) {
+        if (const auto* sp = dynamic_cast<const SpectrumPeer*>(&s))
+            return std::string(sp->getStoredRelPath().constData());
+        return std::string();
     });
     defDual(specCls, "get_type", "getType", [](const Spectrum& s) -> py::object {
         return s.getType() ? py::cast(Root::Ref<SpectrumType>(s.getType())) : py::none();

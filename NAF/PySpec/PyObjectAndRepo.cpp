@@ -17,6 +17,10 @@
 #include <Spec/SpinSystem.h>
 #include <Spec/NmrExperiment.h>
 #include <Spec/EasyProtonList.h>
+#include <Spec/SpectrumPathManager.h>
+
+#include <QDir>
+#include <QFileInfo>
 
 #include <cmath>
 #include <cstring>
@@ -280,6 +284,211 @@ void bindObjectAndRepo(py::module_& m)
                 Engine::inst()->convertRepositoryLuaScripts(&r);
         }
     }, py::arg("template_path") = py::none());
+
+    // --- Cross-Platform 3-Level Spectrum Path Management API ---
+    defDual(repoCls, "count_missing_spectra", "countMissingSpectra", [](Repository& r) {
+        return SpectrumPathManager::countMissingSpectra(&r);
+    });
+    defDual(repoCls, "get_missing_spectra", "getMissingSpectra", [](Repository& r) {
+        py::list out;
+        const QList<MissingSpectrumEntry> entries = SpectrumPathManager::collectMissingSpectra(&r);
+        for (const MissingSpectrumEntry& e : entries) {
+            py::dict d;
+            d["project"] = e.projectName.toStdString();
+            d["id"] = int(e.spectrumId);
+            d["name"] = e.spectrumName.toStdString();
+            d["type"] = e.spectrumTypeName.toStdString();
+            d["dims"] = int(e.dimCount);
+            d["stored_path"] = e.storedPath.toStdString();
+            d["stored_rel_path"] = e.storedRelPath.toStdString();
+            out.append(std::move(d));
+        }
+        return out;
+    });
+    defDual(repoCls, "get_path_mappings", "getPathMappings",
+            [](const Repository& r, const std::string& scope) {
+        const QString repoPath = QString::fromLocal8Bit(r.getFilePath() ? r.getFilePath() : "");
+        QList<PathMappingRule> rules;
+        if (scope == "global") {
+            rules = SpectrumPathManager::loadGlobalMappings();
+        } else if (scope == "sidecar") {
+            rules = SpectrumPathManager::loadSidecarMappings(repoPath);
+        } else if (scope == "effective") {
+            rules = SpectrumPathManager::effectiveMappings(repoPath);
+        } else {
+            throw std::invalid_argument("scope must be 'effective', 'global', or 'sidecar'");
+        }
+        py::list out;
+        for (const PathMappingRule& rule : rules) {
+            py::dict d;
+            d["from_prefix"] = rule.fromPrefix.toStdString();
+            d["to_prefix"] = rule.toPrefix.toStdString();
+            out.append(std::move(d));
+        }
+        return out;
+    }, py::arg("scope") = "effective");
+    defDual(repoCls, "add_path_mapping", "addPathMapping",
+            [](const Repository& r, const std::string& fromPrefix, const std::string& toPrefix,
+               const std::string& scope, bool preserveStored) {
+        const QString qFrom = QString::fromUtf8(fromPrefix.c_str());
+        const QString qTo = QString::fromUtf8(toPrefix.c_str());
+        if (scope == "global") {
+            bool prevPreserve = true;
+            QList<PathMappingRule> rules = SpectrumPathManager::loadGlobalMappings(&prevPreserve);
+            SpectrumPathManager::mergeMappingRule(rules, qFrom, qTo);
+            return SpectrumPathManager::saveGlobalMappings(rules, preserveStored);
+        }
+        if (scope == "sidecar") {
+            const QString repoPath = QString::fromLocal8Bit(r.getFilePath() ? r.getFilePath() : "");
+            if (repoPath.isEmpty())
+                throw std::runtime_error("Repository has no file path for sidecar mapping");
+            bool prevPreserve = true;
+            QList<PathMappingRule> rules = SpectrumPathManager::loadSidecarMappings(repoPath, &prevPreserve);
+            SpectrumPathManager::mergeMappingRule(rules, qFrom, qTo);
+            return SpectrumPathManager::saveSidecarMappings(repoPath, rules, preserveStored);
+        }
+        throw std::invalid_argument("scope must be 'global' or 'sidecar'");
+    }, py::arg("from_prefix"), py::arg("to_prefix"),
+       py::arg("scope") = "global", py::arg("preserve_stored") = true);
+    defDual(repoCls, "clear_path_mappings", "clearPathMappings",
+            [](const Repository& r, const std::string& scope) {
+        if (scope == "global")
+            return SpectrumPathManager::saveGlobalMappings(QList<PathMappingRule>(), true);
+        if (scope == "sidecar") {
+            const QString repoPath = QString::fromLocal8Bit(r.getFilePath() ? r.getFilePath() : "");
+            if (repoPath.isEmpty())
+                return false;
+            return SpectrumPathManager::saveSidecarMappings(repoPath, QList<PathMappingRule>(), true);
+        }
+        throw std::invalid_argument("scope must be 'global' or 'sidecar'");
+    }, py::arg("scope") = "global");
+    defDual(repoCls, "relocate_spectra", "relocateSpectra",
+            [](Repository& r, py::object searchDirsObj, const std::string& mode, bool apply) {
+        QStringList roots;
+        if (searchDirsObj.is_none()) {
+            const QString repoPath = QString::fromLocal8Bit(r.getFilePath() ? r.getFilePath() : "");
+            if (!repoPath.isEmpty())
+                roots.append(QFileInfo(repoPath).absolutePath());
+        } else if (py::isinstance<py::str>(searchDirsObj)) {
+            roots.append(QString::fromUtf8(searchDirsObj.cast<std::string>().c_str()));
+        } else {
+            for (py::handle item : searchDirsObj)
+                roots.append(QString::fromUtf8(py::str(item).cast<std::string>().c_str()));
+        }
+
+        SpectrumPathManager::ApplyMode applyMode = SpectrumPathManager::ApplyAndSaveGlobalMapping;
+        if (mode == "global") {
+            applyMode = SpectrumPathManager::ApplyAndSaveGlobalMapping;
+        } else if (mode == "sidecar") {
+            applyMode = SpectrumPathManager::ApplyAndSaveSidecarMapping;
+        } else if (mode == "rewrite" || mode == "cara") {
+            applyMode = SpectrumPathManager::ApplyAndRewriteCaraPaths;
+        } else {
+            throw std::invalid_argument("mode must be 'global', 'sidecar', or 'rewrite'");
+        }
+
+        QList<MissingSpectrumEntry> entries;
+        QStringList errors;
+        int applied = 0;
+        {
+            py::gil_scoped_release release;
+            entries = SpectrumPathManager::collectMissingSpectra(&r);
+            if (!entries.isEmpty() && !roots.isEmpty())
+                SpectrumPathManager::proposeRelocations(entries, roots);
+            if (apply && !entries.isEmpty())
+                applied = SpectrumPathManager::applyRelocations(&r, entries, applyMode, &errors);
+        }
+
+        int matched = 0;
+        py::list pyEntries;
+        for (const MissingSpectrumEntry& e : entries) {
+            const bool ok = !e.proposedPath.isEmpty() &&
+                            e.verification.status != CandidateVerification::Incompatible;
+            if (ok)
+                ++matched;
+            std::string statusStr = "unmatched";
+            if (!e.proposedPath.isEmpty()) {
+                if (e.verification.status == CandidateVerification::ExactFingerprint)
+                    statusStr = "exact";
+                else if (e.verification.status == CandidateVerification::DimAndNucleiMatch)
+                    statusStr = "dim_nuclei";
+                else
+                    statusStr = "incompatible";
+            }
+            py::dict d;
+            d["project"] = e.projectName.toStdString();
+            d["id"] = int(e.spectrumId);
+            d["name"] = e.spectrumName.toStdString();
+            d["stored_path"] = e.storedPath.toStdString();
+            d["proposed_path"] = e.proposedPath.toStdString();
+            d["status"] = statusStr;
+            d["max_delta_ppm"] = e.verification.maxDeltaPpm;
+            d["summary"] = e.verification.summary.toStdString();
+            d["inferred_from_prefix"] = e.inferredFromPrefix.toStdString();
+            d["inferred_to_prefix"] = e.inferredToPrefix.toStdString();
+            pyEntries.append(std::move(d));
+        }
+
+        py::list pyErrors;
+        for (const QString& err : errors)
+            pyErrors.append(py::str(err.toStdString()));
+
+        py::dict res;
+        res["missing_before"] = int(entries.size());
+        res["matched"] = matched;
+        res["applied"] = applied;
+        res["missing_after"] = SpectrumPathManager::countMissingSpectra(&r);
+        res["entries"] = std::move(pyEntries);
+        res["errors"] = std::move(pyErrors);
+        return res;
+    }, py::arg("search_dirs") = py::none(),
+       py::arg("mode") = "global",
+       py::arg("apply") = true);
+    defDual(repoCls, "export_portable_project", "exportPortableProject",
+            [](Repository& r, const std::string& destDir, const std::string& caraFileName,
+               bool includeReprocessing, bool dryRun) {
+        const QString qDestDir = QString::fromUtf8(destDir.c_str()).trimmed();
+        if (qDestDir.isEmpty())
+            throw std::invalid_argument("dest_dir must not be empty");
+
+        QString qCaraName = QString::fromUtf8(caraFileName.c_str()).trimmed();
+        if (qCaraName.isEmpty()) {
+            const QString curRepo = QString::fromLocal8Bit(r.getFilePath() ? r.getFilePath() : "");
+            qCaraName = curRepo.isEmpty() ? QStringLiteral("project.cara") : QFileInfo(curRepo).fileName();
+        }
+        if (!qCaraName.endsWith(QStringLiteral(".cara"), Qt::CaseInsensitive))
+            qCaraName += QStringLiteral(".cara");
+
+        PortableExportPlan plan;
+        QString errMsg;
+        bool ok = true;
+        {
+            py::gil_scoped_release release;
+            plan = SpectrumPathManager::buildPortableExportPlan(&r, includeReprocessing);
+            if (!dryRun)
+                ok = SpectrumPathManager::exportPortableProject(&r, qDestDir, qCaraName, includeReprocessing, &errMsg);
+        }
+        if (!ok)
+            throw std::runtime_error(errMsg.toStdString());
+
+        py::list pyFiles;
+        for (const PortableCopyItem& item : plan.filesToCopy)
+            pyFiles.append(py::str(item.relativeDestPath.toStdString()));
+
+        py::dict res;
+        res["cara_path"] = QDir(qDestDir).filePath(qCaraName).toStdString();
+        res["online_spectra"] = plan.onlineSpectra;
+        res["offline_spectra"] = plan.offlineSpectra;
+        res["file_count"] = int(plan.filesToCopy.size());
+        res["total_bytes"] = static_cast<long long>(plan.totalBytes);
+        res["include_reprocessing"] = includeReprocessing;
+        res["dry_run"] = dryRun;
+        res["files"] = std::move(pyFiles);
+        return res;
+    }, py::arg("dest_dir"),
+       py::arg("cara_filename") = "",
+       py::arg("include_reprocessing") = false,
+       py::arg("dry_run") = false);
 
     // --- Spec::NmrExperiment ---
     py::class_<NmrExperiment, Root::Object, Root::Ref<NmrExperiment>> expCls(m, "Experiment");

@@ -18,6 +18,9 @@ Makefile
 *.swo
 *~
 .DS_Store
+__pycache__/
+*.py[cod]
+*.cara.paths.json
 
 # Untracked local duplicate subdirectories inside CARA/
 CARA/CARA/

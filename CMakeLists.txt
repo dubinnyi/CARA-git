@@ -187,6 +187,7 @@ set(NAF_CORE_FILES
     NAF/Spec/SpecProjector.h
     NAF/Spec/SpecRotator.h
     NAF/Spec/Spectrum.h
+    NAF/Spec/SpectrumPathManager.h
     NAF/Spec/SpectrumPeer.h
     NAF/Spec/SpectrumType.h
     NAF/Spec/SpinLabel.h
@@ -283,6 +284,7 @@ set(NAF_CORE_FILES
     NAF/Spec/SpecProjector.cpp
     NAF/Spec/SpecRotator.cpp
     NAF/Spec/Spectrum.cpp
+    NAF/Spec/SpectrumPathManager.cpp
     NAF/Spec/SpectrumPeer.cpp
     NAF/Spec/SpectrumType.cpp
     NAF/Spec/SpinLabel.cpp
@@ -609,6 +611,7 @@ set(CARA_APP_FILES
     CARA/ScriptView.h
     CARA/SequenceView.h
     CARA/SpectrumListView.h
+    CARA/SpectrumRelocateDlg.h
     CARA/SpectrumTypeView.h
     CARA/SpinLinkListView.h
     CARA/SpinSystemView.h
@@ -659,6 +662,7 @@ set(CARA_APP_FILES
     CARA/ScriptView.cpp
     CARA/SequenceView.cpp
     CARA/SpectrumListView.cpp
+    CARA/SpectrumRelocateDlg.cpp
     CARA/SpectrumTypeView.cpp
     CARA/SpinLinkListView.cpp
     CARA/SpinSystemView.cpp

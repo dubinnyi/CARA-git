@@ -51,6 +51,7 @@ public:
 	static Root::Action::CmdStr AddColumn;
 	static Root::Action::CmdStr RemoveCols;
 	static Root::Action::CmdStr ReplaceSpec;
+	static Root::Action::CmdStr RelocateSpecs;
 	static Root::Action::CmdStr ShowTable;
 	static Root::Action::CmdStr MapToType;
 	static Root::Action::CmdStr OpenMonoScopeRot;
@@ -108,6 +109,7 @@ private:
 	void handleOpenMonoScopeRot( Root::Action& );
 	void handleMapToType( Root::Action& );
 	void handleShowTable( Root::Action& );
+	void handleRelocateSpecs( Root::Action& );
 	void handleReplaceSpec( Root::Action& );
 	void handleRemoveCols( Root::Action& );
 	void handleAddColumn( Root::Action& );

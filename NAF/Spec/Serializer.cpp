@@ -29,6 +29,7 @@
 #include <Gui/FileDialog.h>
 #include <Spec/Repository.h>
 #include <Spec/Factory.h>
+#include <Spec/SpectrumPathManager.h>
 #include <Spec/Structure.h>
 #include <Root/MessageLog.h>
 #include <Root/Application.h>
@@ -117,14 +118,15 @@ namespace Spec
 		bool startElement( Root::SymbolString name, const Atts& atts );
 		//-
 
-		_XmlParser( Repository* p, bool asTemplate ):
-			d_rep( p ), d_asTemplate( asTemplate ), d_interactive( Serializer::s_interactive ), 
+		_XmlParser( Repository* p, bool asTemplate, const QString& repoFilePath = QString() ):
+			d_rep( p ), d_repoFilePath( repoFilePath ), d_asTemplate( asTemplate ), d_interactive( Serializer::s_interactive ), 
 			d_pathChanged( false )
 			{ d_state.push_back( INIT ); }
 
 		bool pathChanged() const { return d_pathChanged; }
 	private:
 		Root::Ptr<Repository> d_rep;
+		QString d_repoFilePath;
 		QByteArray d_text;
 		Root::ExRef<Residue> d_res;
 		Root::ExRef<ResidueType> d_restp;
@@ -1562,137 +1564,63 @@ namespace Spec
             d_error = "Spectrum with empty file path";
             return false;
         }
-		QString filePath = atts.value( "path" );
-        QString relPath = atts.value( "relPath" );
-		SpecRef<Spectrum> spec;	// Schon hier open, damit vernünftige Fehlermeldung
+		const QString origPath = atts.value( "path" );
+		const QString origRelPath = atts.value( "relPath" );
+		QString filePath = origPath;
+		SpecRef<Spectrum> spec;
+		d_dummySpec = 0;
 
-        QString errorString;
-		while( spec.isNull() )
+		bool usedMapping = false;
+		bool preserveStored = false;
+		const QString resolvedPath = SpectrumPathManager::resolveSpectrumPath(
+			d_repoFilePath, origPath, origRelPath, &usedMapping, &preserveStored );
+
+		if( !resolvedPath.isEmpty() )
 		{
-            QFileInfo fileCheck( filePath );
-            errorString = "File not found!";
-            if( fileCheck.exists() )
-            {
-                // Datei existiert, versuche sie zu öffnen
-                try
-                {
-                    spec = Spec::Factory::createSpectrum( QFile::encodeName( fileCheck.absoluteFilePath() ).constData() );
-                    if( spec.isNull() )
-                        throw Root::Exception( "Unknown spectrum format" );
-                    if( spec->getDimCount() != specType->getDimCount() )
-                        throw Root::Exception(
-                            "Spectrum doesn't meet expected number of dimensions!" );
-                }catch( Root::Exception& e )
-                {
-                    // Man kann die Datei zwar öffnen, aber sie passt nicht
-                    spec = 0;
-                    errorString = e.what();
-                    fileCheck = QFileInfo();
-                    if( !d_interactive )
-                    {
-                        s_tmp = QString::asprintf( "Opening '%s' at '%s' gives the following error: %s",
-                                       atts.value( "name" ).data(), filePath.toLatin1().data(), e.what() );
-                        Root::MessageLog::inst()->warning( "Repository", s_tmp );
-                    }
-                }
-            }else if( !relPath.isEmpty() )
-            {
-                // Falls ein relativer Pfad gespeichert wurde, prüfe, ob dieser etwas bringt.
-                // Es wurde bereits Dir::setCurrentDir(repositoryPath) aufgerufen.
-                relPath.replace( '\\', '/' );
-                fileCheck.setFile( relPath );
-                if( fileCheck.exists() )
-                    filePath = fileCheck.absoluteFilePath();
-                else
-                {
-                    relPath.clear();
-                    continue; // springe hier raus, damit nochmals mit d_filePaths versucht werden kann
-                }
-            }else if( !d_filePaths.isEmpty() )
-            {
-                // Datei existiert nicht; versuche die Datei in einem bekannten Pfad zu finden
-                foreach( QString path, d_filePaths )
-                {
-                    QDir dir( path );
-                    fileCheck.setFile( dir.absoluteFilePath( fileCheck.fileName() ) );
-                    if( fileCheck.exists() )
-                    {
-                        filePath = fileCheck.filePath();
-                        break;
-                    }
-                }
-            }
-            if( !fileCheck.exists() )
-            {
-				if( d_interactive )
-				{
-                    errorString = QString::asprintf( "Opening spectrum '%s' at '%s' \n"
-                        "gives the following error:\n"
-						"'%s'\nDo you want to select another spectrum file and try again?",
-                        atts.value( "name" ).data(), filePath.toLatin1().data(), errorString.toLatin1().data() );
-                    QApplication::setOverrideCursor( Qt::ArrowCursor );
-					switch( QMessageBox::information( 0, "Open Repository", errorString,
-							  "&Yes", "&Ignore", "&Ignore &all", 0, 2 ) )
-					{
-					case 0: // Yes
-						{
-                            QDir dir( AppAgent::getCurrentDir() );
-							QString path = Gui::getOpenFileName( 0, "Select Spectrum",
-                                                               dir.absoluteFilePath( fileCheck.fileName() ),
-                                                               "Spectrum (* *.*)" );
-							if( !path.isNull() )
-                            {
-                                fileCheck.setFile( path );
-                                filePath = path;
-                                AppAgent::setCurrentDir( fileCheck.absolutePath() );
-                                d_filePaths.insert( AppAgent::getCurrentDir() );
-                            }
-						}
-                        QApplication::restoreOverrideCursor();
-						break;
-					case 1: // Discard
-                        QApplication::restoreOverrideCursor();
-                        d_dummySpec = new DummySpectrum( specType->getDimCount() );
-						spec = d_dummySpec;
-                        break;
-                    case 2: // Discard all
-                        QApplication::restoreOverrideCursor();
-                        d_dummySpec = new DummySpectrum( specType->getDimCount() );
-						spec = d_dummySpec;
-                        d_interactive = false;
-                        break;
-					default: // Abort; gibt es nicht mehr
-                        QApplication::restoreOverrideCursor();
-                        d_error = QString::asprintf( "Error opening spectrum: %s",
-                            filePath.toLatin1().data() );
-						return false;
-					}
-				}else // not interactive
-				{              
-                    d_dummySpec = new DummySpectrum( specType->getDimCount() );
-                    spec = d_dummySpec;
- 				} // if( d_interactive )
+			try
+			{
+				spec = Spec::Factory::createSpectrum( QFile::encodeName( resolvedPath ).constData() );
+				if( spec.isNull() )
+					throw Root::Exception( "Unknown spectrum format" );
+				if( spec->getDimCount() != specType->getDimCount() )
+					throw Root::Exception( "Spectrum doesn't meet expected number of dimensions!" );
+				filePath = resolvedPath;
+			}catch( Root::Exception& e )
+			{
+				spec = 0;
+				s_tmp = QString::asprintf( "Opening '%s' at '%s' gives the following error: %s",
+					atts.value( "name" ).data(), resolvedPath.toLatin1().data(), e.what() );
+				Root::MessageLog::inst()->warning( "Repository", s_tmp );
 			}
-		} // while( spec.isNull() )
+		}
 
-        if( d_dummySpec )
-        {
-            // Offensichtlich konnte das Spektrum nicht geöffnet werden.
-            // Stelle sicher, dass hier dummy wieder den gespeicherten Pfad hat.
-            filePath = atts.value( "path" );
-            s_tmp = QString::asprintf( "Could not open spectrum '%s' at '%s'; using dummy instead",
-                           atts.value( "name" ).data(), filePath.toLatin1().data() );
-            Root::MessageLog::inst()->warning( "Repository", s_tmp );
-        }else if( filePath != atts.value( "path" ) )
-        {
-            // Ansonsten konnte Spektrum zwar geöffnet werden, aber unter anderem Pfad.
-            s_tmp = QString::asprintf( "Changed path of spectrum '%s' to '%s'", atts.value( "name" ).data(),
-                           filePath.toLatin1().data() );
-            Root::MessageLog::inst()->warning( "Repository", s_tmp );
-            d_pathChanged = true;
-        }
+		if( spec.isNull() )
+		{
+			d_dummySpec = new DummySpectrum( specType->getDimCount() );
+			spec = d_dummySpec;
+			filePath = origPath;
+			s_tmp = QString::asprintf( "Spectrum '%s' offline (not found at '%s'); use File -> Relocate Missing Spectra to link",
+				atts.value( "name" ).data(), origPath.toLatin1().data() );
+			Root::MessageLog::inst()->warning( "Repository", s_tmp );
+		}else if( usedMapping )
+		{
+			s_tmp = QString::asprintf( "Mapped spectrum '%s' -> '%s'",
+				atts.value( "name" ).data(), filePath.toLatin1().data() );
+			Root::MessageLog::inst()->info( "Repository", s_tmp.toLatin1() );
+			if( !preserveStored )
+				d_pathChanged = true;
+		}else if( SpectrumPathManager::normalizeSlashes( filePath ) != SpectrumPathManager::normalizeSlashes( origPath ) )
+		{
+			s_tmp = QString::asprintf( "Resolved spectrum '%s' via relative path to '%s'",
+				atts.value( "name" ).data(), filePath.toLatin1().data() );
+			Root::MessageLog::inst()->info( "Repository", s_tmp.toLatin1() );
+		}
 
 		d_specPeer = new SpectrumPeer( spec, QFile::encodeName( filePath ).constData(), id );
+		if( d_dummySpec || ( usedMapping && preserveStored ) )
+			d_specPeer->setStoredPaths( origPath.toLatin1(), origRelPath.toLatin1(), true );
+		else
+			d_specPeer->setStoredPaths( origPath.toLatin1(), origRelPath.toLatin1(), false );
 		d_specPeer->d_owner = d_pro;
 		d_specPeer->setType( specType ); // Hier Farben nicht prüfen. Dim bereits ok.
 		if( sample != 0 )
@@ -2989,9 +2917,11 @@ void Serializer::deserialize(const char *path, bool asTemplate )
 	if( !info.exists() )
 		throw Root::Exception( "Cannot find repository file ", path );
 
+	const QString absRepoFile = info.absoluteFilePath();
+	const QByteArray absRepoEncoded = QFile::encodeName( absRepoFile );
 	QDir::setCurrent( info.absolutePath() );
-	_XmlParser handler( d_rep, asTemplate );
-    bool ok = handler.parse( path );
+	_XmlParser handler( d_rep, asTemplate, absRepoFile );
+    bool ok = handler.parse( absRepoEncoded.constData() );
     if( !ok ) 
 	{
 		qDebug( "Serializer::deserialize: %s", handler.getError().toLatin1().data() );
@@ -3456,9 +3386,18 @@ void Serializer::writeSpectrum(QTextStream & out, SpectrumPeer * spec)
 	// SpecType, Unique name und FilePath (relativ)
 	assert( spec->getType() );
 
-    const QString absPathStr = QFileInfo( QFile::decodeName( spec->getFilePath() ) ).absoluteFilePath();
-    const QByteArray absPath = absPathStr.toLatin1();
-    const QByteArray relPath = QDir( QFileInfo( QFile::decodeName( d_rep->getFilePath() ) ).path() ).relativeFilePath( absPathStr ).toLatin1();
+    QByteArray absPath;
+    QByteArray relPath;
+    if( ( spec->isDummy() || spec->preserveStoredPaths() ) && !spec->getStoredPath().isEmpty() )
+    {
+        absPath = spec->getStoredPath();
+        relPath = spec->getStoredRelPath();
+    }else
+    {
+        const QString absPathStr = QFileInfo( QFile::decodeName( spec->getFilePath() ) ).absoluteFilePath();
+        absPath = absPathStr.toLatin1();
+        relPath = QDir( QFileInfo( QFile::decodeName( d_rep->getFilePath() ) ).path() ).relativeFilePath( absPathStr ).toLatin1();
+    }
 
     Root::Index sampId = ( spec->getSample() )?spec->getSample()->getId():0;
 	s_tmp = QString::asprintf( "<%s type='%s' id='%d' name='%s' path='%s' sample='%d' relPath='%s'>", SPECTRUM,

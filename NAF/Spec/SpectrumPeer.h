@@ -116,6 +116,12 @@ namespace Spec
 		bool setPeakWidth( Dimension, PPM );
 		bool canDownsize() const { return d_spec->canDownsize(); }
         bool isDummy() const { return d_spec->isDummy(); }
+		const QByteArray& getStoredPath() const { return d_storedPath; }
+		const QByteArray& getStoredRelPath() const { return d_storedRelPath; }
+		bool preserveStoredPaths() const { return d_preserveStoredPaths; }
+		void setStoredPaths( const QByteArray& rawPath, const QByteArray& rawRelPath, bool preserve )
+		{ d_storedPath = rawPath; d_storedRelPath = rawRelPath; d_preserveStoredPaths = preserve; }
+		void clearStoredPaths() { d_storedPath.clear(); d_storedRelPath.clear(); d_preserveStoredPaths = false; }
 		//-
 
 		//* Overrides von Object
@@ -141,6 +147,9 @@ namespace Spec
 		PpmPoint d_width; // Peak Width, Originalrotation des Spektrums
 		Root::SymbolString d_name;	// Eindeutig innerhalb Project
 		QByteArray d_path; // absoluter Pfad
+		QByteArray d_storedPath;
+		QByteArray d_storedRelPath;
+		bool d_preserveStoredPaths = false;
 		Root::Index d_id;			// Primary Key innerhalb Project
 		SpectrumType* d_type;	// RISK: ev. mit Ref
 		Levels d_levels;

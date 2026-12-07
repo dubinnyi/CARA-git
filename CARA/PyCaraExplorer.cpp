@@ -11,6 +11,7 @@
 #include "PyCaraExplorer.h"
 #include "AidaCentralAgent.h"
 #include "AidaCentral.h"
+#include "SpectrumRelocateDlg.h"
 
 #include <Spec/Spectrum.h>
 #include <Spec/SpinSystem.h>
@@ -87,6 +88,18 @@ void PyCaraExplorer::install()
         }, py::arg("name") = py::none());
         Py::defDual(expCls, "widget_ptr", "widgetPtr", [](const ExplorerHandle& h) -> std::uintptr_t {
             return reinterpret_cast<std::uintptr_t>(h.ptr.data());
+        });
+        Py::defDual(expCls, "create_relocate_dialog", "createRelocateDialog", [](const ExplorerHandle& h) {
+            AidaCentral* central = h.check()->getParent();
+            auto* dlg = new SpectrumRelocateDlg(central->getRep(), central->getQt());
+            dlg->setAttribute(Qt::WA_DeleteOnClose, true);
+            return Py::WidgetHandle(dlg);
+        });
+        Py::defDual(expCls, "create_portable_export_dialog", "createPortableExportDialog", [](const ExplorerHandle& h) {
+            AidaCentral* central = h.check()->getParent();
+            auto* dlg = new PortableExportDlg(central->getRep(), central->getQt());
+            dlg->setAttribute(Qt::WA_DeleteOnClose, true);
+            return Py::WidgetHandle(dlg);
         });
         s_explorerInstalled = true;
     } catch (const py::error_already_set& e) {
