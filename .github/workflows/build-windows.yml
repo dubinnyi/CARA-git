@@ -51,17 +51,20 @@ jobs:
 
           windeployqt6 --release --no-translations --no-opengl-sw "$DIST_DIR/CARA.exe"
 
-          # Copy any remaining MSYS2 UCRT64 runtime DLL dependencies (e.g. libstdc++, libgcc, icu, pcre2, zstd)
-          python3 - "$DIST_DIR" <<'PY'
+          # Copy all remaining MSYS2 UCRT64 runtime DLL dependencies (libgcc_s_seh-1.dll, libstdc++-6.dll, libwinpthread-1.dll, etc.)
+          # Pass Windows-formatted paths via cygpath -m so native Windows python3 on the runner resolves /ucrt64/bin properly.
+          UCRT_BIN="$(cygpath -m /ucrt64/bin)"
+          OBJDUMP_BIN="$(cygpath -m /ucrt64/bin/objdump.exe)"
+          python3 - "$DIST_DIR" "$UCRT_BIN" "$OBJDUMP_BIN" <<'PY'
           import os, re, shutil, subprocess, sys
 
-          dist_dir = sys.argv[1]
-          sysroot_bin = "/ucrt64/bin"
+          dist_dir, sysroot_bin, objdump_bin = sys.argv[1], sys.argv[2], sys.argv[3]
           available = {}
           if os.path.isdir(sysroot_bin):
               for fn in os.listdir(sysroot_bin):
                   if fn.lower().endswith(".dll"):
                       available[fn.lower()] = os.path.join(sysroot_bin, fn)
+          assert available, f"No DLLs found in {sysroot_bin}"
 
           queue = []
           for root, _, files in os.walk(dist_dir):
@@ -76,7 +79,7 @@ jobs:
               if target in seen:
                   continue
               seen.add(target)
-              out = subprocess.check_output(["objdump", "-p", target], text=True, errors="ignore")
+              out = subprocess.check_output([objdump_bin, "-p", target], text=True, errors="ignore")
               for m in re.finditer(r"DLL Name:\s+(\S+)", out):
                   dll_key = m.group(1).lower()
                   if dll_key in available:
@@ -86,15 +89,21 @@ jobs:
                           shutil.copy2(src, dst)
                           copied.append(os.path.basename(src))
                           queue.append(dst)
-          print(f"Bundled {len(copied)} extra UCRT64 DLLs:", ", ".join(sorted(copied)))
+          print(f"Bundled {len(copied)} extra UCRT64 DLLs from {sysroot_bin}:", ", ".join(sorted(copied)))
+
+          present = {fn.lower() for fn in os.listdir(dist_dir)}
+          for required_dll in ("libgcc_s_seh-1.dll", "libstdc++-6.dll", "libwinpthread-1.dll"):
+              assert required_dll in present, f"Required MinGW runtime DLL missing from {dist_dir}: {required_dll}"
           PY
 
-          (cd dist && zip -r ../CARA-windows-x86_64.zip CARA-windows-x86_64)
+          (cd dist && zip -rq ../CARA-windows-x86_64.zip CARA-windows-x86_64)
           ls -lh CARA-windows-x86_64.zip
 
-      - name: Headless smoke test (Windows Qt 6)
+      - name: Headless smoke test (Windows Qt 6, isolated PATH)
         run: |
-          MSYS2_ARG_CONV_EXCL="*" timeout 30 ./dist/CARA-windows-x86_64/CARA.exe -b -a '
+          # Exclude /ucrt64/bin from PATH so Windows loader tests standalone DLL completeness
+          ISOLATED_PATH="$PWD/dist/CARA-windows-x86_64:/usr/bin:/c/Windows/system32:/c/Windows"
+          PATH="$ISOLATED_PATH" MSYS2_ARG_CONV_EXCL="*" timeout 30 ./dist/CARA-windows-x86_64/CARA.exe -b -a '
             local p = cara:createProject("ci_win")
             local sys = p:createSystem()
             local spin = p:createSpin("H", 8.123)
@@ -102,7 +111,7 @@ jobs:
             spin:setAttr("ci_key", "ok")
             cara:save("ci_win_test.cara")
           '
-          MSYS2_ARG_CONV_EXCL="*" timeout 30 ./dist/CARA-windows-x86_64/CARA.exe ci_win_test.cara -b -a '
+          PATH="$ISOLATED_PATH" MSYS2_ARG_CONV_EXCL="*" timeout 30 ./dist/CARA-windows-x86_64/CARA.exe ci_win_test.cara -b -a '
             local p = cara:getProject("ci_win")
             assert(p ~= nil, "Project not loaded")
             assert(p:getSpin(1):getAttr("ci_key") == "ok", "Attribute mismatch")
