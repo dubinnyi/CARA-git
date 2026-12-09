@@ -912,6 +912,67 @@ void FourDScope3::pickSpin(Dimension d, Spin *other, SpinSystem *owner)
     }
 }
 
+static SpinLink* _findTupleLink4D( const SpinPoint& tuple, Spectrum* spec, bool orthoOrder,
+                                   Spin** lhsOut = 0, Spin** rhsOut = 0 )
+{
+    if( !spec || spec->getDimCount() <= 2 )
+    {
+        if( tuple[ DimX ] && tuple[ DimY ] )
+        {
+            SpinLink* l = tuple[ DimX ]->findLink( tuple[ DimY ] );
+            if( l )
+            {
+                if( lhsOut ) *lhsOut = tuple[ DimX ];
+                if( rhsOut ) *rhsOut = tuple[ DimY ];
+            }
+            return l;
+        }
+        return 0;
+    }
+    const Dimension mapDim[ 4 ] = {
+        orthoOrder ? Dimension( DimW ) : Dimension( DimX ),
+        orthoOrder ? Dimension( DimZ ) : Dimension( DimY ),
+        orthoOrder ? Dimension( DimX ) : Dimension( DimZ ),
+        orthoOrder ? Dimension( DimY ) : Dimension( DimW )
+    };
+    if( spec->getDimCount() == 4 )
+    {
+        for( int i = 0; i < 4; i++ )
+        {
+            for( int j = i + 1; j < 4; j++ )
+            {
+                if( tuple[ i ] && tuple[ j ] && spec->isNoesy( mapDim[ i ], mapDim[ j ] ) )
+                {
+                    SpinLink* l = tuple[ i ]->findLink( tuple[ j ] );
+                    if( l )
+                    {
+                        if( lhsOut ) *lhsOut = tuple[ i ];
+                        if( rhsOut ) *rhsOut = tuple[ j ];
+                        return l;
+                    }
+                }
+            }
+        }
+    }
+    for( int i = 0; i < 4; i++ )
+    {
+        for( int j = i + 1; j < 4; j++ )
+        {
+            if( tuple[ i ] && tuple[ j ] )
+            {
+                SpinLink* l = tuple[ i ]->findLink( tuple[ j ] );
+                if( l )
+                {
+                    if( lhsOut ) *lhsOut = tuple[ i ];
+                    if( rhsOut ) *rhsOut = tuple[ j ];
+                    return l;
+                }
+            }
+        }
+    }
+    return 0;
+}
+
 void FourDScope3::gotoTuple(SpinSystem * sys, Spin * spin, Spin * link, bool twoD )
 {
     SpinPoint tuple;
@@ -954,10 +1015,22 @@ void FourDScope3::gotoTuple(SpinSystem * sys, Spin * spin, Spin * link, bool two
     for( Dimension d = 0; d < dim; d++ )
         d_pointMdl->setPos( d, tuple[ d ]->getShift(
             ( dim == DimCount )?d_spec4D:d_spec2D ) );
-    d_plane->getPointView()->select( tuple );
+    if( dim == DimCount && !d_show4DPlane )
+        d_plane->getPointView()->select( SpinPoint( tuple[ DimX ], tuple[ DimY ] ) );
+    else
+        d_plane->getPointView()->select( tuple );
     if( dim == DimCount )
         show4dPlaneSlice( true );
     selectCurSystem();
+    if( dim == DimCount )
+    {
+        SpinPoint orthoTuple;
+        orthoTuple[ DimX ] = tuple[ DimW ];
+        orthoTuple[ DimY ] = tuple[ DimZ ];
+        orthoTuple[ DimZ ] = tuple[ DimX ];
+        orthoTuple[ DimW ] = tuple[ DimY ];
+        d_ortho->getPointView()->select( orthoTuple );
+    }
     d_plane->ensureCursorVisible();
     if( dim == DimCount )
         d_ortho->ensureCursorVisible();
@@ -1431,7 +1504,7 @@ void FourDScope3::handleHidePeak()
     if( d_plane->getPointView()->getSel().size() != 1 )
         return;
     SpinPoint tuple = *d_plane->getPointView()->getSel().begin();
-    SpinLink* link = tuple[ DimX ]->findLink( tuple[ DimY ] );
+    SpinLink* link = _findTupleLink4D( tuple, getSpec2(), false );
     ENABLED_IF( link );
     Root::Ref<HideSpinLinkCmd> cmd = new HideSpinLinkCmd( d_pro->getSpins(), link, getSpec2() );
     cmd->handle( getAgent() );
@@ -2225,7 +2298,7 @@ void FourDScope3::handlePlaneLinkAttr()
     if( d_plane->getPointView()->getSel().size() != 1 )
         return;
     SpinPoint tuple = *d_plane->getPointView()->getSel().begin();
-    SpinLink* l = tuple[ DimX ]->findLink( tuple[ DimY ] );
+    SpinLink* l = _findTupleLink4D( tuple, getSpec2(), false );
     ENABLED_IF( l );
 
     DynValueEditor::edit( this,
@@ -2343,6 +2416,7 @@ void FourDScope3::handleOrthoShowLinks()
     CHECKED_IF( true, d_src4D->showLinks() );
 
     d_src4D->showLinks( !d_src4D->showLinks() );
+    d_ortho->getPlaneViewer()->update();
     d_plane->getPlaneViewer()->update();
 }
 
@@ -2358,14 +2432,17 @@ void FourDScope3::handleDeleteLinks()
     SpinLink* l;
     for( p = sel.begin(); p != sel.end(); ++p )
     {
-        l = (*p)[ DimX ]->findLink( (*p)[ DimY ] );
-        if( l && test.count( l ) == 0 )
+        Spin* lhs = 0;
+        Spin* rhs = 0;
+        l = _findTupleLink4D( (*p), getSpec2(), false, &lhs, &rhs );
+        if( l && lhs && rhs && test.count( l ) == 0 )
         {
-            cmd->add( new UnlinkSpinCmd( base, (*p)[ DimX ], (*p)[ DimY ] ) );
+            cmd->add( new UnlinkSpinCmd( base, lhs, rhs ) );
             test.insert( l );
         }
     }
-    cmd->handle( getAgent() );
+    if( !cmd->empty() )
+        cmd->handle( getAgent() );
 }
 
 void FourDScope3::handleLabelVerti()
@@ -2452,6 +2529,7 @@ void FourDScope3::handleOrthoShowUnlabeled()
     CHECKED_IF( true, d_src4D->showNulls() );
 
     d_src4D->showNulls( !d_src4D->showNulls() );
+    d_ortho->getPlaneViewer()->update();
     d_plane->getPlaneViewer()->update();
 }
 
@@ -2468,6 +2546,7 @@ void FourDScope3::handleOrthoShowUnknown()
     CHECKED_IF( true, d_src4D->showUnknown() );
 
     d_src4D->showUnknown( !d_src4D->showUnknown() );
+    d_ortho->getPlaneViewer()->update();
     d_plane->getPlaneViewer()->update();
 }
 
@@ -2503,14 +2582,17 @@ void FourDScope3::handleDeleteLinks4D()
     std::set<SpinLink*> test;
     for( p = sel.begin(); p != sel.end(); ++p )
     {
-        l = (*p)[ DimX ]->findLink( (*p)[ DimY ] );
-        if( l && test.count( l ) == 0 )
+        Spin* lhs = 0;
+        Spin* rhs = 0;
+        l = _findTupleLink4D( (*p), d_spec4D, true, &lhs, &rhs );
+        if( l && lhs && rhs && test.count( l ) == 0 )
         {
-            cmd->add( new UnlinkSpinCmd( d_pro->getSpins(), (*p)[ DimX ], (*p)[ DimY ] ) );
+            cmd->add( new UnlinkSpinCmd( d_pro->getSpins(), lhs, rhs ) );
             test.insert( l );
         }
     }
-    cmd->handle( getAgent() );
+    if( !cmd->empty() )
+        cmd->handle( getAgent() );
 }
 
 void FourDScope3::handleOrthoShowGhosts()
@@ -2532,7 +2614,7 @@ void FourDScope3::handleHidePeak4D()
     if( d_ortho->getPointView()->getSel().size() != 1 )
         return;
     SpinPoint tuple = *d_ortho->getPointView()->getSel().begin();
-    SpinLink* link = tuple[ DimX ]->findLink( tuple[ DimY ] );
+    SpinLink* link = _findTupleLink4D( tuple, d_spec4D, true );
     ENABLED_IF( link );
     Root::Ref<HideSpinLinkCmd> cmd = new HideSpinLinkCmd( d_pro->getSpins(), link, d_spec4D );
     cmd->handle( getAgent() );
@@ -2577,7 +2659,7 @@ void FourDScope3::handleOrthoLinkAttr()
     if( d_ortho->getPointView()->getSel().size() != 1 )
         return;
     SpinPoint tuple = *d_ortho->getPointView()->getSel().begin();
-    SpinLink* l = tuple[ DimX ]->findLink( tuple[ DimY ] );
+    SpinLink* l = _findTupleLink4D( tuple, d_spec4D, true );
     ENABLED_IF( l );
 
     DynValueEditor::edit( this,
@@ -2627,7 +2709,7 @@ void FourDScope3::handleSetLinkParams()
     if( d_plane->getPointView()->getSel().size() != 1 )
         return;
     SpinPoint tuple = *d_plane->getPointView()->getSel().begin();
-    SpinLink* l = tuple[ DimX ]->findLink( tuple[ DimY ] );
+    SpinLink* l = _findTupleLink4D( tuple, getSpec2(), false );
     ENABLED_IF( l );
     const SpinLink::Alias& al = l->getAlias( getSpec2() );
     Dlg::LinkParams2 par;
@@ -2644,7 +2726,7 @@ void FourDScope3::handleSetLinkParams4D()
     if( d_spec4D.isNull() || d_ortho->getPointView()->getSel().size() != 1 )
         return;
     SpinPoint tuple = *d_ortho->getPointView()->getSel().begin();
-    SpinLink* l = tuple[ DimX ]->findLink( tuple[ DimY ] );
+    SpinLink* l = _findTupleLink4D( tuple, d_spec4D, true );
     ENABLED_IF( l );
     const SpinLink::Alias& al = l->getAlias( d_spec4D );
     Dlg::LinkParams2 par;
@@ -3254,13 +3336,7 @@ Root::Ref<PointSet> FourDScope3::createStripPeaks()
 		id = ps->getNextId();
 		ps->setPoint( id, p );
 		ps->setAssig( id, a );
-		if( link = e.d_point[ DimX ]->findLink( e.d_point[ DimY ] ) )
-			ps->setCode( id, link->getAlias( spec ).d_code );
-		else if( link = e.d_point[ DimX ]->findLink( e.d_point[ DimZ ] ) )
-			ps->setCode( id, link->getAlias( spec ).d_code );
-        else if( link = e.d_point[ DimX ]->findLink( e.d_point[ DimW ] ) )
-			ps->setCode( id, link->getAlias( spec ).d_code );
-        else if( link = e.d_point[ DimZ ]->findLink( e.d_point[ DimW ] ) )
+		if( ( link = _findTupleLink4D( e.d_point, spec, false ) ) )
 			ps->setCode( id, link->getAlias( spec ).d_code );
 
         ps->setComment( id, SpinPointView3::formatLabel( e.d_point, l, DimZ ) );

@@ -78,6 +78,35 @@ namespace Spec
 
         virtual ~SpinPointSpace();
 		void handle( Root::Message& );
+		struct SubExpKey
+		{
+			ResidueType* d_mid;
+			ResidueType* d_lhs;
+			ResidueType* d_rhs;
+			Root::Index d_scheme;
+			SubExpKey( ResidueType* mid = 0, ResidueType* lhs = 0,
+				ResidueType* rhs = 0, Root::Index scheme = 0 ):
+				d_mid( mid ), d_lhs( lhs ), d_rhs( rhs ), d_scheme( scheme ) {}
+			bool operator<( const SubExpKey& rhs ) const
+			{
+				if( d_mid != rhs.d_mid ) return d_mid < rhs.d_mid;
+				if( d_lhs != rhs.d_lhs ) return d_lhs < rhs.d_lhs;
+				if( d_rhs != rhs.d_rhs ) return d_rhs < rhs.d_rhs;
+				return d_scheme < rhs.d_scheme;
+			}
+		};
+		typedef std::map<SubExpKey, Root::Ref<NmrExperiment> > SubModelCache;
+
+		bool hasPostNoesy() const;
+		void updateNoesyMapping();
+		NmrExperiment* inferSubExperiment( SpectrumType*, SubModelCache&, SpinSystem* ) const;
+		void fillSubTuples( Element&, SpinSystem*, const PathTable::Path&,
+							const Root::Vector<Dimension>&, int fixedIdx, Spin* fixedSpin,
+							ElementSet&, int idx );
+		void expandPostNoesyDir( Spin* spinA, Spin* spinB, ElementSet& );
+		void expandPostNoesyLink( Spin* lhs, Spin* rhs, ElementSet& );
+		void fillPostNoesyLinks( ElementSet& );
+		void expandSystemPostNoesyLinks( SpinSystem*, ElementSet& );
 		void fillLinks(const ElementSet&, ElementSet&);
 		void fillTuples( Element&, SpinSystem*, const PathTable::Path&,
 						   ElementSet&, Dimension );
@@ -88,6 +117,14 @@ namespace Spec
 		Root::Ref<Spectrum> d_spec;
 		Result d_res;
 		Dimension d_noesy;	// Die Dim des Noesy-Steps (immer der letztmögliche Step)
+		int d_noesyStep;
+		Dimension d_preLinkDim;
+		Root::Vector<Dimension> d_preDims;
+		Root::Vector<Dimension> d_postDims;
+		Root::Ref<SpectrumType> d_preSt;
+		Root::Ref<SpectrumType> d_postSt;
+		mutable SubModelCache d_preModels;
+		mutable SubModelCache d_postModels;
 		bool d_showLinks;
 		bool d_showInferred;
 		bool d_showNulls;

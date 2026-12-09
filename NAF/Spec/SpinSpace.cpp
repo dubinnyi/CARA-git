@@ -401,21 +401,15 @@ void SpinSpace::Element::assign(const Element & e, const Rotation & rot)
     d_flags.set( L14, false );
     d_flags.set( L24, false );
     d_flags.set( L34, false );
-	if( rot.size() > 1 )
-		setLink( rot[ DimX ], rot[ DimY ], e.isLink( DimX, DimY ) );
-	if( rot.size() > 2 )
+	for( Dimension d1 = 0; d1 < rot.size(); d1++ )
 	{
-		setLink( rot[ DimX ], rot[ DimZ ], e.isLink( DimX, DimZ ) );
-		setLink( rot[ DimY ], rot[ DimZ ], e.isLink( DimY, DimZ ) );
+		for( Dimension d2 = d1 + 1; d2 < rot.size(); d2++ )
+			setLink( d1, d2, e.isLink( rot[ d1 ], rot[ d2 ] ) );
 	}
-    if( rot.size() > 3 )
-    {
-        setLink( rot[ DimX ], rot[ DimW ], e.isLink( DimX, DimW ) );
-		setLink( rot[ DimY ], rot[ DimW ], e.isLink( DimY, DimW ) );
-        setLink( rot[ DimZ ], rot[ DimW ], e.isLink( DimZ, DimW ) );
-    }
 	for( Dimension d = 0; d < rot.size(); d++ )
 		d_point[ d ] = e.d_point[ rot[ d ] ];
+	for( Dimension d = rot.size(); d < SpinPoint::MAX_DIM; d++ )
+		d_point[ d ] = 0;
 }
 
 void LinkFilterRotSpace::showAll(bool on)

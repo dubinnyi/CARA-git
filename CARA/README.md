@@ -64,8 +64,13 @@ cmake --build build --parallel
 - **Unicode paths and cross-OS `.cara` projects:** switched path conversions to `QFile::encodeName()` / `QFile::decodeName()` (and `CreateFileW` on Windows) and normalized `\` → `/` separators for relative spectrum paths (`relPath`) in `Serializer`.
 - **macOS open dialogs:** added `NAF/Gui/FileDialog.h` (`Gui::getOpenFileName` / `Gui::getOpenFileNames`) with `All Files (*)` filter support.
 
-### 5. Automated CI Builds & Releases via GitHub Actions
-- `.github/workflows/build-linux.yml` (Ubuntu 24.04 / Qt 6 / CMake + headless smoke test)
+### 5. 4D NOESY Spin Links & FourDScope Fixes
+- **Post-NOESY covalent pathway resolution (`NAF/Spec/SpinPointSpace.{h,cpp}`):** previously `SpinPointSpace::fillLinks` assumed the NOESY transfer (`hops = -1`) was always the final step of the experiment (as in 2D/3D NOESY) and replaced only the single `d_noesy` coordinate inside intra-residue tuples, pairing linked protons of residue B with carbons/nitrogens of residue A in 4D heteronuclear NOESY (`4D NC-NOESY`, `4D CC-NOESY`, `4D NN-NOESY`). `SpinPointSpace` now splits pathways at `hops < 0` into pre-NOESY and post-NOESY covalent sub-pathways resolved in their respective spin systems (including Prolines, perdeuterated amide-only donors, unassigned/unlabeled methyl clusters, and symmetric bidirectional 4D NOESY cross-peaks).
+- **Non-involutory 3D/4D rotation of `SpinLink` flags (`NAF/Spec/SpinSpace.cpp`):** fixed `SpinSpace::Element::assign` to permute `L_ij` link flags inversely with `d_point` (`e.isLink(rot[d1], rot[d2])`), eliminating the bug in `FourDScope3` where the 4-cycle Ortho plane rotation `(DimW, DimZ, DimX, DimY)` caused `LinkFilterSpace` to mark all Ortho spin links as hidden unless *Show Hidden Links* was enabled.
+- **Ortho plane link actions & color codes (`CARA/FourDScope*.cpp`, `NAF/SpecView*/SpinPointView*.cpp`):** fixed *Delete Spin Links*, *Hide/Show Link*, *Set Link Params...*, *Spin Link Attributes...*, *Use Link Color Codes*, and 4D *Goto* navigation in `FourDScope` when the linked spins span Plane and Ortho dimensions, and fixed stale spin cleanup upon spin removal/deletion.
+
+### 6. Automated CI Builds, CTest Suite & Releases via GitHub Actions
+- `.github/workflows/build-linux.yml` (Ubuntu 24.04 / Qt 6 / CMake + 2D/3D/4D spin-link `ctest` suite + headless smoke test)
 - `.github/workflows/build-macos.yml` (macOS 15 `arm64` & `x86_64` / Homebrew Qt 6 / CMake + `macdeployqt` + `codesign` + DMG/ZIP)
 - `.github/workflows/build-windows.yml` (Windows `x86_64` / MSYS2 UCRT64 Qt 6 / CMake + `windeployqt6` + portable ZIP + smoke test)
 

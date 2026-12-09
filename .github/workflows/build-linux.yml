@@ -33,10 +33,14 @@ jobs:
 
       - name: Configure and build CARA (x86_64 Release)
         run: |
-          cmake -S . -B build-linux-x86_64 -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake -S . -B build-linux-x86_64 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCARA_BUILD_TESTS=ON
           cmake --build build-linux-x86_64 --parallel
           file build-linux-x86_64/CARA
           ls -lh build-linux-x86_64/CARA
+
+      - name: Run C++/Qt 6 unit tests (2D/3D/4D spin links)
+        run: |
+          QT_QPA_PLATFORM=offscreen ctest --test-dir build-linux-x86_64 --output-on-failure
 
       - name: Headless smoke test (Qt 6 offscreen)
         run: |

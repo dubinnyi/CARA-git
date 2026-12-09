@@ -26,6 +26,7 @@ using namespace Spec;
 SpinPointSpace::SpinPointSpace(SpinBase* sb, TypeBase* tb,
         bool link, bool infer, bool nulls, bool offs, bool pathsim ):
 	d_spins( sb ), d_types( tb ), d_noesy( DimUndefined ),
+		d_noesyStep( -1 ), d_preLinkDim( DimUndefined ),
 		d_showUnknown( false )
 {
 	d_showLinks = link;
@@ -49,6 +50,135 @@ SpinPointSpace::~SpinPointSpace()
 	}
 }
 
+bool SpinPointSpace::hasPostNoesy() const
+{
+	return !d_st.isNull() && d_noesy != DimUndefined &&
+		d_noesyStep > 0 && d_noesyStep < int( d_st->getProc().size() ) - 1 &&
+		!d_preSt.isNull() && !d_postSt.isNull();
+}
+
+void SpinPointSpace::updateNoesyMapping()
+{
+	d_noesy = DimUndefined;
+	d_noesyStep = -1;
+	d_preLinkDim = DimUndefined;
+	d_preDims.clear();
+	d_postDims.clear();
+	d_preSt = 0;
+	d_postSt = 0;
+	d_preModels.clear();
+	d_postModels.clear();
+
+	if( d_st.isNull() )
+		return;
+
+	const SpectrumType::Procedure& proc = d_st->getProc();
+	for( int i = int( proc.size() ) - 1; i >= 0 ; i-- )
+	{
+		// Diese Schleife beginnt beim letzten Step und sucht die letzte
+		// NOESY-Dim und diejenige unmittelbar davor.
+		const SpectrumType::Step& s = proc[ i ];
+		if( s.d_hops < 0 )
+		{
+			d_noesy = s.d_dim;
+			d_noesyStep = i;
+			break;
+		}
+	}
+
+	if( d_noesy == DimUndefined || d_noesyStep <= 0 || d_noesyStep >= int( proc.size() ) - 1 )
+		return;
+
+	for( int s = 0; s < d_noesyStep; s++ )
+	{
+		if( proc[ s ].d_dim != DimUndefined )
+			d_preDims.push_back( proc[ s ].d_dim );
+	}
+	for( int s = d_noesyStep - 1; s >= 0; s-- )
+	{
+		if( proc[ s ].d_dim != DimUndefined )
+		{
+			d_preLinkDim = proc[ s ].d_dim;
+			break;
+		}
+	}
+	for( int s = d_noesyStep; s < int( proc.size() ); s++ )
+	{
+		if( proc[ s ].d_dim != DimUndefined )
+			d_postDims.push_back( proc[ s ].d_dim );
+	}
+
+	if( d_preDims.empty() || d_postDims.empty() || d_postDims[ 0 ] != d_noesy )
+		return;
+
+	Root::Ref<SpectrumType> preSt = new SpectrumType( "__pre_noesy__", Dimension( d_preDims.size() ) );
+	for( int m = 0; m < int( d_preDims.size() ); m++ )
+	{
+		const Dimension fullDim = d_preDims[ m ];
+		preSt->setColor( m, d_st->getColor( fullDim ) );
+		const SpinLabelSet& lbls = d_st->getLabels( fullDim );
+		for( SpinLabelSet::const_iterator l = lbls.begin(); l != lbls.end(); ++l )
+			preSt->addLabel( m, (*l) );
+	}
+	SpectrumType::Procedure preProc( d_noesyStep );
+	for( int s = 0; s < d_noesyStep; s++ )
+	{
+		preProc[ s ] = proc[ s ];
+		if( proc[ s ].d_dim != DimUndefined )
+		{
+			Dimension mapped = DimUndefined;
+			for( int m = 0; m < int( d_preDims.size() ); m++ )
+			{
+				if( d_preDims[ m ] == proc[ s ].d_dim )
+				{
+					mapped = m;
+					break;
+				}
+			}
+			preProc[ s ].d_dim = mapped;
+		}
+	}
+	if( !preSt->setProc( preProc ) )
+		return;
+
+	Root::Ref<SpectrumType> postSt = new SpectrumType( "__post_noesy__", Dimension( d_postDims.size() ) );
+	for( int m = 0; m < int( d_postDims.size() ); m++ )
+	{
+		const Dimension fullDim = d_postDims[ m ];
+		postSt->setColor( m, d_st->getColor( fullDim ) );
+		const SpinLabelSet& lbls = d_st->getLabels( fullDim );
+		for( SpinLabelSet::const_iterator l = lbls.begin(); l != lbls.end(); ++l )
+			postSt->addLabel( m, (*l) );
+	}
+	const int postLen = int( proc.size() ) - d_noesyStep;
+	SpectrumType::Procedure postProc( postLen );
+	for( int idx = 0; idx < postLen; idx++ )
+	{
+		const int s = d_noesyStep + idx;
+		postProc[ idx ] = proc[ s ];
+		if( idx == 0 )
+			postProc[ idx ].d_hops = 0;
+		if( proc[ s ].d_dim != DimUndefined )
+		{
+			Dimension mapped = DimUndefined;
+			for( int m = 0; m < int( d_postDims.size() ); m++ )
+			{
+				if( d_postDims[ m ] == proc[ s ].d_dim )
+				{
+					mapped = m;
+					break;
+				}
+			}
+			postProc[ idx ].d_dim = mapped;
+		}
+	}
+	if( !postSt->setProc( postProc ) )
+		return;
+
+	d_preSt = preSt;
+	d_postSt = postSt;
+}
+
 void SpinPointSpace::setSpecType(SpectrumType * st)
 {
 	if( st && st->getDimCount() > SpinPoint::MAX_DIM )
@@ -56,21 +186,7 @@ void SpinPointSpace::setSpecType(SpectrumType * st)
 	if( d_st == st )
 		return;
 	d_st = st;
-	d_noesy = DimUndefined;
-	if( d_st )
-	{
-		for( int i = d_st->getProc().size() - 1; i >= 0 ; i-- )
-		{
-			// Diese Schleife beginnt beim letzten Step und sucht die letzte
-			// NOESY-Dim und diejenige unmittelbar davor.
-			const SpectrumType::Step& s = d_st->getProc()[ i ];
-			if( s.d_hops < 0 )
-			{
-				d_noesy = s.d_dim;
-				break;
-			}
-		}
-	}
+	updateNoesyMapping();
 	refill();
 }
 
@@ -120,6 +236,29 @@ inline static void _merge( SpinPointSpace* s, SpinSpace::Result& res,
 		(*k).unite( e );
 }
 
+inline static void _insertOrUnite( SpinSpace::Result& res, const SpinSpace::Element& e )
+{
+	SpinSpace::Result::iterator k = res.find( e );
+	if( k.isNull() )
+		res.insert( e );
+	else
+		(*k).unite( e );
+}
+
+inline static void _insertOrUniteSet( SpinSpace::ElementSet& res, const SpinSpace::Element& e )
+{
+	SpinSpace::ElementSet::iterator ex = res.find( e );
+	if( ex == res.end() )
+		res.insert( e );
+	else
+	{
+		SpinSpace::Element merged = (*ex);
+		merged.unite( e );
+		res.erase( ex );
+		res.insert( merged );
+	}
+}
+
 void SpinPointSpace::updateAddPeak( Spin* s )
 {
 	// Dasselbe wie refill, aber nur für einen einzelnen Spin
@@ -127,9 +266,10 @@ void SpinPointSpace::updateAddPeak( Spin* s )
 	{
 		const bool showLink = d_showLinks && d_noesy != DimUndefined && 
 			d_st->getDimCount() > 1;
+		const bool postNoesy = hasPostNoesy();
 
 		ElementSet inf;
-		if( d_showInferred || showLink )
+		if( d_showInferred || ( showLink && !postNoesy ) )
 			inferPeaks( inf, s->getSystem(), s->getLabel() );
 
 		ElementSet links;
@@ -140,15 +280,21 @@ void SpinPointSpace::updateAddPeak( Spin* s )
 				_merge( this, d_res, (*j) );
 		}else if( showLink && !d_showInferred )
 		{
-			fillLinks( inf, links );
+			if( postNoesy )
+				expandSystemPostNoesyLinks( s->getSystem(), links );
+			else
+				fillLinks( inf, links );
 			for( j = links.begin(); j != links.end(); ++j )
 				_merge( this, d_res, (*j) );
 		}else if( showLink && d_showInferred )
 		{
-			fillLinks( inf, links );
-			for( j = inf.begin(); j != inf.end(); ++j )
-				links.insert( (*j) );
+			if( postNoesy )
+				expandSystemPostNoesyLinks( s->getSystem(), links );
+			else
+				fillLinks( inf, links );
 			for( j = links.begin(); j != links.end(); ++j )
+				_merge( this, d_res, (*j) );
+			for( j = inf.begin(); j != inf.end(); ++j )
 				_merge( this, d_res, (*j) );
 		}
 	}
@@ -190,36 +336,37 @@ void SpinPointSpace::updateRemovePeak( Spin* s )
 	// Entferne den Peak nur, wenn er nicht durch einen Link begründet wird
 	Result::iterator i, last;
 	const Dimension dim = getDimCount();
+	const bool postNoesy = hasPostNoesy();
 	Dimension d;
 	i = d_res.begin();
 	bool next;
 	while( i != d_res.end() )
 	{
 		next = true;
-		if( (*i).isInfer() )
+		bool hasSpin = false;
+		bool hasNonNoesySpin = false;
+		for( d = 0; d < dim; d++ )
 		{
-			// Falls Peak nicht aus Inference stammt, gar nicht erst versuchen
-			for( d = 0; d < dim; d++ )
+			if( (*i).d_point[ d ] == s )
 			{
-				if( (*i).d_point[ d ] == s )
-				{
-                    if( ( d == d_noesy && (*i).isLink() ) || // Mitte
-                        ( d_noesy != DimUndefined && (*i).isLink( d, d_noesy ) ) )
-					{
-						// Wenn es sich um einen von einem Link verantworteten Spin
-						// handelt, dann lösche den Peak nicht.
-						(*i).setInfer( false ); // Aber entferne Grund
-						break; // Nächstes i
-					}else
-					{
-						Element e = (*i);
-						i = d_res.removeNext( last );
-						next = false;
-						SpinSpace::Update msg( this, SpinSpace::Update::Delete, e );
-						notifyObservers( msg );
-						break; // Nächstes i
-					}
-				}
+				hasSpin = true;
+				if( d != d_noesy )
+					hasNonNoesySpin = true;
+			}
+		}
+		if( hasSpin )
+		{
+			if( !postNoesy && !hasNonNoesySpin && d_noesy != DimUndefined && (*i).isLink() )
+			{
+				// 2D/3D terminal NOESY target spin can remain linked even without a SpinSystem
+				(*i).setInfer( false );
+			}else
+			{
+				Element e = (*i);
+				i = d_res.removeNext( last );
+				next = false;
+				SpinSpace::Update msg( this, SpinSpace::Update::Delete, e );
+				notifyObservers( msg );
 			}
 		}
 		if( next )
@@ -248,14 +395,13 @@ void SpinPointSpace::updateRemoveLink( Spin* lhs, Spin* rhs )
 			// Im Link-Falle müsste mindestens d_noesy entw. rhs od. lhs entsprechen
 			for( d = 0; d < dim; d++ )
 			{
-				if( d != d_noesy && (*i).isLink( d, d_noesy ) && 
-					( (*i).d_point[ d ] == lhs || (*i).d_point[ d ] == rhs ) )
+				const bool pairMatch =
+					( (*i).d_point[ d_noesy ] == lhs && (*i).d_point[ d ] == rhs ) ||
+					( (*i).d_point[ d_noesy ] == rhs && (*i).d_point[ d ] == lhs );
+				if( d != d_noesy && (*i).isLink( d, d_noesy ) && pairMatch )
 				{
-					if( (*i).isInfer() )
-					{
-						// Der Peak bleibt, da auch durch Infer begründet
-						(*i).setLink( d, d_noesy, false );
-					}else
+					(*i).setLink( d, d_noesy, false );
+					if( !(*i).isInfer() && !(*i).isLink() )
 					{
 						// Der Peak geht, da Link nicht mehr existiert
 						Element e = (*i); // Da sonst crash
@@ -292,8 +438,10 @@ void SpinPointSpace::updateLink( Spin* lhs, Spin* rhs )
 			// Im Link-Falle müsste mindestens d_noesy entw. rhs od. lhs entsprechen
 			for( d = 0; d < dim; d++ )
 			{
-				if( d != d_noesy && (*i).isLink( d, d_noesy ) && 
-					( (*i).d_point[ d ] == lhs || (*i).d_point[ d ] == rhs ) )
+				const bool pairMatch =
+					( (*i).d_point[ d_noesy ] == lhs && (*i).d_point[ d ] == rhs ) ||
+					( (*i).d_point[ d_noesy ] == rhs && (*i).d_point[ d ] == lhs );
+				if( d != d_noesy && (*i).isLink( d, d_noesy ) && pairMatch )
 				{
 					SpinSpace::Update msg( this, SpinSpace::Update::Param, (*i) );
 					notifyObservers( msg );
@@ -348,13 +496,18 @@ void SpinPointSpace::updateAddLink( Spin* lhs, Spin* rhs )
 			d_st->getDimCount() > 1;
 		if( !showLink )
 			return;
-		ElementSet inf;
-		inferPeaks( inf, lhs->getSystem(), lhs->getLabel() );
-		inferPeaks( inf, rhs->getSystem(), rhs->getLabel() );
-
 		ElementSet links;
+		if( hasPostNoesy() )
+		{
+			expandPostNoesyLink( lhs, rhs, links );
+		}else
+		{
+			ElementSet inf;
+			inferPeaks( inf, lhs->getSystem(), lhs->getLabel() );
+			inferPeaks( inf, rhs->getSystem(), rhs->getLabel() );
+			fillLinks( inf, links );
+		}
 		ElementSet::const_iterator j;
-		fillLinks( inf, links );
 		for( j = links.begin(); j != links.end(); ++j )
 			_merge( this, d_res, (*j) );
 	}
@@ -390,9 +543,7 @@ void SpinPointSpace::handle( Root::Message & msg )
 		// case Spin::Update::System: // Wird von System::Add behandelt
 		// case Spin::Update::All:	// Kommt nicht vor
 		case Spin::Update::Delete: // Nur möglich nach SpinSystem::remove
-			// updateRemoveLink( a->getSpin() );
-			// Das darf nicht vorkommen, da immer unlink aufgerufen wird vor
-			// löschen des Spins
+			updateForceRemove( a->getSpin() );
 			break;
 		case Spin::Update::Shift:		// Führt zu MovePeak
 			updateSpinShift( a );
@@ -464,8 +615,10 @@ void SpinPointSpace::handle( Root::Message & msg )
 			switch( a->d_hint )
 			{
 			case SpectrumType::ProcStep:
-			// case SpectrumType::Update::Width:	// Optional
-				refill(); // TODO
+			case SpectrumType::Labels:
+			case SpectrumType::Color:
+				updateNoesyMapping();
+				refill();
 				break;
             default:
                 break;
@@ -480,6 +633,8 @@ void SpinPointSpace::handle( Root::Message & msg )
 		case TypeBase::Term:
 		case TypeBase::GenSys:
 		case TypeBase::ModelCache:
+			d_preModels.clear();
+			d_postModels.clear();
 			refill(); // TODO
 			break;
 		}
@@ -578,6 +733,204 @@ void SpinPointSpace::fillLinks(const ElementSet& inf, ElementSet& res)
 	}
 }
 
+NmrExperiment* SpinPointSpace::inferSubExperiment( SpectrumType* subSt,
+	SubModelCache& cache, SpinSystem* sys ) const
+{
+	ResidueType* mid = 0;
+	ResidueType* lhs = 0;
+	ResidueType* rhs = 0;
+	Root::Index scheme = 0;
+	if( d_doPathsim && sys != 0 )
+	{
+		scheme = sys->calcLabelingScheme( d_spec );
+		if( sys->getAssig() )
+		{
+			mid = sys->getAssig()->getType();
+			if( sys->getAssig()->getPred() &&
+				sys->getAssig()->getChain() == sys->getAssig()->getPred()->getChain() )
+				lhs = sys->getAssig()->getPred()->getType();
+			if( sys->getAssig()->getSucc() &&
+				sys->getAssig()->getChain() == sys->getAssig()->getSucc()->getChain() )
+				rhs = sys->getAssig()->getSucc()->getType();
+		}else if( sys->getSysType() && sys->getSysType()->getRt() )
+		{
+			mid = sys->getSysType()->getRt();
+			lhs = d_types->getGenFromSys( sys );
+			rhs = lhs;
+		}else
+		{
+			mid = d_types->getGenFromType();
+			lhs = mid;
+			rhs = mid;
+		}
+	}
+	SubExpKey key( mid, lhs, rhs, scheme );
+	SubModelCache::iterator it = cache.find( key );
+	if( it != cache.end() )
+		return (*it).second;
+
+	Root::Ref<NmrExperiment> exp = new NmrExperiment( subSt, mid, lhs, rhs,
+		d_types->getNTerm( mid ), d_types->getCTerm( mid ), scheme );
+	cache[ key ] = exp;
+	return exp;
+}
+
+void SpinPointSpace::fillSubTuples( Element& elem, SpinSystem* sys,
+	const PathTable::Path& path, const Root::Vector<Dimension>& mapDims,
+	int fixedIdx, Spin* fixedSpin, ElementSet& res, int idx )
+{
+	if( idx >= int( mapDims.size() ) )
+	{
+		_insertOrUniteSet( res, elem );
+		return;
+	}
+	const SpinLabel& label = path[ idx ];
+	const Dimension fullDim = mapDims[ idx ];
+	Element nextElem = elem;
+	if( label.getTag().isNull() )
+		nextElem.setInfer( false );
+	if( idx == fixedIdx )
+	{
+		nextElem.d_point[ fullDim ] = fixedSpin;
+		fillSubTuples( nextElem, sys, path, mapDims, fixedIdx, fixedSpin, res, idx + 1 );
+		return;
+	}
+	SpinSystem::Spins spins = sys->findSpins( label.getTag(), label.getOff(),
+		d_st->getColor( fullDim ), d_showNulls, d_showOffs, d_showUnknown );
+	for( SpinSystem::Spins::const_iterator spinIter = spins.begin(); spinIter != spins.end(); ++spinIter )
+	{
+		nextElem.d_point[ fullDim ] = (*spinIter);
+		fillSubTuples( nextElem, sys, path, mapDims, fixedIdx, fixedSpin, res, idx + 1 );
+	}
+}
+
+void SpinPointSpace::expandPostNoesyDir( Spin* spinA, Spin* spinB, ElementSet& res )
+{
+	if( spinA == 0 || spinB == 0 || !hasPostNoesy() )
+		return;
+	if( spinB->getAtom() != d_st->getColor( d_noesy ) )
+		return;
+	SpinSystem* sysA = spinA->getSystem();
+	SpinSystem* sysB = spinB->getSystem();
+	if( sysA == 0 || sysB == 0 )
+		return;
+
+	Root::Vector<int> candidatePreIdx;
+	if( d_preLinkDim != DimUndefined && spinA->getAtom() == d_st->getColor( d_preLinkDim ) )
+	{
+		for( int m = 0; m < int( d_preDims.size() ); m++ )
+		{
+			if( d_preDims[ m ] == d_preLinkDim )
+			{
+				candidatePreIdx.push_back( m );
+				break;
+			}
+		}
+	}else
+	{
+		for( int m = 0; m < int( d_preDims.size() ); m++ )
+		{
+			if( d_st->getColor( d_preDims[ m ] ) == spinA->getAtom() )
+				candidatePreIdx.push_back( m );
+		}
+	}
+	if( candidatePreIdx.empty() )
+		return;
+
+	NmrExperiment* postExp = inferSubExperiment( d_postSt, d_postModels, sysB );
+	const PathTable& postTbl = postExp->getTable();
+	ElementSet postTuples;
+	for( PathTable::Table::const_iterator row = postTbl.begin(); row != postTbl.end(); ++row )
+	{
+		const SpinLabel& lbl0 = (*row)[ 0 ];
+		SpinSystem::Spins matches0 = sysB->findSpins( lbl0.getTag(), lbl0.getOff(),
+			d_st->getColor( d_noesy ), d_showNulls, d_showOffs, d_showUnknown );
+		if( matches0.count( spinB ) == 0 )
+			continue;
+		Element postBase;
+		if( d_doPathsim )
+			postBase.setInfer();
+		fillSubTuples( postBase, sysB, (*row), d_postDims, 0, spinB, postTuples, 0 );
+	}
+	if( postTuples.empty() )
+		return;
+
+	NmrExperiment* preExp = inferSubExperiment( d_preSt, d_preModels, sysA );
+	const PathTable& preTbl = preExp->getTable();
+	for( int c = 0; c < int( candidatePreIdx.size() ); c++ )
+	{
+		const int mSrc = candidatePreIdx[ c ];
+		const Dimension dSrc = d_preDims[ mSrc ];
+		ElementSet preTuples;
+		for( PathTable::Table::const_iterator row = preTbl.begin(); row != preTbl.end(); ++row )
+		{
+			const SpinLabel& lblSrc = (*row)[ mSrc ];
+			SpinSystem::Spins matchesSrc = sysA->findSpins( lblSrc.getTag(), lblSrc.getOff(),
+				d_st->getColor( dSrc ), d_showNulls, d_showOffs, d_showUnknown );
+			if( matchesSrc.count( spinA ) == 0 )
+				continue;
+			Element preBase;
+			if( d_doPathsim )
+				preBase.setInfer();
+			fillSubTuples( preBase, sysA, (*row), d_preDims, mSrc, spinA, preTuples, 0 );
+		}
+		for( ElementSet::const_iterator preIt = preTuples.begin(); preIt != preTuples.end(); ++preIt )
+		{
+			for( ElementSet::const_iterator postIt = postTuples.begin(); postIt != postTuples.end(); ++postIt )
+			{
+				Element full;
+				for( int m = 0; m < int( d_preDims.size() ); m++ )
+					full.d_point[ d_preDims[ m ] ] = (*preIt).d_point[ d_preDims[ m ] ];
+				for( int m = 0; m < int( d_postDims.size() ); m++ )
+					full.d_point[ d_postDims[ m ] ] = (*postIt).d_point[ d_postDims[ m ] ];
+				full.setLink( dSrc, d_noesy );
+				if( d_showInferred && sysA == sysB && (*preIt).isInfer() && (*postIt).isInfer() )
+					full.setInfer( true );
+				_insertOrUniteSet( res, full );
+			}
+		}
+	}
+}
+
+void SpinPointSpace::expandPostNoesyLink( Spin* lhs, Spin* rhs, ElementSet& res )
+{
+	expandPostNoesyDir( lhs, rhs, res );
+	if( lhs != rhs )
+		expandPostNoesyDir( rhs, lhs, res );
+}
+
+void SpinPointSpace::fillPostNoesyLinks( ElementSet& res )
+{
+	const SpinBase::SpinLinkSet& links = d_spins->getLinks();
+	for( SpinBase::SpinLinkSet::const_iterator l = links.begin(); l != links.end(); ++l )
+	{
+		Spin* lhs = d_spins->getSpin( (*l)->getLhs() );
+		Spin* rhs = d_spins->getSpin( (*l)->getRhs() );
+		expandPostNoesyLink( lhs, rhs, res );
+	}
+}
+
+void SpinPointSpace::expandSystemPostNoesyLinks( SpinSystem* sys, ElementSet& res )
+{
+	if( sys == 0 )
+		return;
+	std::set<SpinLink*> seen;
+	const SpinSystem::Spins& spins = sys->getSpins();
+	for( SpinSystem::Spins::const_iterator s = spins.begin(); s != spins.end(); ++s )
+	{
+		const Spin::Links& links = (*s)->getLinks();
+		for( Spin::Links::const_iterator l = links.begin(); l != links.end(); ++l )
+		{
+			if( seen.insert( (*l) ).second )
+			{
+				Spin* lhs = d_spins->getSpin( (*l)->getLhs() );
+				Spin* rhs = d_spins->getSpin( (*l)->getRhs() );
+				expandPostNoesyLink( lhs, rhs, res );
+			}
+		}
+	}
+}
+
 void SpinPointSpace::refill()
 {
 	d_res.clear();
@@ -585,9 +938,10 @@ void SpinPointSpace::refill()
 	{
 		const bool showLink = d_showLinks && d_noesy != DimUndefined && 
 			d_st->getDimCount() > 1;
+		const bool postNoesy = hasPostNoesy();
 
 		ElementSet resTuples;
-		if( d_showInferred || showLink )
+		if( d_showInferred || ( showLink && !postNoesy ) )
 		{
 			const SpinBase::SpinSystemMap& sm = d_spins->getSystems();
 
@@ -602,9 +956,6 @@ void SpinPointSpace::refill()
 					elem.setInfer(); // nur hier handelt es sich um echte Pfadsimulation; sonst cross-product
 				}
 				NmrExperiment* e = d_types->inferExperiment2( d_st, sys, d_spec );
-//				std::strstream out;
-//				e->printTable(out);
-//				qDebug() << out.str();
 				const PathTable& tbl = e->getTable();
 				PathTable::Table::const_iterator rowIter;
 				for( rowIter = tbl.begin(); rowIter != tbl.end(); ++rowIter )
@@ -617,19 +968,25 @@ void SpinPointSpace::refill()
 		if( d_showInferred && !showLink )
 		{
 			for( j = resTuples.begin(); j != resTuples.end(); ++j )
-				d_res.insert( (*j) );
+				_insertOrUnite( d_res, (*j) );
 		}else if( showLink && !d_showInferred )
 		{
-			fillLinks( resTuples, resLinks );
+			if( postNoesy )
+				fillPostNoesyLinks( resLinks );
+			else
+				fillLinks( resTuples, resLinks );
 			for( j = resLinks.begin(); j != resLinks.end(); ++j )
-				d_res.insert( (*j) );
+				_insertOrUnite( d_res, (*j) );
 		}else if( showLink && d_showInferred )
 		{
-			fillLinks( resTuples, resLinks );
-			for( j = resTuples.begin(); j != resTuples.end(); ++j )
-				resLinks.insert( (*j) );
+			if( postNoesy )
+				fillPostNoesyLinks( resLinks );
+			else
+				fillLinks( resTuples, resLinks );
 			for( j = resLinks.begin(); j != resLinks.end(); ++j )
-				d_res.insert( (*j) );
+				_insertOrUnite( d_res, (*j) );
+			for( j = resTuples.begin(); j != resTuples.end(); ++j )
+				_insertOrUnite( d_res, (*j) );
 		}
 	}
 	SpinSpace::Update m( this, SpinSpace::Update::All );
@@ -713,6 +1070,11 @@ void SpinPointSpace::updateNeighbour(SpinSystem* sys, SpinLabel l, bool removeFi
 			}
 		}
 		inferPeaks( inf, sys->getPred(), l );
+		if( hasPostNoesy() && d_showLinks && d_noesy != DimUndefined && d_st && d_st->getDimCount() > 1 )
+		{
+			expandSystemPostNoesyLinks( sys->getSucc(), inf );
+			expandSystemPostNoesyLinks( sys->getPred(), inf );
+		}
 		ElementSet::const_iterator j;
 		for( j = inf.begin(); j != inf.end(); ++j )
 			_merge( this, d_res, (*j) );

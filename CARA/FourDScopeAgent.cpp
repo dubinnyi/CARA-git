@@ -3590,6 +3590,67 @@ void FourDScopeAgent::handleForceCross(Action & a)
 	d_plane.d_viewer->redraw();
 }
 
+static SpinLink* _findTupleLink4D_v1( const SpinPoint& tuple, Spectrum* spec, bool orthoOrder,
+                                      Spin** lhsOut = 0, Spin** rhsOut = 0 )
+{
+    if( !spec || spec->getDimCount() <= 2 )
+    {
+        if( tuple[ DimX ] && tuple[ DimY ] )
+        {
+            SpinLink* l = tuple[ DimX ]->findLink( tuple[ DimY ] );
+            if( l )
+            {
+                if( lhsOut ) *lhsOut = tuple[ DimX ];
+                if( rhsOut ) *rhsOut = tuple[ DimY ];
+            }
+            return l;
+        }
+        return 0;
+    }
+    const Dimension mapDim[ 4 ] = {
+        orthoOrder ? Dimension( DimW ) : Dimension( DimX ),
+        orthoOrder ? Dimension( DimZ ) : Dimension( DimY ),
+        orthoOrder ? Dimension( DimX ) : Dimension( DimZ ),
+        orthoOrder ? Dimension( DimY ) : Dimension( DimW )
+    };
+    if( spec->getDimCount() == 4 )
+    {
+        for( int i = 0; i < 4; i++ )
+        {
+            for( int j = i + 1; j < 4; j++ )
+            {
+                if( tuple[ i ] && tuple[ j ] && spec->isNoesy( mapDim[ i ], mapDim[ j ] ) )
+                {
+                    SpinLink* l = tuple[ i ]->findLink( tuple[ j ] );
+                    if( l )
+                    {
+                        if( lhsOut ) *lhsOut = tuple[ i ];
+                        if( rhsOut ) *rhsOut = tuple[ j ];
+                        return l;
+                    }
+                }
+            }
+        }
+    }
+    for( int i = 0; i < 4; i++ )
+    {
+        for( int j = i + 1; j < 4; j++ )
+        {
+            if( tuple[ i ] && tuple[ j ] )
+            {
+                SpinLink* l = tuple[ i ]->findLink( tuple[ j ] );
+                if( l )
+                {
+                    if( lhsOut ) *lhsOut = tuple[ i ];
+                    if( rhsOut ) *rhsOut = tuple[ j ];
+                    return l;
+                }
+            }
+        }
+    }
+    return 0;
+}
+
 void FourDScopeAgent::handleDeleteLinks4D(Action & a)
 {
 	ACTION_ENABLED_IF( a, !d_spec4D.isNull() && !d_ortho.d_tuples->getSel().empty() );
@@ -3601,14 +3662,17 @@ void FourDScopeAgent::handleDeleteLinks4D(Action & a)
 	std::set<SpinLink*> test;
 	for( p = sel.begin(); p != sel.end(); ++p )
 	{
-		l = (*p)[ DimX ]->findLink( (*p)[ DimY ] );
-		if( l && test.count( l ) == 0 )
+		Spin* lhs = 0;
+		Spin* rhs = 0;
+		l = _findTupleLink4D_v1( (*p), d_spec4D, true, &lhs, &rhs );
+		if( l && lhs && rhs && test.count( l ) == 0 )
 		{
-			cmd->add( new UnlinkSpinCmd( d_pro->getSpins(), (*p)[ DimX ], (*p)[ DimY ] ) );
+			cmd->add( new UnlinkSpinCmd( d_pro->getSpins(), lhs, rhs ) );
 			test.insert( l );
 		}
 	}
-	cmd->handle( this );
+	if( !cmd->empty() )
+		cmd->handle( this );
 }
 
 void FourDScopeAgent::handleViewLabels4D(Action & a)
@@ -3794,7 +3858,7 @@ void FourDScopeAgent::handleHidePeak4D(Action & a)
     if( d_ortho.d_tuples->getSel().size() != 1 )
 		return;
 	SpinPoint tuple = *d_ortho.d_tuples->getSel().begin();
-	SpinLink* link = tuple[ DimX ]->findLink( tuple[ DimY ] );
+	SpinLink* link = _findTupleLink4D_v1( tuple, d_spec4D, true );
 	ACTION_ENABLED_IF( a, link );
 	Root::Ref<HideSpinLinkCmd> cmd = new HideSpinLinkCmd( d_pro->getSpins(), link, d_spec4D );
 	cmd->handle( this );
@@ -3850,7 +3914,7 @@ void FourDScopeAgent::handleEditAttsLink4D(Action & a)
     if( d_ortho.d_tuples->getSel().size() != 1 )
 		return;
 	SpinPoint tuple = *d_ortho.d_tuples->getSel().begin();
-	SpinLink* l = tuple[ DimX ]->findLink( tuple[ DimY ] );
+	SpinLink* l = _findTupleLink4D_v1( tuple, d_spec4D, true );
 	ACTION_ENABLED_IF( a, l );
 
 	DynValueEditor::edit( MW,
@@ -4187,7 +4251,7 @@ void FourDScopeAgent::handleSetLinkParams4D(Action & a)
     if( d_spec4D.isNull() || d_ortho.d_tuples->getSel().size() != 1 )
 		return;
 	SpinPoint tuple = *d_ortho.d_tuples->getSel().begin();
-	SpinLink* l = tuple[ DimX ]->findLink( tuple[ DimY ] );
+	SpinLink* l = _findTupleLink4D_v1( tuple, d_spec4D, true );
 	ACTION_ENABLED_IF( a, l );
     const SpinLink::Alias& al = l->getAlias( d_spec4D );
 	Dlg::LinkParams2 par;

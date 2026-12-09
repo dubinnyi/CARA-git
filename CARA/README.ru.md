@@ -64,8 +64,13 @@ cmake --build build --parallel
 - **Unicode-пути и кросс-ОС проекты `.cara`:** передача путей переведена на `QFile::encodeName()` / `QFile::decodeName()` (и `CreateFileW` на Windows), а в `Serializer` нормализуются разделители `\` → `/` для относительных путей спектров `relPath`.
 - **Диалоги выбора файлов на macOS:** добавлен `NAF/Gui/FileDialog.h` (`Gui::getOpenFileName` / `Gui::getOpenFileNames`) с фильтром `All Files (*)`.
 
-### 5. Автоматические сборки и релизы через GitHub Actions
-- `.github/workflows/build-linux.yml` (Ubuntu 24.04 / Qt 6 / CMake + дымовой тест)
+### 5. Исправление спин-линков в 4D NOESY и работы FourDScope
+- **Разрешение ковалентного пути после шага NOESY (`NAF/Spec/SpinPointSpace.{h,cpp}`):** ранее `SpinPointSpace::fillLinks` предполагал, что шаг NOESY (`hops = -1`) всегда является конечным (как в 2D/3D NOESY), и подменял во внутриостаточных кортежах только одну координату `d_noesy`, из-за чего в 4D гетероядерных NOESY (`4D NC-NOESY`, `4D CC-NOESY`, `4D NN-NOESY`) протоны связанного остатка B комбинировались с углеродами/азотами текущего остатка A. Теперь процедура разбивается на границе `hops < 0` на до-NOESY и после-NOESY ковалентные подпути, каждый из которых вычисляется в своей спиновой системе (включая пролины, пердейтерированные амидные доноры без собственных `HC/C`, неназначенные метильные кластеры и симметричные двунаправленные 4D кросс-пики).
+- **Поворот флагов `SpinLink` для несамообратных 3D/4D перестановок (`NAF/Spec/SpinSpace.cpp`):** исправлен `SpinSpace::Element::assign` (`e.isLink(rot[d1], rot[d2])`), благодаря чему 4-цикл орто-плоскости `(DimW, DimZ, DimX, DimY)` в `FourDScope3` больше не приводит к ложному скрытию всех спин-линков фильтром `LinkFilterSpace` — `Show Spin Links` работает сразу без включения `Show Hidden Links`.
+- **Команды управления линками и цветовые коды в `FourDScope` (`CARA/FourDScope*.cpp`, `NAF/SpecView*/SpinPointView*.cpp`):** исправлены `Delete Spin Links`, `Hide/Show Link`, `Set Link Params...`, `Spin Link Attributes...`, `Use Link Color Codes` и 4D-навигация `Goto` на орто-плоскости, а также очистка 3D/4D точек при удалении несвязанных якорных спинов.
+
+### 6. Автоматические сборки, тесты CTest и релизы через GitHub Actions
+- `.github/workflows/build-linux.yml` (Ubuntu 24.04 / Qt 6 / CMake + модульные тесты `ctest` для 2D/3D/4D спин-линков + дымовой тест)
 - `.github/workflows/build-macos.yml` (macOS 15 `arm64` и `x86_64` / Homebrew Qt 6 / CMake + `macdeployqt` + `codesign` + DMG/ZIP)
 - `.github/workflows/build-windows.yml` (Windows `x86_64` / MSYS2 UCRT64 Qt 6 / CMake + `windeployqt6` + переносимый ZIP + дымовой тест)
 

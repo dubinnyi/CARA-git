@@ -222,6 +222,18 @@ void SpinPointView3::paint( QPainter& painter )
             if( !ghost )
             {
                 SpinLink* link = e.d_point[ DimX ]->findLink( e.d_point[ DimY ] );
+                if( link == 0 && e.isLink() )
+                {
+                    const Dimension dmax = d_model->getDimCount();
+                    for( Dimension d1 = 0; d1 < dmax && link == 0; d1++ )
+                    {
+                        for( Dimension d2 = d1 + 1; d2 < dmax && link == 0; d2++ )
+                        {
+                            if( e.isLink( d1, d2 ) && e.d_point[ d1 ] && e.d_point[ d2 ] )
+                                link = e.d_point[ d1 ]->findLink( e.d_point[ d2 ] );
+                        }
+                    }
+                }
                 if( link != 0 )
                 {
                     clr = d_peakColors->getColor( link->getCode( d_model->getSpec() ) );

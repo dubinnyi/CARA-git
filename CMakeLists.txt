@@ -972,3 +972,18 @@ if(APPLE)
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
     )
 endif()
+
+option(CARA_BUILD_TESTS "Build CARA C++/Qt6 test suite" OFF)
+if(CARA_BUILD_TESTS)
+    enable_testing()
+    find_package(Qt6 REQUIRED COMPONENTS Test)
+    add_executable(test_spin_links_nd
+        tests/test_spin_links_nd.cpp
+        $<TARGET_OBJECTS:cara_thirdparty>
+        $<TARGET_OBJECTS:naf_core>
+        $<TARGET_OBJECTS:naf_gui>
+        $<TARGET_OBJECTS:naf_script>
+    )
+    target_link_libraries(test_spin_links_nd PRIVATE cara_common Qt6::Test)
+    add_test(NAME test_spin_links_nd COMMAND test_spin_links_nd)
+endif()
