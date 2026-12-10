@@ -2,9 +2,9 @@
   <a href="README.md">English</a> | <strong>Русский</strong>
 </p>
 
-# CARA — модернизированный 64-битный форк (Qt 6 / CMake / C++17)
+# CARA — переработанный и оптимизированный 64-битный форк (Qt 6 / CMake / C++17)
 
-> **Примечание:** Исходный код данного форка CARA модернизирован с помощью **Gemini 4 Neon (High)**.
+> **Примечание:** Исходный код данного форка CARA переработан и тонко настроен (refactored & fine-tuned) с помощью **Gemini 4 Neon (High)**.
 > Для загрузки готовых сборок этого форка используйте ссылки на **GitHub Releases** ниже (ссылки в оригинальном README авторов внизу страницы ведут на старые 32-битные сборки Qt 4 с сайта `cara.nmr.ch`).
 
 ## Скачивание готовых сборок (GitHub Releases)
@@ -38,7 +38,7 @@ cmake --build build --parallel
 
 ## Что было изменено и какие проблемы решены
 
-### 1. Модернизация до Qt 6, CMake и C++17
+### 1. Рефакторинг и перенос на Qt 6, CMake и C++17
 - **Полный перенос на Qt 6 (без `Qt3Support` и `Qt5Compat`):** портированы все 439 файлов исходного кода (`NAF/Root`, `Xml`, `Star`, `Spec`, `Gui`, `Gui2`, `Lexi`, `Qt`, `SpecView`, `SpecView3`, `Script`, `Script2`, `LuaSpec2`, `Qtl2`, `LuaQt3` и `CARA`) на нативные API Qt 6 (`QTransform`, `QRegularExpression`, `QPageSize`/`QPageLayout`, `QStringConverter`, `QMetaType`, `QUrlQuery`, `QSvgGenerator`, нативные `QFrame`/`QScrollArea`/`QStackedWidget`/`QPlainTextEdit`/`QGroupBox`/`QButtonGroup`/`QListWidget`/`QComboBox`/`QMenu`).
 - **Нативная поддержка Apple Silicon (`arm64`)** наряду с Linux `x86_64`, macOS Intel `x86_64` и Windows `x86_64`.
 - **Сохранён встроенный Lua 5.1.5** и обратная совместимость Lua API (`gui.*`, `qt.*`, `spec.*`), чтобы все пользовательские `.cara`-скрипты продолжали работать.
@@ -72,7 +72,12 @@ cmake --build build --parallel
 - **Автозапрос `Show Spin Links`, подсветка существующих линков и фильтр `Only free` (`CARA/Dlg.{h,cpp}`, `CARA/ProposeSpinDlg.{h,cpp}`, `NAF/Gui/ListView.{h,cpp}`, `CARA/*Scope*.cpp`):** при вызове команд `Propose Spins` с выключенным отображением спин-линков выводится запрос на включение `Show Spin Links` (`Yes (Recommended)` / `No`), а во всех диалогах выбора спин-линков (2D/3D/4D скопы) уже существующие линки подсвечиваются бледно-розовым фоном с тёмным кружком-меткой и статусом `Already linked`, блокируются от повторного выбора и могут скрываться чекбоксом `Only free`.
 - **Геометрия окон и свободное перемещение всплывающих диалогов (`NAF/Root/Application.{h,cpp}`, `NAF/SpecView3/GenericScope.cpp`, `NAF/Lexi/MainWindow.cpp`, `CARA/*.cpp`):** основное окно CARA Explorer и все окна скопов при выходе из полноэкранного/максимизированного режима принимают удобный размер чуть меньше рабочей области экрана с небольшим отступом со всех сторон (вместо схлопывания в крошечное окно), а всплывающие модальные диалоги отвязываются от жёсткой привязки к центру родительского окна в GNOME/Mutter (Wayland и X11) и свободно перемещаются мышью по экрану.
 
-### 6. Автоматические сборки, тесты CTest и релизы через GitHub Actions
+### 6. Быстрый ввод-вывод 2D/3D/4D спектров и статистическая оценка шума
+- **64-битный `mmap` и блочное чтение тайлов (`NAF/Spec/FileSpectrum.{h,cpp}`, `NAF/Spec/Stream.h`, `NAF/Spec/TransposedTileSpec.cpp`):** порог 64-битного `mmap` увеличен до 16 ГиБ (с автоматическим откатом и чтением целых тайлов через `pread` для Bruker `2rr`/`3rrr`/`4rrrr`, XEASY, NMRPipe и Sparky UCSF), добавлены постоянные дескрипторы активных спектров, разделение буфера `Overview` без повторного чтения, фильтрация ортогональных координат в `SpecProjector`, пакетное обновление `PointMdl` и кэширование контуров в `QPixmap`.
+- **Хвостовая калибровка шума nD-спектров и проекции $t_1$-полос (`NAF/Spec/SpecNoise.{h,cpp}`, `NAF/SpecView*/ContourView*.{h,cpp}`, `NAF/SpecView*/SliceView*.{h,cpp}`):** автоматическая оценка базового уровня контуров по чистым фоновым блокам как для стандартных FT-спектров, так и для NUS-реконструкций с тяжёлыми хвостами (с дисковым кэшем `spec_noise_v2`), сегментированное выделение сквозных полос и плоскостей $t_1$-шума без ложных «гор» на скоплениях пиков, полупрозрачная (~74%) отрисовка контуров в шумовых полосах и пунктирные границы шума на 1D-срезах.
+- **Задание порога контуров в единицах `sigma` (`in sigmas`) (`NAF/SpecView3/ContourParamDlg.{h,cpp}`, `CARA/Dlg.{h,cpp}`):** по умолчанию порог `Threshold` задаётся в кратных значениях `sigma` с мгновенным пересчётом в интенсивность спектра при снятии галочки `in sigmas` и предупреждением при уходе ниже базового шума.
+
+### 7. Автоматические сборки, тесты CTest и релизы через GitHub Actions
 - `.github/workflows/build-linux.yml` (Ubuntu 24.04 / Qt 6 / CMake + модульные тесты `ctest` для 2D/3D/4D спин-линков + дымовой тест)
 - `.github/workflows/build-macos.yml` (macOS 15 `arm64` и `x86_64` / Homebrew Qt 6 / CMake + `macdeployqt` + `codesign` + DMG/ZIP)
 - `.github/workflows/build-windows.yml` (Windows `x86_64` / MSYS2 UCRT64 Qt 6 / CMake + `windeployqt6` + переносимый ZIP + дымовой тест)

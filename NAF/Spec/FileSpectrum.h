@@ -56,8 +56,10 @@ namespace Spec
 		void setThreshold( Amplitude a ) { d_thres = a; }
 		Amplitude getThreshold() const;
 		//-
-		static void setMapThreshold( Root::UInt32 t );
-		static Root::UInt32 getMapThreshold() { return s_mapThreshold; }
+		static Root::Int64 defaultMapThreshold();
+		static void setMapThreshold( Root::Int64 t );
+		static Root::Int64 getMapThreshold() { return s_mapThreshold; }
+		static void scheduleAsyncWarmup( const QByteArray& filePath, Root::Int64 byteCount );
 
 		Root::Index getWord() const { return d_word; }
 	protected:
@@ -110,7 +112,7 @@ namespace Spec
 		Amplitude d_thres;	// Damit auch MonoScope ohne Projekt funktioniert
 		mutable int d_useCount;
 		mutable Root::Own<Private::Stream> d_stream;
-		static Root::UInt32 s_mapThreshold;
+		static Root::Int64 s_mapThreshold;
 	};
 
 	class TileSpectrum : public FileSpectrum
@@ -138,8 +140,8 @@ namespace Spec
 				tile[ i ] /= tileSize[ i ];
 				off[ i ] =  point[ i ] - tileSize[ i ] * tile[ i ];
 			}
-			return ( tile.getIndex( tileCount ) * cellCount + 
-				off.getIndex( tileSize ) ) * word;
+			return ( Root::Int64( tile.getIndex( tileCount ) ) * Root::Int64( cellCount ) + 
+				Root::Int64( off.getIndex( tileSize ) ) ) * Root::Int64( word );
 		}
 		void adjustNumOfSamples();
 		void init();

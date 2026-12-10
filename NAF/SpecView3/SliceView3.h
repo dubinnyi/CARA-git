@@ -25,6 +25,7 @@
 #include <SpecView3/SpecView3.h>
 #include <SpecView3/SpecBufferMdl3.h>
 #include <QColor>
+#include <Spec/SpecNoise.h>
 
 namespace Spec
 {
@@ -57,6 +58,7 @@ namespace Spec
 		void setColor( QColor );
         const QColor& getColor() const { return d_color; }
 		MinMaxMdl* getMinMax() const { return d_minMax; }
+		const SliceNoise1D& getSliceNoise() const { return d_sliceNoise; }
 
 		//* Overrides von Glyph
         void paint( QPainter& );
@@ -71,6 +73,8 @@ namespace Spec
 		bool d_autoScale;
 		bool d_center;
 		bool d_block;
+		SliceNoise1D d_sliceNoise;
+		void updateSliceNoise();
 	};
 }
 

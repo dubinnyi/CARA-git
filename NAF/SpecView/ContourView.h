@@ -28,6 +28,8 @@
 #include <SpecView/SpecView.h>
 #include <SpecView/SpecBufferMdl.h>
 #include <QColor>
+#include <QPixmap>
+#include <Spec/SpecNoise.h>
 
 namespace Spec
 {
@@ -56,7 +58,10 @@ namespace Spec
 		//. Levels werden im Band zwischen peakMin und peakMax erzeugt, gemss
 		//. Option: Both fr links und rechts von Nullpunkt, Positive nur rechts.
 		//. peakMin wird immer positiv angegeben und muss kleiner sein als peakMax.
-		void clear() { d_levels.clear(); }
+		void clear() { d_levels.clear(); d_cacheDirty = true; }
+		const PlaneNoiseGrid2D& getNoiseGrid() const { return d_noiseGrid; }
+		Amplitude getBaseThreshold() const { return d_baseThreshold; }
+		Amplitude getBaseSigma() const { return d_baseSigma; }
 
 		Amplitude getLowerNoiseBound() const { return d_lowerNoiseBound; }
 		Amplitude getUpperNoiseBound() const { return d_upperNoiseBound; }
@@ -109,6 +114,19 @@ namespace Spec
 		Option d_option;
 		bool d_auto;
 		bool d_visi;
+		bool d_inAutoBuild = false;
+		PlaneNoiseGrid2D d_noiseGrid;
+		Amplitude d_baseThreshold = 0.0f;
+		Amplitude d_baseSigma = 0.0f;
+		mutable QPixmap d_cachePix;
+		mutable bool d_cacheDirty = true;
+		mutable QRect d_cacheRect;
+		mutable PpmRange d_cacheAreaRx;
+		mutable PpmRange d_cacheAreaRy;
+		mutable PpmRange d_cacheBufRx;
+		mutable PpmRange d_cacheBufRy;
+		mutable Root::Index d_cacheCellCount = 0;
+		Root::Int64 referencePlaneSamples() const;
 	};
 }
 

@@ -45,7 +45,7 @@ using namespace Root;
 
 static const float s_contourFactor = 1.4f;
 static const ContourView3::Option s_contourOption2 = ContourView3::Both;
-static const float s_gain = 2.0;
+static const float s_gain = 1.0f;
 static bool s_auto = true;
 
 PlaneGrid::PlaneGrid(QWidget *parent, Dimension dx, Dimension dy, PointMdl *p, CubeMdl * c ) :
@@ -158,7 +158,10 @@ void PlaneGrid::setSpectrum(Spectrum * spec, int overlay, bool plane, bool slice
     }
     if( plane && overlay == d_ovSource )
     {
-        d_ov.d_ctrl->getBuf()->setSpectrum( spec );
+        SpecBufferMdl3* masterBuf = ( overlay < 0 ) ? d_plane.d_intens->getBuf() :
+            ( getPlaneOverlay( overlay ) ? getPlaneOverlay( overlay )->getBuf() : 0 );
+        d_ov.d_ctrl->getBuf()->setMasterBuffer( masterBuf );
+        d_ov.d_ctrl->getBuf()->setSpectrum( spec, false );
         d_ov.d_ctrl->getBuf()->fitToArea();
     }
 }

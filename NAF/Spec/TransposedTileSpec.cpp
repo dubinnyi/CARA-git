@@ -212,48 +212,55 @@ void TransposedTileSpec::fillBuffer(Buffer & buffer, const Rotation & dims,
 
 		const Dimension dMax = dimCount - 1;
 		const Index bufLen = ( endSamp[ dMax ] - startSamp[ dMax ] + 1 ) * d_word;
-		allocateTile( bufLen );
+		const Root::Byte* mappedBase = stream()->getPtr();
+		const Root::Int64 tileByteOff = Root::Int64(d_off) + tileIndex * Root::Int64(d_word);
+		const Root::Int64 tileBytes = Root::Int64(d_tileCellCount) * Root::Int64(d_word);
+		Root::Int64 innerRows = 1;
+		for( d = 0; d < dMax; d++ )
+			innerRows *= Root::Int64( endSamp[ d ] - startSamp[ d ] + 1 );
+		const bool wholeTileRead = ( mappedBase == 0 && innerRows > 1 && tileBytes > 0 && tileBytes <= 262144 );
+		if( wholeTileRead )
+		{
+			allocateTile( Root::UInt32( tileBytes ) );
+			stream()->read( buf(), tileByteOff, Root::UInt32( tileBytes ) );
+		}else if( mappedBase == 0 )
+		{
+			allocateTile( bufLen );
+		}
 		int i;
 		do
 		{
 			currentSamp[ dMax ] = startSamp[ dMax ];
-
-			//* Berechne den seriellen Index von currentSamp relativ zu currentTile.
-			Root::Int64 pointIndex = 0;
-			// Optimierung für currentSamp.getIndexT( d_tileSize ):
-			for( d = 0; d < dimCount; d++ ) 
-				pointIndex += Root::Int64(currentSamp[ d ]) * f1[ d ];
-			pointIndex *= Root::Int64(d_word);
-			//-
-		
-			pointIndex += tileIndex * Root::Int64(d_word);
-			stream()->read( buf(), Root::Int64(d_off) + pointIndex, bufLen );
-
+			Root::Int64 inTileByteOff = 0;
+			for( d = 0; d < dimCount; d++ )
+				inTileByteOff += Root::Int64(currentSamp[ d ]) * f1[ d ];
+			inTileByteOff *= Root::Int64(d_word);
+			const Root::Byte* srcPtr = 0;
+			if( mappedBase != 0 )
+				srcPtr = mappedBase + tileByteOff + inTileByteOff;
+			else if( wholeTileRead )
+				srcPtr = buf() + inTileByteOff;
+			else
+			{
+				stream()->read( buf(), tileByteOff + inTileByteOff, bufLen );
+				srcPtr = buf();
+			}
 			if( downSize )
 				for( i = 0; i < bufLen; currentSamp[ dMax ]++, i += d_word )
 				{
 					Index targetIndex = 0;
-					for( d = 0; d < tdimCount; d++ )  
-						targetIndex += f2[ d ] *
-							s_map[d][ flip[ d ] * 
-								( off[ d ] + currentSamp[ dims[ d ] ] ) + 
-								flipOff[ d ] ];
-							// flip und flipOff drehen die Achse falls verlangt
-					buffer.accumulate( targetIndex, convert( buf() + i ) ); 
+					for( d = 0; d < tdimCount; d++ )
+						targetIndex += f2[ d ] * s_map[d][ flip[ d ] * ( off[ d ] + currentSamp[ dims[ d ] ] ) + flipOff[ d ] ];
+					buffer.accumulate( targetIndex, convert( srcPtr + i ) );
 				}
 			else
 				for( i = 0; i < bufLen; currentSamp[ dMax ]++, i += d_word )
 				{
 					Index targetIndex = 0;
-					for( d = 0; d < tdimCount; d++ )  
-						targetIndex += f2[ d ] *
-							( flip[ d ] * ( off[ d ] + currentSamp[ dims[ d ] ] ) + 
-								flipOff[ d ] );
-							// flip und flipOff drehen die Achse falls verlangt
-					buffer.setAt( targetIndex, convert( buf() + i ) ); 
+					for( d = 0; d < tdimCount; d++ )
+						targetIndex += f2[ d ] * ( flip[ d ] * ( off[ d ] + currentSamp[ dims[ d ] ] ) + flipOff[ d ] );
+					buffer.setAt( targetIndex, convert( srcPtr + i ) );
 				}
-
-			// Increment Counter
 		}while( incrementT( currentSamp, startSamp, endSamp, 1 ) );
 	}while( incrementT( currentTile, startTile, endTile ) );
 	close();

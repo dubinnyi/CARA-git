@@ -24,6 +24,17 @@
 #include <QtDebug>
 #include <QDateTime>
 #include <QMessageBox>
+#include <QFileInfo>
+#include <mutex>
+#include <set>
+#include <thread>
+#ifdef Q_OS_UNIX
+#include <fcntl.h>
+#include <unistd.h>
+#ifdef Q_OS_LINUX
+#include <sys/vfs.h>
+#endif
+#endif
 using namespace Spec;
 using namespace Spec::Private;
 using namespace Root;
@@ -31,7 +42,58 @@ using namespace Root;
 static Root::Byte s_buf[ 16 ]; // RISK: threading
 Root::Byte* FileSpectrum::s_tile = nil;	// TileBuffer: RISK nicht thread safe.
 Root::UInt32 FileSpectrum::s_count = 0;
-Root::UInt32 FileSpectrum::s_mapThreshold = 200000000; // Map bis 200 MB
+Root::Int64 FileSpectrum::defaultMapThreshold()
+{
+	if( sizeof(void*) >= 8 )
+		return Root::Int64(16) * 1024LL * 1024LL * 1024LL; // 16 GiB on 64-bit
+	return 200000000LL; // 200 MB on 32-bit
+}
+Root::Int64 FileSpectrum::s_mapThreshold = FileSpectrum::defaultMapThreshold();
+
+void FileSpectrum::scheduleAsyncWarmup( const QByteArray& filePath, Root::Int64 byteCount )
+{
+	if( byteCount < 32LL * 1024LL * 1024LL )
+		return;
+	if( !qgetenv( "CARA_NO_ASYNC_WARMUP" ).isEmpty() )
+		return;
+#ifdef Q_OS_UNIX
+	const QString canon = QFileInfo( QFile::decodeName( filePath ) ).canonicalFilePath();
+	if( canon.isEmpty() )
+		return;
+	{
+		static std::mutex s_warmMutex;
+		static std::set<QString> s_warmedFiles;
+		std::lock_guard<std::mutex> lock( s_warmMutex );
+		if( !s_warmedFiles.insert( canon ).second )
+			return;
+	}
+	const QByteArray encoded = QFile::encodeName( canon );
+#ifdef Q_OS_LINUX
+	struct statfs sfs;
+	if( ::statfs( encoded.constData(), &sfs ) == 0 )
+	{
+		const unsigned long ft = static_cast<unsigned long>( sfs.f_type );
+		// Skip full-file background sequential read on network/FUSE mounts (NFS, CIFS, SMB2, FUSE)
+		if( ft == 0x6969UL || ft == 0xFF534D42UL || ft == 0xFE534D42UL || ft == 0x65735546UL )
+			return;
+	}
+#endif
+	std::thread( [encoded]() {
+		const int fd = ::open( encoded.constData(), O_RDONLY );
+		if( fd < 0 )
+			return;
+#if defined(_POSIX_ADVISORY_INFO) && (_POSIX_ADVISORY_INFO > 0)
+		(void)::posix_fadvise( fd, 0, 0, POSIX_FADV_SEQUENTIAL );
+		(void)::posix_fadvise( fd, 0, 0, POSIX_FADV_WILLNEED );
+#endif
+		std::vector<char> chunk( 1024 * 1024 );
+		while( ::read( fd, chunk.data(), chunk.size() ) > 0 )
+		{
+		}
+		::close( fd );
+	} ).detach();
+#endif
+}
 FileSpectrum::DownsizeMap FileSpectrum::s_map( DownsizeMap::MAX_DIM );
 
 FileSpectrum::FileSpectrum():
@@ -78,23 +140,25 @@ int FileSpectrum::open() const
 {
 	if( d_stream == 0 )
 	{
-		// Öffne die Spektrendatei.
 		const Root::Int64 count = d_ext.getCellCount() * Root::Int64(d_word);
-		if( count == 0 || count >= Root::Int64(s_mapThreshold) )
+		if( count == 0 || count >= s_mapThreshold )
 		{
 			d_stream = new FileStream( d_specFile.data() );
-#ifdef _DEBUG
-			qDebug( "FileSpectrum::open: file %s", d_specFile.data() ); // TEST
-#endif
 		}else
 		{
-			d_stream = new MappedFile( d_specFile.data() );
-#ifdef _DEBUG
-			qDebug( "FileSpectrum::open: mapped %s %d", d_specFile.data(), s_mapThreshold ); // TEST
-#endif
+			try
+			{
+				d_stream = new MappedFile( d_specFile.data() );
+				if( !d_stream->isOk() )
+					d_stream = new FileStream( d_specFile.data() );
+			}catch( ... )
+			{
+				d_stream = new FileStream( d_specFile.data() );
+			}
 		}
 		if( !d_stream->isOk() )
 			throw Root::Exception( "File not accessible." );
+		scheduleAsyncWarmup( d_specFile, count );
 	}
 	d_useCount++;
 	return d_useCount;
@@ -224,49 +288,42 @@ void FileSpectrum::fillBuffer(Buffer & buffer, const Rotation & dims,
 	open();
 
 	const Index bufLen = roi[ DimX ].getWidth() * d_word;
-	allocateTile( bufLen );
+	const Root::Byte* mappedBase = d_stream->getPtr();
+	if( mappedBase == 0 )
+		allocateTile( bufLen );
 
-	// Position des gerade untersuchten Samples im currentTile (relativ zu diesem):
 	Point currentSamp = roiFirst;
 	do
 	{
 		currentSamp[ DimX ] = roiFirst[ DimX ];
-
-		//* Berechne den seriellen Index von currentSamp relativ zu currentTile.
-        Int64 pointIndex  = 0;
-		// Optimierung für currentSamp.getIndex( d_tileSize ):
-		for( d = 0; d < dimCount; d++ ) 
+		Int64 pointIndex = 0;
+		for( d = 0; d < dimCount; d++ )
 			pointIndex += Root::Int64(currentSamp[ d ]) * f1[ d ];
 		pointIndex *= Root::Int64(d_word);
-		//-
-		d_stream->read( buf(), Root::Int64(d_off) + pointIndex, bufLen );
-
-
-		// Entlang der direkten X-dim wird innerhalb der for-Schleife gewandert.
-		// do wechselt dann durch sämtliche X-Riemen, die gelesen werden müssen.
+		const Root::Byte* rowPtr = 0;
+		if( mappedBase != 0 )
+			rowPtr = mappedBase + Root::Int64(d_off) + pointIndex;
+		else
+		{
+			d_stream->read( buf(), Root::Int64(d_off) + pointIndex, bufLen );
+			rowPtr = buf();
+		}
 		if( downSize )
 			for( int i = 0; i < bufLen; currentSamp[ DimX ]++, i += d_word )
 			{
 				Index targetIndex = 0;
-				for( d = 0; d < tdimCount; d++ )  
-					targetIndex += f2[ d ] *
-                            s_map[d][ flip[ d ] * ( off[ d ] + currentSamp[ dims[ d ] ] ) + flipOff[ d ] ];
-						// flip und flipOff drehen die Achse falls verlangt
-
-				buffer.accumulate( targetIndex, convert( buf() + i ) ); 
+				for( d = 0; d < tdimCount; d++ )
+					targetIndex += f2[ d ] * s_map[d][ flip[ d ] * ( off[ d ] + currentSamp[ dims[ d ] ] ) + flipOff[ d ] ];
+				buffer.accumulate( targetIndex, convert( rowPtr + i ) );
 			}
 		else
 			for( int i = 0; i < bufLen; currentSamp[ DimX ]++, i += d_word )
 			{
 				Index targetIndex = 0;
-				for( d = 0; d < tdimCount; d++ )  
-					targetIndex += f2[ d ] *
-                            ( flip[ d ] * ( off[ d ] + currentSamp[ dims[ d ] ] ) + flipOff[ d ] );
-						// flip und flipOff drehen die Achse falls verlangt
-
-				buffer.setAt( targetIndex, convert( buf() + i ) ); 
+				for( d = 0; d < tdimCount; d++ )
+					targetIndex += f2[ d ] * ( flip[ d ] * ( off[ d ] + currentSamp[ dims[ d ] ] ) + flipOff[ d ] );
+				buffer.setAt( targetIndex, convert( rowPtr + i ) );
 			}
-		// Increment Counter
 	}while( increment( currentSamp, roiFirst, roiSecond, 1 ) );
 	close();
 }
@@ -281,7 +338,14 @@ Amplitude FileSpectrum::getAt(const Point & point) const
 			throw Root::Exception( "point out of spectrum" );
 	}
 
-	return getRaw( point.getIndex( d_ext ) );
+	Root::Int64 idx64 = 0;
+	Root::Int64 stride64 = 1;
+	for( Dimension d = 0; d < point.size(); ++d )
+	{
+		idx64 += Root::Int64( point[ d ] ) * stride64;
+		stride64 *= Root::Int64( d_ext[ d ] );
+	}
+	return getRaw( idx64 );
 }
 
 Amplitude FileSpectrum::getRaw( Root::Int64 i ) const
@@ -571,46 +635,55 @@ void TileSpectrum::fillBuffer(Buffer & buffer, const Rotation & dims,
 			off[ d ] = tilePos[ dims[ d ] ] - roi[ dims[ d ] ].first;
 
 		const Index bufLen = ( endSamp[ DimX ] - startSamp[ DimX ] + 1 ) * d_word;
-		allocateTile( bufLen );
+		const Root::Byte* mappedBase = stream()->getPtr();
+		const Root::Int64 tileByteOff = Root::Int64(d_off) + tileIndex * Root::Int64(d_word);
+		const Root::Int64 tileBytes = Root::Int64(d_tileCellCount) * Root::Int64(d_word);
+		Root::Int64 innerRows = 1;
+		for( d = 1; d < dimCount; d++ )
+			innerRows *= Root::Int64( endSamp[ d ] - startSamp[ d ] + 1 );
+		const bool wholeTileRead = ( mappedBase == 0 && innerRows > 1 && tileBytes > 0 && tileBytes <= 262144 );
+		if( wholeTileRead )
+		{
+			allocateTile( Root::UInt32( tileBytes ) );
+			stream()->read( buf(), tileByteOff, Root::UInt32( tileBytes ) );
+		}else if( mappedBase == 0 )
+		{
+			allocateTile( bufLen );
+		}
 		int i;
 		do
 		{
 			currentSamp[ DimX ] = startSamp[ DimX ];
-
-			//* Berechne den seriellen Index von currentSamp relativ zu currentTile.
-			Root::Int64 pointIndex = 0;
-			// Optimierung für currentSamp.getIndex( d_tileSize ):
-			for( d = 0; d < dimCount; d++ ) 
-				pointIndex += Root::Int64(currentSamp[ d ]) * f1[ d ];
-			pointIndex *= Root::Int64(d_word);
-			//-
-		
-			pointIndex += tileIndex * Root::Int64(d_word);
-			stream()->read( buf(), Root::Int64(d_off) + pointIndex, bufLen );
-
+			Root::Int64 inTileByteOff = 0;
+			for( d = 0; d < dimCount; d++ )
+				inTileByteOff += Root::Int64(currentSamp[ d ]) * f1[ d ];
+			inTileByteOff *= Root::Int64(d_word);
+			const Root::Byte* srcPtr = 0;
+			if( mappedBase != 0 )
+				srcPtr = mappedBase + tileByteOff + inTileByteOff;
+			else if( wholeTileRead )
+				srcPtr = buf() + inTileByteOff;
+			else
+			{
+				stream()->read( buf(), tileByteOff + inTileByteOff, bufLen );
+				srcPtr = buf();
+			}
 			if( downSize )
 				for( i = 0; i < bufLen; currentSamp[ DimX ]++, i += d_word )
 				{
 					Root::Index targetIndex = 0;
-					for( d = 0; d < tdimCount; d++ )  
-						targetIndex += f2[ d ] * s_map[d][ flip[ d ] *
-								( off[ d ] + currentSamp[ dims[ d ] ] ) + 
-								flipOff[ d ] ];
-							// flip und flipOff drehen die Achse falls verlangt
-					buffer.accumulate( targetIndex, convert( buf() + i ) ); 
+					for( d = 0; d < tdimCount; d++ )
+						targetIndex += f2[ d ] * s_map[d][ flip[ d ] * ( off[ d ] + currentSamp[ dims[ d ] ] ) + flipOff[ d ] ];
+					buffer.accumulate( targetIndex, convert( srcPtr + i ) );
 				}
 			else
 				for( i = 0; i < bufLen; currentSamp[ DimX ]++, i += d_word )
 				{
 					Root::Index targetIndex = 0;
-					for( d = 0; d < tdimCount; d++ )  
-						targetIndex += f2[ d ] *
-							( flip[ d ] * ( off[ d ] + currentSamp[ dims[ d ] ] ) + 
-								flipOff[ d ] );
-							// flip und flipOff drehen die Achse falls verlangt
-					buffer.setAt( targetIndex, convert( buf() + i ) ); 
+					for( d = 0; d < tdimCount; d++ )
+						targetIndex += f2[ d ] * ( flip[ d ] * ( off[ d ] + currentSamp[ dims[ d ] ] ) + flipOff[ d ] );
+					buffer.setAt( targetIndex, convert( srcPtr + i ) );
 				}
-			// Increment Counter
 		}while( increment( currentSamp, startSamp, endSamp, 1 ) );
 	}while( increment( currentTile, startTile, endTile ) );
 	close();
@@ -681,7 +754,7 @@ Amplitude FileSpectrum::getThreshold() const
         return d_thres;
 }
 
-void FileSpectrum::setMapThreshold(UInt32 t)
+void FileSpectrum::setMapThreshold(Root::Int64 t)
 {
     s_mapThreshold = t;
 }

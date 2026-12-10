@@ -28,6 +28,7 @@
 #include <SpecView/SpecView.h>
 #include <SpecView/SpecBufferMdl.h>
 #include <QColor>
+#include <Spec/SpecNoise.h>
 
 namespace Spec
 {
@@ -48,6 +49,7 @@ namespace Spec
 		void setColor( QColor );
 		Amplitude getMax() const { return d_max; }
 		Amplitude getMin() const { return d_min; }
+		const SliceNoise1D& getSliceNoise() const { return d_sliceNoise; }
 
 		//* Overrides von Glyph
 		void draw( Canvas&, const Allocation& );
@@ -64,6 +66,9 @@ namespace Spec
 		Amplitude d_min, d_max;
 		bool d_autoScale;
 		bool d_center;
+		SliceNoise1D d_sliceNoise;
+		void updateSliceNoise();
+		void drawNoiseBounds( Canvas& p, const Allocation& a );
 	};
 }
 

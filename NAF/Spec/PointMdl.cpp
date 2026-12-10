@@ -55,6 +55,17 @@ void PointMdl::setPos(Dimension dim, PPM ppm )
 
 void PointMdl::setPos(const PeakPos & pos)
 {
+    bool anyChanged = false;
+    for( int i = 0; i < CARA_MAX_DIM; ++i )
+    {
+        if( d_pos[ i ] != pos[ i ] )
+        {
+            anyChanged = true;
+            break;
+        }
+    }
+    if( !anyChanged )
+        return;
     PeakPos old = d_pos;
     d_pos = pos;
     Updated m2( this, old );
@@ -110,7 +121,16 @@ PointMdl::Updated::Updated(Root::Subject *m, const PeakPos & old):
     Root::UpdateMessage( m )
 {
     d_old = old;
-    d_dims.set();
+    const PointMdl* pm = dynamic_cast<const PointMdl*>( m );
+    if( pm )
+    {
+        for( int i = 0; i < CARA_MAX_DIM; ++i )
+        {
+            if( pm->getPos( i ) != old[ i ] )
+                d_dims.set( i );
+        }
+    }else
+        d_dims.set();
 }
 
 PointMdl::Updated::Updated(Root::Subject *m, Dimension dx, PPM px, Dimension dy, PPM py):

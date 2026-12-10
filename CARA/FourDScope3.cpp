@@ -156,6 +156,7 @@ FourDScope3::FourDScope3(Root::Agent * supervisor, Spectrum* spec, Project* pro 
     d_cl = new CommandLine2( this );
     installEventFilter( d_cl );
     d_plane = new PlaneGrid(this, DimX, DimY, d_pointMdl, d_cubeMdl );
+    d_plane->getPlaneViewer()->getArea()->addObserver( this );
     d_plane->setObjectName( "Plane" );
     d_plane->getPlaneViewer()->installEventFilter( d_cl );
     d_plane->getOvViewer()->installEventFilter( d_cl );
@@ -204,6 +205,12 @@ FourDScope3::FourDScope3(Root::Agent * supervisor, Spectrum* spec, Project* pro 
 
 FourDScope3::~FourDScope3()
 {
+    if( d_plane && d_plane->getPlaneViewer() && d_plane->getPlaneViewer()->getArea() )
+        d_plane->getPlaneViewer()->getArea()->removeObserver( this );
+    if( !d_spec4D.isNull() )
+        d_spec4D->close();
+    if( !d_spec2D.isNull() )
+        d_spec2D->close();
     d_pro->removeObserver( this );
 
     if( d_popSpec2D )
@@ -611,8 +618,10 @@ void FourDScope3::setCursor( PpmPoint p)
         for( int i = 0; i < p.size(); i++ )
             p[ i ] = getSpec()->getScale( i ).getIdxN();
     }
+    PeakPos batched = d_pointMdl->getPos();
     for( Dimension d = 0; d < p.size(); d++ )
-        d_pointMdl->setPos( d, p[ d ] );
+        batched[ d ] = p[ d ];
+    d_pointMdl->setPos( batched );
 
     d_plane->ensureCursorVisible();
     show4dPlaneSlice( true );
@@ -628,6 +637,8 @@ void FourDScope3::planeAreaUpdated(ViewAreaMdl3::UpdRange *msg)
     cube[ DimX ] = d_plane->getPlaneViewer()->getArea()->getRange( DimX );
     cube[ DimY ] = d_plane->getPlaneViewer()->getArea()->getRange( DimY );
     d_backward.push_back( std::make_pair( cube, d_pointMdl->getPpmPoint(DimCount) ) );
+    while( d_backward.size() > 100 )
+        d_backward.pop_front();
 }
 
 void FourDScope3::updatePlaneLabel()
@@ -654,7 +665,9 @@ void FourDScope3::setSpec4D(Spectrum * spec)
         return;
 
     QApplication::setOverrideCursor(Qt::WaitCursor);
-    Spectrum* old = d_spec4D;
+    Ref<Spectrum> old = d_spec4D.deref();
+    if( spec )
+        spec->open();
     d_spec4D = spec;
     if( !d_spec4D.isNull() )
     {
@@ -685,6 +698,8 @@ void FourDScope3::setSpec4D(Spectrum * spec)
     }
     setShow4dPlane( d_show4DPlane );
     selectCurSystem( true );
+    if( !old.isNull() )
+        old->close();
     QApplication::restoreOverrideCursor();
     specChanged( true );
 }
@@ -760,6 +775,9 @@ void FourDScope3::setSpec2D(Spectrum * spec )
 
     QApplication::setOverrideCursor(Qt::WaitCursor);
 
+    Ref<Spectrum> old = d_spec2D.deref();
+    if( spec )
+        spec->open();
     d_spec2D = spec;
     d_plane->setOvSource(-1);
 
@@ -768,6 +786,8 @@ void FourDScope3::setSpec2D(Spectrum * spec )
     d_plane->setSpectrum( d_spec2D );
 
     setShow4dPlane( false );
+    if( !old.isNull() )
+        old->close();
 
     QApplication::restoreOverrideCursor();
 }
@@ -1012,9 +1032,12 @@ void FourDScope3::gotoTuple(SpinSystem * sys, Spin * spin, Spin * link, bool two
         if( tuple.isZero() )
             return;
     }
-    for( Dimension d = 0; d < dim; d++ )
-        d_pointMdl->setPos( d, tuple[ d ]->getShift(
-            ( dim == DimCount )?d_spec4D:d_spec2D ) );
+    {
+        PeakPos batched = d_pointMdl->getPos();
+        for( Dimension d = 0; d < dim; d++ )
+            batched[ d ] = tuple[ d ]->getShift( ( dim == DimCount ) ? d_spec4D : d_spec2D );
+        d_pointMdl->setPos( batched );
+    }
     if( dim == DimCount && !d_show4DPlane )
         d_plane->getPointView()->select( SpinPoint( tuple[ DimX ], tuple[ DimY ] ) );
     else
@@ -1175,11 +1198,14 @@ void FourDScope3::handleForward()
     QApplication::setOverrideCursor(Qt::WaitCursor);
     d_backward.push_back( d_forward.back() );
     const PpmCube& cube = d_forward.back().first;
-    for( Dimension d = 0; d < DimCount; d++ )
     {
-        d_pointMdl->setPos( d, d_backward.back().second[d] );
-        d_cubeMdl->setRange( d, cube[ d ] );
+        PeakPos batched = d_pointMdl->getPos();
+        for( Dimension d = 0; d < DimCount; d++ )
+            batched[ d ] = d_backward.back().second[ d ];
+        d_pointMdl->setPos( batched );
     }
+    for( Dimension d = 0; d < cube.size(); d++ )
+        d_cubeMdl->setRange( d, cube[ d ] );
     d_forward.pop_back();
     QApplication::restoreOverrideCursor();
 }
@@ -1233,11 +1259,14 @@ void FourDScope3::handleBackward()
     d_forward.push_back( d_backward.back() );
     d_backward.pop_back();
     const PpmCube& cube = d_backward.back().first;
-    for( Dimension d = 0; d < DimCount; d++ )
     {
-        d_pointMdl->setPos( d, d_forward.back().second[d] );
-        d_cubeMdl->setRange( d, cube[ d ] );
+        PeakPos batched = d_pointMdl->getPos();
+        for( Dimension d = 0; d < DimCount; d++ )
+            batched[ d ] = d_forward.back().second[ d ];
+        d_pointMdl->setPos( batched );
     }
+    for( Dimension d = 0; d < cube.size(); d++ )
+        d_cubeMdl->setRange( d, cube[ d ] );
     d_backward.pop_back();
     QApplication::restoreOverrideCursor();
 }

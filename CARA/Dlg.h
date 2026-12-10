@@ -102,11 +102,14 @@ namespace Spec
 		static void showInfo( QWidget*, const char* title, const char* text );
 		struct ContourParams
 		{
-			Root::Float d_factor;
-			Spec::ContourView::Option d_option;
-			Spec::Amplitude d_threshold;
+			Root::Float d_factor = 1.4f;
+			Spec::ContourView::Option d_option = Spec::ContourView::Both;
+			Spec::Amplitude d_threshold = 0.0f;
+			Spec::Amplitude d_baseThreshold = 0.0f;
+			Spec::Amplitude d_baseSigma = 0.0f;
+			bool d_inSigmas = true;
 		};
-		static bool setParams( QWidget* parent, ContourParams& );
+		static bool setParams( QWidget* parent, ContourParams&, Spec::Spectrum* spec = 0 );
 		static bool getPredSucc( QWidget*, int& pred, int& succ );
 		static bool getFrameSize( QWidget*, float& w, float& h );	// Milimeter
 		static bool getPpmRange( QWidget*, PpmRange& w, PpmRange& h, const char* = "Set PPM Range" );

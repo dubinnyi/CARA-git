@@ -970,7 +970,7 @@ void SitarViewer::handleContourParams2(Action & a)
 	p.d_factor = d_strips[ DimX ].d_view->getFactor();
 	p.d_threshold =	d_spec->getThreshold();
 	p.d_option = d_strips[ DimX ].d_view->getOption();
-	if( Dlg::setParams( getQt(), p ) )
+	if( Dlg::setParams( getQt(), p, d_spec ) )
 	{
 		d_spec->setThreshold( p.d_threshold );
 		d_strips[ DimX ].d_view->setOption( p.d_option );
@@ -1225,7 +1225,7 @@ void SitarViewer::handleContourParams(Action & a)
 		p.d_option = (p.d_option==ContourView::Positive)?
 			ContourView::Negative:ContourView::Positive;
 	}
-	if( Dlg::setParams( getQt(), p ) )
+	if( Dlg::setParams( getQt(), p, d_spec ) )
 	{
 		if( p.d_option != ContourView::Both && !d_spec->lhsPos() )
 		{

@@ -229,6 +229,7 @@ set(NAF_CORE_FILES
     NAF/Spec/SequenceFile.h
     NAF/Spec/Serializer.h
     NAF/Spec/SitarSpectrum.h
+    NAF/Spec/SpecNoise.h
     NAF/Spec/SpecProjector.h
     NAF/Spec/SpecRotator.h
     NAF/Spec/Spectrum.h
@@ -326,6 +327,7 @@ set(NAF_CORE_FILES
     NAF/Spec/Serializer.cpp
     NAF/Spec/SitarSpectrum.cpp
     NAF/Spec/SpecGlobal.cpp
+    NAF/Spec/SpecNoise.cpp
     NAF/Spec/SpecProjector.cpp
     NAF/Spec/SpecRotator.cpp
     NAF/Spec/Spectrum.cpp

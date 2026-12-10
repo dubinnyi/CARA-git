@@ -199,6 +199,7 @@ void SpecProjector::fillSlice( Buffer & plane, Dimension x,
 	mdlToOrig( d_mdlRot, d_mdl->getPos(), d_spec->getDimCount(), orig );
 	allocate( d_spec, orig, d_spec->getDimCount(), temp );
 	adapt( d_map, cube, temp );
+	(void)syncOrthoSamples();
 	d_spec->fillSlice( plane, d_map[ x ], temp, fill, fold, ns );
 }
 
@@ -210,6 +211,7 @@ void SpecProjector::fillPlane( Buffer & plane, Dimension x, Dimension y,
 	mdlToOrig( d_mdlRot, d_mdl->getPos(), d_spec->getDimCount(), orig );
 	allocate( d_spec, orig, d_spec->getDimCount(), temp );
 	adapt( d_map, roi, temp );
+	(void)syncOrthoSamples();
 	d_spec->fillPlane( plane, d_map[ x ], d_map[ y ], temp, fill, fold, nsx, nsy );
 }
 
@@ -258,14 +260,19 @@ void SpecProjector::handle(Root::Message & m)
 		su->pretendOrigin( old );
     }MESSAGE( PointMdl::Updated, su, m )
 	{
+		bool orthoTouched = false;
 		for( int i = 0; i < d_spec->getDimCount(); i++ )
 		{
-            if( su->hasDim( d_mdlRot[ i ] ) )
+			if( !isMappedDim( i ) && su->hasDim( d_mdlRot[ i ] ) )
 			{
-				Spectrum::Update m2( this, Spectrum::Update::All );
-				notifyObservers( m2 );
+				orthoTouched = true;
 				break;
 			}
+		}
+		if( orthoTouched && syncOrthoSamples() )
+		{
+			Spectrum::Update m2( this, Spectrum::Update::Data );
+			notifyObservers( m2 );
 		}
 	}
 	MESSAGE( Root::UpdateMessage, um, m )
@@ -314,8 +321,47 @@ void SpecProjector::setSpectrum(Spectrum * spec)
 	assert( spec && spec->getDimCount() == d_spec->getDimCount() );
 	d_spec->removeObserver( this );
 	d_spec = spec;
+	d_lastOrthoSamples.clear();
 	d_spec->addObserver( this );
 	Spectrum::Update msg( this, Spectrum::Update::Data );
 	notifyObservers( msg );
 }
 
+
+bool SpecProjector::isMappedDim( Dimension specDim ) const
+{
+	for( Dimension d = 0; d < d_map.size(); ++d )
+	{
+		if( d_map[ d ] == specDim )
+			return true;
+	}
+	return false;
+}
+
+bool SpecProjector::syncOrthoSamples() const
+{
+	if( d_spec.isNull() || d_mdl.isNull() )
+		return true;
+	const Dimension dimCount = d_spec->getDimCount();
+	PeakPos orig;
+	mdlToOrig( d_mdlRot, d_mdl->getPos(), dimCount, orig );
+	Root::Point cur( dimCount );
+	for( Dimension i = 0; i < dimCount; ++i )
+		cur[ i ] = isMappedDim( i ) ? 0 : d_spec->getScale( i ).getIndex( orig[ i ] );
+	if( d_lastOrthoSamples.size() != dimCount )
+	{
+		d_lastOrthoSamples = cur;
+		return true;
+	}
+	bool changed = false;
+	for( Dimension i = 0; i < dimCount; ++i )
+	{
+		if( !isMappedDim( i ) && d_lastOrthoSamples[ i ] != cur[ i ] )
+		{
+			changed = true;
+			break;
+		}
+	}
+	d_lastOrthoSamples = cur;
+	return changed;
+}

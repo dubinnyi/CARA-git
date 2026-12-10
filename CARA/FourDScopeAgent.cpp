@@ -2197,7 +2197,7 @@ void FourDScopeAgent::handleContourParams(Action & a)
 	p.d_factor = d_plane.d_ol[d_aol].d_view->getFactor();
 	p.d_threshold =	d_plane.d_ol[d_aol].d_spec->getThreshold();
 	p.d_option = d_plane.d_ol[d_aol].d_view->getOption();
-	if( Dlg::setParams( MW, p ) )
+	if( Dlg::setParams( MW, p, d_plane.d_ol[d_aol].d_spec ) )
 	{
 		d_plane.d_ol[d_aol].d_spec->setThreshold( p.d_threshold );
 		d_plane.d_ol[d_aol].d_view->setOption( p.d_option );
@@ -3150,7 +3150,7 @@ void FourDScopeAgent::handleContourParams2(Action & a)
 	p.d_factor = d_ortho.d_view->getFactor();
 	p.d_threshold =	d_spec4D->getThreshold();
 	p.d_option = d_ortho.d_view->getOption();
-	if( Dlg::setParams( MW, p ) )
+	if( Dlg::setParams( MW, p, d_ortho.d_spec ) )
 	{
 		d_spec4D->setThreshold( p.d_threshold );
 		d_ortho.d_view->setOption( p.d_option );

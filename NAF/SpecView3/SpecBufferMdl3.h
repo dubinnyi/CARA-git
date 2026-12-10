@@ -54,6 +54,8 @@ namespace Spec
 		void setSpectrum( Spectrum*, bool load = true );
 		Spectrum* getSpectrum() const { return d_spec; }
         void copy( SpecBufferMdl3* ); // Alternative zu Reload; kopiere inhalt ab gegebenem Buffer
+        void setMasterBuffer( SpecBufferMdl3* master ) { d_master = master; }
+        SpecBufferMdl3* getMasterBuffer() const { return d_master; }
 
         Points getPointsPerSample( Dimension d ) const
 		{ 
@@ -87,6 +89,7 @@ namespace Spec
 		bool d_scale;
 		bool d_folding;
 		bool d_down;
+		Root::Ptr<SpecBufferMdl3> d_master;
 	};
 
 }

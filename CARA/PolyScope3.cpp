@@ -120,7 +120,7 @@ static const int VIEWCOUNT = 12;
 static const bool s_showContour = true;
 static const float s_contourFactor = 1.4f;
 static const ContourView::Option s_contourOption = ContourView::Both;
-static const float s_gain = 2.0;
+static const float s_gain = 1.0f;
 
 static QColor g_clrLabel = Qt::yellow;
 static QColor g_clrSlice3D = Qt::cyan;
@@ -143,6 +143,8 @@ PolyScope3::PolyScope3(Root::Agent * a, Spectrum* spec, Project* pro ):
 	d_pro->addObserver( this );
 
 	d_spec2D = spec;
+	if( !d_spec2D.isNull() )
+		d_spec2D->open();
 	d_orig = spec;
 
     d_src2D = new SpinPointSpace( pro->getSpins(),
@@ -190,6 +192,10 @@ PolyScope3::~PolyScope3()
 {
     d_widget->getViewport()->setParent(0); // damit Imp nicht zweimal gelöscht wird, sondern nur von GlyphWidget
 
+	if( !d_spec3D.isNull() )
+		d_spec3D->close();
+	if( !d_spec2D.isNull() )
+		d_spec2D->close();
 	d_pro->removeObserver( this );
 	d_pro = 0;
 	
@@ -2053,6 +2059,8 @@ void PolyScope3::updatePlane(ViewAreaMdl::Update * msg)
 	cube[ DimX ] = d_plane.d_viewer->getViewArea()->getRange( DimX );
 	cube[ DimY ] = d_plane.d_viewer->getViewArea()->getRange( DimY );
 	d_backward.push_back( std::make_pair( cube, d_cursor ) );
+	while( d_backward.size() > 100 )
+		d_backward.pop_front();
 
 	if( msg->getX() )
 	{
@@ -2170,7 +2178,9 @@ void PolyScope3::setSpec3D(Spectrum * spec)
 	// Nur vorher evaluierte Spektren zulï¿½sig.
 
 	Lexi::Viewport::pushHourglass();
-	Spectrum* old = d_spec3D;
+	Ref<Spectrum> old = d_spec3D.deref();
+	if( spec )
+		spec->open();
 	d_spec3D = spec;
 	if( !d_spec3D.isNull() )
 	{
@@ -2242,6 +2252,8 @@ void PolyScope3::setSpec3D(Spectrum * spec)
 	sync3dXySliceToCur( DimX, true );
 	sync3dXySliceToCur( DimY, true );
 	selectCurSystem( true );
+	if( !old.isNull() )
+		old->close();
 	Lexi::Viewport::popCursor();
 	SpecChanged msg( true );
     getAgent()->traverseUp( msg );
@@ -2338,6 +2350,9 @@ void PolyScope3::setSpec2D(Spectrum * spec )
 	if( d_spec2D == spec )
 		return;
 	Lexi::Viewport::pushHourglass();
+	Ref<Spectrum> old = d_spec2D.deref();
+	if( spec )
+		spec->open();
 	d_spec2D = spec;
 
 	d_plane.d_ol[0].d_spec = new SpecProjector( d_spec2D, DimX, DimY );
@@ -2377,6 +2392,8 @@ void PolyScope3::setSpec2D(Spectrum * spec )
 	updateContour( 0, true );
 	updatePlaneLabel();
 	d_plane.d_viewer->redraw();
+	if( !old.isNull() )
+		old->close();
 	Lexi::Viewport::popCursor();
 	SpecChanged msg( false );
     getAgent()->traverseUp( msg );
@@ -3022,7 +3039,7 @@ void PolyScope3::handleContourParams()
 	p.d_factor = d_plane.d_ol[d_aol].d_view->getFactor();
 	p.d_threshold =	d_plane.d_ol[d_aol].d_spec->getThreshold();
 	p.d_option = d_plane.d_ol[d_aol].d_view->getOption();
-    if( Dlg::setParams( getQt(), p ) )
+    if( Dlg::setParams( getQt(), p, d_plane.d_ol[d_aol].d_spec ) )
 	{
 		d_plane.d_ol[d_aol].d_spec->setThreshold( p.d_threshold );
 		d_plane.d_ol[d_aol].d_view->setOption( p.d_option );
@@ -3970,7 +3987,7 @@ void PolyScope3::handleContourParams2()
 	p.d_factor = d_strips[ DimX ].d_view->getFactor();
 	p.d_threshold =	d_spec3D->getThreshold();
 	p.d_option = d_strips[ DimX ].d_view->getOption();
-    if( Dlg::setParams( getQt(), p ) )
+    if( Dlg::setParams( getQt(), p, d_strips[ DimX ].d_spec ) )
 	{
 		d_spec3D->setThreshold( p.d_threshold );
 		d_strips[ DimX ].d_view->setOption( p.d_option );

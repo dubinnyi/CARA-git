@@ -1,3 +1,6 @@
+#include <Spec/SpecNoise.h>
+#include <cmath>
+#include <map>
 /*
  * Copyright 2000-2015 Rochus Keller <mailto:rkeller@nmr.ch>
  *
@@ -323,37 +326,134 @@ void Dlg::applyOnlyFreeFilter( Gui::ListView* lv, bool onlyFree )
 	selectFirstFreeItem( lv );
 }
 
-bool Dlg::setParams(QWidget *parent, Dlg::ContourParams & p)
+static double parseDlgFlexDouble( const QString& raw, bool* okOut = 0 )
 {
+	QString norm = raw.trimmed();
+	norm.replace( QLatin1Char( ',' ), QLatin1Char( '.' ) );
+	bool ok = false;
+	const double v = norm.toDouble( &ok );
+	if( okOut )
+		*okOut = ok;
+	return v;
+}
+
+bool Dlg::setParams(QWidget *parent, Dlg::ContourParams & p, Spec::Spectrum* spec)
+{
+	static std::map<const Spec::Spectrum*, bool> s_specInSigmas;
+
+	if( p.d_baseThreshold <= 0.0f && spec != 0 )
+	{
+		Root::Int64 planeSamp = 16384;
+		if( spec->getDimCount() >= 2 )
+			planeSamp = Root::Int64( spec->getScale( DimX ).getSampleCount() ) *
+			            Root::Int64( spec->getScale( DimY ).getSampleCount() );
+		Spec::Amplitude sig = 0.0f;
+		p.d_baseThreshold = Spec::SpecNoiseManager::estimateAutoBaseThreshold( spec, planeSamp, &sig );
+		p.d_baseSigma = sig;
+	}
+
+	const double sigma = ( p.d_baseSigma > 0.0f ) ? double( p.d_baseSigma ) : 0.0;
+	const double defaultBaseIntensity = ( p.d_baseThreshold > 0.0f )
+		? double( p.d_baseThreshold )
+		: ( sigma > 0.0 ? 5.1 * sigma : 0.0 );
+
+	bool initInSigmas = p.d_inSigmas;
+	if( p.d_threshold <= 0.0f )
+	{
+		initInSigmas = true;
+	}
+	else if( spec != 0 )
+	{
+		std::map<const Spec::Spectrum*, bool>::const_iterator it = s_specInSigmas.find( spec );
+		if( it != s_specInSigmas.end() )
+			initInSigmas = it->second;
+	}
+	if( sigma <= 0.0 )
+		initInSigmas = false;
+
+	double currentIntensity = ( p.d_threshold > 0.0f ) ? double( p.d_threshold ) : defaultBaseIntensity;
+	bool programmaticUpdate = true;
+
 	QDialog dlg( parent ); dlg.setModal( true );
 	dlg.setWindowTitle( "Set Contour Parameters" );
-
-	QString str;
 
 	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
 	QHBoxLayout* buttons = new QHBoxLayout();
 	QGridLayout* contents = new QGridLayout();
 
-	contents->addWidget( new QLabel( "Factor:", &dlg ), 0, 0 ); 
+	contents->addWidget( new QLabel( "Factor:", &dlg ), 0, 0 );
 	QLineEdit* factor = new QLineEdit( &dlg );
 	contents->addWidget( factor, 0, 1 );
-	str.setNum( p.d_factor );
-	factor->setText( str );
+	factor->setText( QString::number( p.d_factor ) );
 
-	contents->addWidget( new QLabel( "Threshold:", &dlg ), 1, 0 ); 
-	QLineEdit* threshold = new QLineEdit( &dlg );
-	contents->addWidget( threshold, 1, 1 );
-	str.setNum( p.d_threshold );
-	threshold->setText( str );
+	contents->addWidget( new QLabel( "Threshold:", &dlg ), 1, 0 );
+	QWidget* threshRow = new QWidget( &dlg );
+	QHBoxLayout* threshBox = new QHBoxLayout( threshRow );
+	threshBox->setContentsMargins( 0, 0, 0, 0 );
+	threshBox->setSpacing( 8 );
+	QLineEdit* threshold = new QLineEdit( threshRow );
+	threshold->setObjectName( "ThresholdLineEdit" );
+	QCheckBox* inSigmas = new QCheckBox( "in sigmas", threshRow );
+	inSigmas->setObjectName( "ThresholdInSigmasCheck" );
+	inSigmas->setEnabled( sigma > 0.0 );
+	inSigmas->setChecked( initInSigmas );
+	threshBox->addWidget( threshold, 1 );
+	threshBox->addWidget( inSigmas );
+	contents->addWidget( threshRow, 1, 1 );
 
-	contents->addWidget( new QLabel( "Option:", &dlg ), 2, 0 ); 
+	auto formatThresholdField = [&]( bool useSigmas, double intensityVal ) {
+		programmaticUpdate = true;
+		if( useSigmas && sigma > 0.0 )
+			threshold->setText( QString::number( intensityVal / sigma, 'g', 4 ) );
+		else
+			threshold->setText( QString::number( intensityVal, 'g', 6 ) );
+		programmaticUpdate = false;
+	};
+	formatThresholdField( initInSigmas, currentIntensity );
+	programmaticUpdate = false;
+
+	QObject::connect( threshold, &QLineEdit::textChanged, &dlg, [&]( const QString& txt ) {
+		if( programmaticUpdate )
+			return;
+		bool ok = false;
+		const double v = parseDlgFlexDouble( txt, &ok );
+		if( ok && v >= 0.0 )
+			currentIntensity = ( inSigmas->isChecked() && sigma > 0.0 ) ? ( v * sigma ) : v;
+	} );
+
+	QObject::connect( inSigmas, &QCheckBox::toggled, &dlg, [&]( bool checked ) {
+		if( programmaticUpdate )
+			return;
+		bool ok = false;
+		const double prevVal = parseDlgFlexDouble( threshold->text(), &ok );
+		if( ok && prevVal >= 0.0 )
+			currentIntensity = ( !checked && sigma > 0.0 ) ? ( prevVal * sigma ) : prevVal;
+		formatThresholdField( checked, currentIntensity );
+	} );
+
+	contents->addWidget( new QLabel( "Estimated Base Noise:", &dlg ), 2, 0 );
+	QLabel* baseNoise = new QLabel( &dlg );
+	baseNoise->setObjectName( "EstimatedBaseNoiseLabel" );
+	if( p.d_baseThreshold > 0.0f && sigma > 0.0 )
+		baseNoise->setText( QString( "%1  (sigma = %2, %3 sigmas)" )
+			.arg( p.d_baseThreshold, 0, 'g', 5 )
+			.arg( p.d_baseSigma, 0, 'g', 4 )
+			.arg( double( p.d_baseThreshold ) / sigma, 0, 'g', 3 ) );
+	else if( p.d_baseThreshold > 0.0f )
+		baseNoise->setText( QString( "%1  (sigma = %2)" )
+			.arg( p.d_baseThreshold, 0, 'g', 5 )
+			.arg( p.d_baseSigma, 0, 'g', 4 ) );
+	else
+		baseNoise->setText( "n/a" );
+	contents->addWidget( baseNoise, 2, 1 );
+
+	contents->addWidget( new QLabel( "Option:", &dlg ), 3, 0 );
 	QComboBox* option = new QComboBox( &dlg );
 	option->addItem( "Positive" );
 	option->addItem( "Negative" );
 	option->addItem( "Both" );
-	contents->addWidget( option, 2, 1 );
+	contents->addWidget( option, 3, 1 );
 	option->setCurrentIndex( p.d_option );
-
 
 	QPushButton* ok = new QPushButton( "&OK", &dlg );
 	QObject::connect( ok, SIGNAL( clicked() ), &dlg, SLOT( accept() ) );
@@ -371,21 +471,53 @@ bool Dlg::setParams(QWidget *parent, Dlg::ContourParams & p)
 	{
 		if( dlg.exec() == QDialog::Accepted )
 		{
-			p.d_factor = factor->text().toFloat();
-			p.d_threshold = threshold->text().toFloat();
-			p.d_option = (ContourView::Option) option->currentIndex();
-			if( p.d_factor <= 1.0 || p.d_factor > 10.0 )
+			bool fOk = false, tOk = false;
+			const double fVal = parseDlgFlexDouble( factor->text(), &fOk );
+			const double tVal = parseDlgFlexDouble( threshold->text(), &tOk );
+			const Root::Float candFactor = fOk ? Root::Float( fVal ) : 0.0f;
+			const double candIntensity = ( inSigmas->isChecked() && sigma > 0.0 ) ? ( tVal * sigma ) : tVal;
+			const Spec::Amplitude candThresh = tOk ? Spec::Amplitude( candIntensity ) : -1.0f;
+			const ContourView::Option candOpt = (ContourView::Option) option->currentIndex();
+			if( !fOk || candFactor <= 1.0f || candFactor > 10.0f )
 			{
-				if( QMessageBox::critical( parent, "Set Contour Parameters", 
-					"Factor must be > 1.0 and < 10.0", "&OK", "&Cancel" ) != 0 )
+				if( QMessageBox::warning( &dlg, "Set Contour Parameters",
+					"Factor must be > 1.0 and <= 10.0", QMessageBox::Ok | QMessageBox::Cancel ) != QMessageBox::Ok )
 					return false;
-			}else if( p.d_threshold < 0.0 )
+			}else if( !tOk || candThresh < 0.0f )
 			{
-				if( QMessageBox::critical( parent, "Set Contour Parameters", 
-					"Threshold must be >= 0.0", "&OK", "&Cancel" ) != 0 )
+				if( QMessageBox::warning( &dlg, "Set Contour Parameters",
+					"Threshold must be >= 0.0", QMessageBox::Ok | QMessageBox::Cancel ) != QMessageBox::Ok )
 					return false;
 			}else
+			{
+				if( p.d_baseThreshold > 0.0f && candThresh > 0.0f &&
+				    candThresh < p.d_baseThreshold * 0.98f )
+				{
+					const QString chosenDesc = ( sigma > 0.0 )
+						? QString( "%1 (%2 sigmas)" ).arg( candThresh, 0, 'g', 5 ).arg( double( candThresh ) / sigma, 0, 'g', 3 )
+						: QString::number( candThresh, 'g', 5 );
+					const QMessageBox::StandardButton ans = QMessageBox::warning(
+						&dlg,
+						"Contour Level Below Noise Floor",
+						QString( "The selected contour threshold %1 is below the estimated baseline noise level (%2, sigma = %3).\n\n"
+						         "Rendering contours inside the thermal noise floor may flood the spectrum view with thermal noise and slow down drawing.\n\n"
+						         "Apply this threshold anyway?" )
+							.arg( chosenDesc )
+							.arg( p.d_baseThreshold, 0, 'g', 5 )
+							.arg( p.d_baseSigma, 0, 'g', 4 ),
+						QMessageBox::Yes | QMessageBox::No,
+						QMessageBox::No );
+					if( ans != QMessageBox::Yes )
+						continue;
+				}
+				p.d_factor = candFactor;
+				p.d_threshold = candThresh;
+				p.d_option = candOpt;
+				p.d_inSigmas = inSigmas->isChecked();
+				if( spec != 0 )
+					s_specInSigmas[ spec ] = p.d_inSigmas;
 				return true;
+			}
 		}else
 			return false;
 	}

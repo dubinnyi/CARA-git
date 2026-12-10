@@ -28,6 +28,7 @@ class QComboBox;
 class QLineEdit;
 class QPushButton;
 class QCheckBox;
+class QLabel;
 
 namespace Spec
 {
@@ -43,12 +44,14 @@ namespace Spec
     private:
         QLineEdit* factor;
         QLineEdit* threshold;
+        QCheckBox* inSigmas;
         QComboBox* option;
         QLineEdit* gain;
         QLineEdit* width;
         QPushButton* pos;
         QPushButton* neg;
         QCheckBox* isAuto;
+        QLabel* baseNoise;
     };
 
     class ContourColorDlg : public QDialog

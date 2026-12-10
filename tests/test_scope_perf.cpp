@@ -1,4 +1,5 @@
 #include <QtTest/QtTest>
+#include <QCheckBox>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -43,6 +44,18 @@
 #include <Spec/SpectrumPeer.h>
 #include <Spec/SpinSystem.h>
 #include <Spec/TransposedTileSpec.h>
+#include <Spec/MemSpectrum.h>
+#include <Spec/SpecNoise.h>
+#include <SpecView3/ContourParamDlg.h>
+#include <SpecView3/SliceView3.h>
+#include <Dlg.h>
+#include <QAbstractButton>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QTimer>
+#include <random>
 
 #include <SpecView/ViewAreaMdl.h>
 #include <SpecView3/ContourView3.h>
@@ -565,6 +578,7 @@ private slots:
     void testFormatMatrix2D3D4DBenchmark();
     void testPolyScope3ClickAndStripRenderBenchmark();
     void testLongSessionSoakAndMemoryAudit();
+    void testSpecNoiseModelAndAdaptiveContours();
 };
 
 void TestScopePerf::initTestCase()
@@ -572,8 +586,11 @@ void TestScopePerf::initTestCase()
     Lua::Engine::inst();
     d_prevCwd = QDir::currentPath();
     d_repoPath = resolveUbiquitinCaraPath();
-    QVERIFY2( !d_repoPath.isEmpty(),
-              "Could not locate ubiquitin4D_v002.cara; set CARA_UBIQUITIN_REPO if moved." );
+    if( d_repoPath.isEmpty() )
+    {
+        qInfo().noquote() << "ubiquitin4D_v002.cara not present on this machine (CI mode): running synthetic I/O, SpecNoise, and GUI tests.";
+        return;
+    }
 
     const QFileInfo fi( d_repoPath );
     QDir::setCurrent( fi.absolutePath() );
@@ -637,6 +654,8 @@ void TestScopePerf::cleanupTestCase()
 
 void TestScopePerf::testFourDScopeSingleClickIoAnatomy()
 {
+    if( !d_pro || !d_trosy || !d_noesy4D )
+        QSKIP( "ubiquitin4D_v002.cara dataset not available on CI runner" );
     Root::Agent sup;
     Root::Ref<IoTracingSpectrum> traced4D = new IoTracingSpectrum( d_noesy4D );
 
@@ -713,7 +732,7 @@ void TestScopePerf::testFourDScopeSingleClickIoAnatomy()
     // Verify snapping & confirm redundant 4D reloads (main 128x128 + overview 128x128 + 2x 128 slices)
     QVERIFY( std::fabs( scope->pointMdl()->getPos( DimX ) - peakT66->hn ) < 0.05 );
     QVERIFY( std::fabs( scope->pointMdl()->getPos( DimY ) - peakT66->n ) < 0.35 );
-    QVERIFY( traced4D->d_fills.size() >= 4 );
+    QCOMPARE( int( traced4D->d_fills.size() ), 3 ); // 1x 128x128 Ortho plane + 2x 128 1D slices (Overview reuses master buffer!)
 
     // 2) Trace clicking on right-hand Ortho C/HC plane (triggers show4dPlaneSlice(true) -> 208x128 4D plane + slices + getAt!)
     SpecViewer3* rightViewer = scope->orthoGrid()->getPlaneViewer();
@@ -767,6 +786,8 @@ void TestScopePerf::testFourDScopeSingleClickIoAnatomy()
 
 void TestScopePerf::testFourDScopeLeftPeakToRightContourLatency()
 {
+    if( !d_pro || !d_trosy || !d_noesy4D )
+        QSKIP( "ubiquitin4D_v002.cara dataset not available on CI runner" );
     Root::Agent sup;
     TestableFourDScope3* scope = new TestableFourDScope3( &sup, d_trosy, d_pro );
     scope->resize( 1600, 950 );
@@ -909,6 +930,8 @@ void TestScopePerf::testFourDScopeLeftPeakToRightContourLatency()
 
 void TestScopePerf::testStorageAndColdDisk4DBenchmark()
 {
+    if( !d_noesy4D )
+        QSKIP( "ubiquitin4D_v002.cara dataset not available on CI runner" );
     // Compare 4D plane extraction strategies directly on 201/pdata/1/4rrrr (1.74 GB)
     const QString path4D = QString::fromLatin1( d_noesy4D->getFilePath() );
     QVERIFY( QFileInfo::exists( path4D ) );
@@ -1166,7 +1189,7 @@ void TestScopePerf::testFormatMatrix2D3D4DBenchmark()
         return meanOf( v );
     };
 
-    const Root::UInt32 origThresh = FileSpectrum::getMapThreshold();
+    const Root::Int64 origThresh = FileSpectrum::getMapThreshold();
 
     // Case A: Below s_mapThreshold (MappedFile / mmap, but d_useCount=0 vs persistent open())
     FileSpectrum::setMapThreshold( 200000000 );
@@ -1216,6 +1239,8 @@ void TestScopePerf::testFormatMatrix2D3D4DBenchmark()
 
 void TestScopePerf::testPolyScope3ClickAndStripRenderBenchmark()
 {
+    if( !d_pro || !d_trosy )
+        QSKIP( "ubiquitin4D_v002.cara dataset not available on CI runner" );
     QTemporaryDir tmpDir;
     QVERIFY( tmpDir.isValid() );
 
@@ -1283,7 +1308,7 @@ void TestScopePerf::testPolyScope3ClickAndStripRenderBenchmark()
             .arg( percentile( totalVec, 100 ), 0, 'f', 2 );
     };
 
-    const Root::UInt32 origThresh = FileSpectrum::getMapThreshold();
+    const Root::Int64 origThresh = FileSpectrum::getMapThreshold();
     benchPolyClicks( "3D < 200MB (MappedFile/mmap, uncached open/close)" );
 
     // Simulate >200 MB 3D spectrum cliff in PolyScope3 by lowering mapThreshold below 8.4 MB
@@ -1298,6 +1323,8 @@ void TestScopePerf::testPolyScope3ClickAndStripRenderBenchmark()
 
 void TestScopePerf::testLongSessionSoakAndMemoryAudit()
 {
+    if( !d_pro || !d_trosy || !d_noesy4D )
+        QSKIP( "ubiquitin4D_v002.cara dataset not available on CI runner" );
     const int totalSteps = qEnvironmentVariableIntValue( "CARA_PERF_SOAK_STEPS" ) > 0
                                ? qEnvironmentVariableIntValue( "CARA_PERF_SOAK_STEPS" )
                                : 240;
@@ -1418,8 +1445,9 @@ void TestScopePerf::testLongSessionSoakAndMemoryAudit()
 
     // Assert zero file descriptor leaks across hundreds of open()/close() cycles
     QVERIFY2( std::abs( fdEnd - fdStart ) <= 2, "File descriptor leak detected during FourDScope3 soak test!" );
-    // In FourDScope3, d_plane->getPlaneViewer()->getArea()->addObserver(this) was omitted, so d_backward stays 0
-    QCOMPARE( backEnd, size_t( 0 ) );
+    // FourDScope3 now observes plane area pan/zoom and caps d_backward at <= 100 entries
+    QVERIFY( backEnd > backStart );
+    QVERIFY( backEnd <= size_t( 100 ) );
 
     scope->close();
     delete scope;
@@ -1432,7 +1460,7 @@ void TestScopePerf::testLongSessionSoakAndMemoryAudit()
     QTest::qWait( 20 );
     ViewAreaMdl* polyArea = poly->planeViewer()->getViewArea();
     const size_t polyBackStart = poly->backwardSize();
-    for( int step = 0; step < 80; ++step )
+    for( int step = 0; step < 240; ++step )
     {
         if( step % 2 == 0 )
         {
@@ -1456,10 +1484,339 @@ void TestScopePerf::testLongSessionSoakAndMemoryAudit()
         .arg( polyBackEnd )
         .arg( polyBackEnd - polyBackStart );
     QVERIFY( polyBackEnd > polyBackStart );
+    QVERIFY( polyBackEnd <= size_t( 100 ) );
 
     poly->close();
     delete poly;
     QCoreApplication::sendPostedEvents( nullptr, QEvent::DeferredDelete );
+}
+
+
+void TestScopePerf::testSpecNoiseModelAndAdaptiveContours()
+{
+    QTemporaryDir cacheDir;
+    QVERIFY( cacheDir.isValid() );
+    qputenv( "CARA_NOISE_CACHE_DIR", cacheDir.path().toLocal8Bit() );
+    SpecNoiseManager::clearMemoryCache();
+
+    // 1) Synthetic 2D spectrum (256 x 128) with known thermal noise sigma=100,
+    //    a vertical t1-noise stripe at x in [60..63] (sigma=650), and two real cross-peaks:
+    //    - Peak A at clean coords (180, 70) amplitude = +3500
+    //    - Peak B inside t1-noise stripe (61, 40) amplitude = +4500 (well above stripe threshold ~2300)
+    const int nx = 256, ny = 128;
+    ScaleVector sv2( 2 );
+    sv2[ 0 ] = Scale( 10.0, 6.0, AtomType::H1, Scale::Unfolded, nx );
+    sv2[ 1 ] = Scale( 130.0, 105.0, AtomType::N15, Scale::Unfolded, ny );
+
+    const QString raw2dPath = cacheDir.path() + "/synth2d.bin";
+    {
+        std::mt19937 rng( 42 );
+        std::normal_distribution<float> baseDist( 0.0f, 100.0f );
+        std::normal_distribution<float> stripeDist( 0.0f, 650.0f );
+        std::vector<float> cells( size_t( nx * ny ), 0.0f );
+
+        for( int y = 0; y < ny; ++y )
+        {
+            for( int x = 0; x < nx; ++x )
+            {
+                const bool inStripe = ( x >= 60 && x <= 63 );
+                cells[ size_t( y * nx + x ) ] = inStripe ? stripeDist( rng ) : baseDist( rng );
+            }
+        }
+        // Inject smooth 2D Gaussian peaks: Peak A (clean, 180,70), Peak B (inside t1 stripe, 61,40),
+        // plus a crowded protein-like band of 32 extra cross-peaks across x in [140..210], y in [20..105]
+        // to verify that dense localized peak bands NEVER produce false "mountain" t1-noise elevations!
+        for( int dy = -3; dy <= 3; ++dy )
+        {
+            for( int dx = -3; dx <= 3; ++dx )
+            {
+                const float g = std::exp( -0.5f * float( dx * dx + dy * dy ) );
+                cells[ size_t( ( 70 + dy ) * nx + ( 180 + dx ) ) ] += 3500.0f * g;
+                cells[ size_t( ( 40 + dy ) * nx + ( 61 + dx ) ) ] += 4500.0f * g;
+            }
+        }
+        std::uniform_int_distribution<int> pxDist( 140, 210 );
+        std::uniform_int_distribution<int> pyDist( 22, 105 );
+        std::uniform_real_distribution<float> ampDist( 2500.0f, 7500.0f );
+        for( int p = 0; p < 32; ++p )
+        {
+            const int px = pxDist( rng );
+            const int py = pyDist( rng );
+            const float amp = ampDist( rng );
+            for( int dy = -3; dy <= 3; ++dy )
+            {
+                for( int dx = -3; dx <= 3; ++dx )
+                {
+                    const float g = std::exp( -0.5f * float( dx * dx + dy * dy ) );
+                    cells[ size_t( ( py + dy ) * nx + ( px + dx ) ) ] += amp * g;
+                }
+            }
+        }
+        QFile f( raw2dPath );
+        QVERIFY( f.open( QIODevice::WriteOnly | QIODevice::Truncate ) );
+        f.write( reinterpret_cast<const char*>( cells.data() ), qint64( cells.size() * sizeof( float ) ) );
+    }
+
+    Root::Ref<RawLinearSpectrum> spec2d = new RawLinearSpectrum( raw2dPath.toLocal8Bit(), sv2 );
+    Root::Ref<SpecNoiseProfile> prof2d = SpecNoiseManager::getProfile( spec2d );
+    QVERIFY( prof2d != nullptr );
+    QVERIFY( prof2d->hasFullProjections() );
+
+    // (a) Global baseSigma accurately recovers thermal sigma=100 despite t1 stripe and strong peaks
+    const Amplitude baseSig2d = prof2d->getBaseSigma();
+    qInfo().noquote() << QString(
+        "\n[SPEC NOISE & ADAPTIVE CONTOUR VERIFICATION]\n"
+        "  2D Synthetic (true sigma=100, stripe=650): estimated baseSigma=%1, stripeSigma(x=61)=%2, cleanSigma(x=120)=%3" )
+        .arg( baseSig2d, 0, 'f', 2 )
+        .arg( prof2d->getLocalSigma( Root::Point( 61, 80 ) ), 0, 'f', 2 )
+        .arg( prof2d->getLocalSigma( Root::Point( 120, 80 ) ), 0, 'f', 2 );
+    QVERIFY2( baseSig2d > 85.0f && baseSig2d < 120.0f, "Global baseSigma deviated from true Gaussian sigma=100" );
+
+    // (b & e) Clean baseline points AND the entire crowded 33-peak band [135..215] return EXACT constant baseSigma
+    // (zero false "mountains"!), while the true edge-to-edge t1 stripe returns elevated sigma (~650)
+    QCOMPARE( prof2d->getLocalSigma( Root::Point( 120, 80 ) ), baseSig2d );
+    for( int x = 135; x <= 215; ++x )
+        QCOMPARE( prof2d->getLocalSigma( Root::Point( x, 80 ) ), baseSig2d );
+    QVERIFY( prof2d->getLocalSigma( Root::Point( 61, 80 ) ) > 400.0f );
+    // Local ridge-aware SNR suppresses a +900 artifact inside the t1 stripe (SNR < 2.5) while scoring +900 in clean region at SNR ~ 9!
+    QVERIFY( prof2d->getSignalToNoise( Root::Point( 61, 80 ), 900.0f ) < 2.5f );
+    QVERIFY( prof2d->getSignalToNoise( Root::Point( 120, 80 ), 900.0f ) > 7.0f );
+
+    // (d) Disk cache persistence: clear memory cache and reload from .cnoise on disk
+    SpecNoiseManager::clearMemoryCache();
+    Root::Ref<SpecNoiseProfile> prof2dReloaded = SpecNoiseManager::getProfile( spec2d );
+    QVERIFY( prof2dReloaded != nullptr );
+    QVERIFY( std::fabs( prof2dReloaded->getBaseSigma() - baseSig2d ) < 0.01f );
+    QCOMPARE( prof2dReloaded->getLocalSigma( Root::Point( 61, 80 ) ), prof2d->getLocalSigma( Root::Point( 61, 80 ) ) );
+
+    // (c & d) Render 2D plane + 1D slices in PlaneGrid: verify faded 75%-transparent contours in t1 stripe,
+    //         full-bright 100% contours on clean Peak A, and cached dashed 1D slice noise bounds!
+    QWidget host;
+    host.resize( 900, 700 );
+    PlaneGrid* grid = new PlaneGrid( &host, DimX, DimY );
+    grid->setGeometry( 0, 0, 900, 700 );
+    grid->setSpectrum( spec2d );
+    grid->fitWindow();
+    host.show();
+    QTest::qWait( 20 );
+
+    const QImage rendered = grid->getPlaneViewer()->grab().toImage();
+    ViewAreaMdl3* area = grid->getPlaneViewer()->getArea();
+    auto maxRedNearPpm = [&]( PPM px, PPM py, int rad ) {
+        const int cx = qRound( area->toPoints( px, DimX ) );
+        const int cy = qRound( area->toPoints( py, DimY ) );
+        int best = 0;
+        for( int dy = -rad; dy <= rad; ++dy )
+        {
+            for( int dx = -rad; dx <= rad; ++dx )
+            {
+                const int x = cx + dx, y = cy + dy;
+                if( x >= 0 && x < rendered.width() && y >= 0 && y < rendered.height() )
+                    best = std::max( best, qRed( rendered.pixel( x, y ) ) );
+            }
+        }
+        return best;
+    };
+
+    // Clean Peak A at sample (180, 70) must render at full bright red (255)
+    const int cleanPeakRed = maxRedNearPpm( sv2[ 0 ].getFreq( 180 ), sv2[ 1 ].getFreq( 70 ), 10 );
+    QVERIFY2( cleanPeakRed >= 220, "Clean cross-peak contour should render at full brightness" );
+
+    // Scan along t1-noise stripe x=61 away from Peak B (y in [70..115]): noise-band contours are drawn faded (alpha=64 -> red ~64 on black!)
+    int maxStripeNoiseRed = 0;
+    for( int sy = 75; sy <= 115; ++sy )
+        maxStripeNoiseRed = std::max( maxStripeNoiseRed, maxRedNearPpm( sv2[ 0 ].getFreq( 61 ), sv2[ 1 ].getFreq( sy ), 3 ) );
+    qInfo().noquote() << QString( "  Faded stripe pixel maxRed=%1 (expected ~64 on black) vs clean peak maxRed=%2" )
+        .arg( maxStripeNoiseRed ).arg( cleanPeakRed );
+    QVERIFY2( maxStripeNoiseRed >= 30 && maxStripeNoiseRed <= 130,
+              "Noise-band contours should be drawn faded (60-80% transparent), neither invisible nor full bright!" );
+
+    // Move cursor to (180, 70) so 1D slices update and verify SliceView3 noise threshold + dashed rendering
+    QTest::mouseClick( grid->getPlaneViewer(), Qt::LeftButton, Qt::NoModifier,
+                       QPoint( qRound( area->toPoints( sv2[ 0 ].getFreq( 180 ), DimX ) ),
+                               qRound( area->toPoints( sv2[ 1 ].getFreq( 70 ), DimY ) ) ) );
+    const QImage sliceImg = grid->getSliceViewerX()->grab().toImage();
+    QVERIFY( countNonBlackPixels( sliceImg ) > 50 );
+
+    // 2) Synthetic 3D spectrum (48 x 48 x 48) with noisy 2D plane at z=15 (sigma=550 vs baseline 100)
+    ScaleVector sv3( 3 );
+    sv3[ 0 ] = Scale( 10.0, 6.0, AtomType::H1, Scale::Unfolded, 48 );
+    sv3[ 1 ] = Scale( 130.0, 105.0, AtomType::N15, Scale::Unfolded, 48 );
+    sv3[ 2 ] = Scale( 70.0, 15.0, AtomType::C13, Scale::Unfolded, 48 );
+    const QString raw3dPath = cacheDir.path() + "/synth3d.bin";
+    {
+        std::mt19937 rng3( 1337 );
+        std::normal_distribution<float> b3( 0.0f, 100.0f );
+        std::normal_distribution<float> p3( 0.0f, 550.0f );
+        std::vector<float> c3( 48 * 48 * 48, 0.0f );
+        for( int z = 0; z < 48; ++z )
+            for( int y = 0; y < 48; ++y )
+                for( int x = 0; x < 48; ++x )
+                    c3[ size_t( ( z * 48 + y ) * 48 + x ) ] = ( z == 15 ) ? p3( rng3 ) : b3( rng3 );
+        QFile f( raw3dPath );
+        QVERIFY( f.open( QIODevice::WriteOnly | QIODevice::Truncate ) );
+        f.write( reinterpret_cast<const char*>( c3.data() ), qint64( c3.size() * sizeof( float ) ) );
+    }
+    Root::Ref<RawLinearSpectrum> spec3d = new RawLinearSpectrum( raw3dPath.toLocal8Bit(), sv3 );
+    Root::Ref<SpecNoiseProfile> prof3d = SpecNoiseManager::getProfile( spec3d );
+    QVERIFY( prof3d != nullptr );
+    QVERIFY( prof3d->getBaseSigma() > 80.0f && prof3d->getBaseSigma() < 125.0f );
+    QCOMPARE( prof3d->getLocalSigma( Root::Point( 20, 20, 5 ) ), prof3d->getBaseSigma() );
+    QVERIFY( prof3d->getLocalSigma( Root::Point( 20, 20, 15 ) ) > 380.0f );
+
+    // 3) Real Ubiquitin 2D TROSY & 4D nC-NOESY (NUS) noise floor & flat 1D slice projection checks (when local dataset available)
+    if( d_trosy && d_noesy4D )
+    {
+        Amplitude sigTrosy = 0.0f;
+        const Amplitude baseThTrosy = SpecNoiseManager::estimateAutoBaseThreshold( d_trosy, 2048 * 1024, &sigTrosy );
+        qInfo().noquote() << QString( "  Ubiquitin 2D TROSY: sigma_base=%1, autoBaseThreshold(2048x1024)=%2" )
+            .arg( sigTrosy, 0, 'f', 2 ).arg( baseThTrosy, 0, 'f', 2 );
+        QVERIFY( sigTrosy > 4.0f && sigTrosy < 8.0f );
+        QVERIFY( baseThTrosy > 18.0f && baseThTrosy < 40.0f );
+
+        // Zoomed horizontal 1D slice across amide & sidechain window (10.5..6.0 ppm) at N=110.694 ppm must have ZERO false mountains!
+        {
+            PpmPoint originTrosy( 9.192, 110.694 );
+            Root::Ref<SpecProjector> trosySliceX = new SpecProjector( d_trosy, DimX, originTrosy );
+            const Sample iStart = trosySliceX->getScale( DimX ).getIndex( 10.5 );
+            const Sample iEnd = trosySliceX->getScale( DimX ).getIndex( 6.0 );
+            Root::Cube sliceCube( 1 );
+            sliceCube[ 0 ] = Root::Range( std::min( iStart, iEnd ), std::max( iStart, iEnd ) );
+            Rotation rot1( 1 );
+            rot1[ 0 ] = 0;
+            Buffer trosySliceBuf;
+            trosySliceX->fillBuffer( trosySliceBuf, rot1, sliceCube );
+            const SliceNoise1D snTrosy = SpecNoiseManager::evaluateSliceNoise( trosySliceX, trosySliceBuf );
+            QVERIFY2( !snTrosy.hasElevated, "TROSY amide 1D slice (10.5..6.0 ppm) must NOT have false mountain elevations!" );
+            QVERIFY( std::fabs( snTrosy.baseThreshold - baseThTrosy ) < 0.5f );
+        }
+
+        Amplitude sig4D = 0.0f;
+        const Amplitude baseTh4D = SpecNoiseManager::estimateAutoBaseThreshold( d_noesy4D, 128 * 128, &sig4D );
+        qInfo().noquote() << QString( "  Ubiquitin 4D nC-NOESY (NUS): sigma_base=%1, autoBaseThreshold(128x128)=%2" )
+            .arg( sig4D, 0, 'f', 1 ).arg( baseTh4D, 0, 'f', 1 );
+        QVERIFY2( sig4D > 5500.0f && sig4D < 9500.0f, "4D NUS baseline RMS sigma should reflect true quiet-block RMS (~7400)" );
+        QVERIFY2( baseTh4D > 38000.0f && baseTh4D < 52000.0f, "4D NUS autoBaseThreshold(128x128) must match empirical ~45000 noise floor onset!" );
+
+        // Verify empty baseline 4D Ortho plane (HN=9.192, N=110.694) has flat baseline noise
+        {
+            PpmPoint emptyPt( 9.192, 110.694, 1.0, 20.0 );
+            Root::Ref<SpecProjector> orthoEmpty = new SpecProjector( d_noesy4D, DimZ, DimW, emptyPt );
+            Root::Cube planeCube( 2 );
+            planeCube[ 0 ] = Root::Range( 0, orthoEmpty->getScale( DimX ).getSampleCount() - 1 );
+            planeCube[ 1 ] = Root::Range( 0, orthoEmpty->getScale( DimY ).getSampleCount() - 1 );
+            Rotation rot2( 2 );
+            rot2[ 0 ] = 0;
+            rot2[ 1 ] = 1;
+            Buffer emptyPlaneBuf;
+            orthoEmpty->fillBuffer( emptyPlaneBuf, rot2, planeCube );
+            const PlaneNoiseGrid2D pnEmpty = SpecNoiseManager::evaluatePlaneNoise( orthoEmpty, emptyPlaneBuf );
+            QVERIFY( !pnEmpty.hasElevated );
+            QVERIFY( std::fabs( pnEmpty.baseThreshold - baseTh4D ) < 1.0f );
+
+            Root::Ref<SpecProjector> orthoSlice = new SpecProjector( orthoEmpty, DimX, PpmPoint( 1.0, 20.0 ) );
+            Root::Cube sc1( 1 );
+            sc1[ 0 ] = Root::Range( 0, orthoSlice->getScale( DimX ).getSampleCount() - 1 );
+            Rotation r1( 1 );
+            r1[ 0 ] = 0;
+            Buffer orthoSliceBuf;
+            orthoSlice->fillBuffer( orthoSliceBuf, r1, sc1 );
+            const SliceNoise1D snOrtho = SpecNoiseManager::evaluateSliceNoise( orthoSlice, orthoSliceBuf );
+            QVERIFY( !snOrtho.hasElevated );
+            QVERIFY( std::fabs( snOrtho.baseThreshold - pnEmpty.baseThreshold ) < 1.0f );
+        }
+    }
+
+    // 4) ContourParamDlg "in sigmas" checkbox default, live conversion on toggle, and below-noise confirmation guard
+    ContourView3::Params cp = grid->getContourParams();
+    QVERIFY( cp.d_baseThreshold > 250.0f );
+    QVERIFY( cp.d_baseSigma > 80.0f );
+    QVERIFY( cp.d_inSigmas );
+    bool sawBaseLabel = false;
+    bool sawInSigmasDefaultChecked = false;
+    bool sawLiveToggleConversion = false;
+    bool sawWarningFirstTry = false;
+    int stepModal = 0;
+    QTimer modalDriver;
+    modalDriver.setInterval( 15 );
+    QObject::connect( &modalDriver, &QTimer::timeout, [&]() {
+        QWidget* modal = QApplication::activeModalWidget();
+        if( !modal )
+            return;
+        if( QMessageBox* mb = qobject_cast<QMessageBox*>( modal ) )
+        {
+            if( stepModal == 1 )
+            {
+                sawWarningFirstTry = true;
+                stepModal = 2;
+                QAbstractButton* noBtn = mb->button( QMessageBox::No );
+                if( noBtn )
+                    noBtn->click();
+            }
+            else if( stepModal == 3 )
+            {
+                stepModal = 4;
+                QAbstractButton* yesBtn = mb->button( QMessageBox::Yes );
+                if( yesBtn )
+                    yesBtn->click();
+            }
+            return;
+        }
+        if( QDialog* dlg = qobject_cast<QDialog*>( modal ) )
+        {
+            if( stepModal == 0 )
+            {
+                QLabel* lbl = dlg->findChild<QLabel*>( "EstimatedBaseNoiseLabel" );
+                if( lbl && lbl->text().contains( "sigma" ) )
+                    sawBaseLabel = true;
+
+                QCheckBox* sigChk = dlg->findChild<QCheckBox*>( "ThresholdInSigmasCheck" );
+                QLineEdit* thEdit = dlg->findChild<QLineEdit*>( "ThresholdLineEdit" );
+                if( sigChk && thEdit )
+                {
+                    sawInSigmasDefaultChecked = sigChk->isChecked();
+                    const double initSigVal = thEdit->text().toDouble();
+                    // Uncheck "in sigmas" -> field immediately converts to intensity (~cp.d_baseThreshold)
+                    sigChk->setChecked( false );
+                    const double asIntensity = thEdit->text().toDouble();
+                    // Re-check "in sigmas" -> field immediately converts back to sigmas!
+                    sigChk->setChecked( true );
+                    const double backToSigmas = thEdit->text().toDouble();
+                    if( std::fabs( initSigVal - double( cp.d_baseThreshold ) / double( cp.d_baseSigma ) ) < 0.05 &&
+                        std::fabs( asIntensity - double( cp.d_baseThreshold ) ) < 1.5 &&
+                        std::fabs( backToSigmas - initSigVal ) < 0.05 )
+                    {
+                        sawLiveToggleConversion = true;
+                    }
+                    // Enter 50% of base noise in sigmas -> unchecks Auto Level and triggers below-noise warning!
+                    const double halfBaseSigmas = 0.5 * double( cp.d_baseThreshold ) / double( cp.d_baseSigma );
+                    thEdit->setText( QString::number( halfBaseSigmas, 'g', 5 ) );
+                }
+                stepModal = 1;
+                QMetaObject::invokeMethod( dlg, "accept", Qt::QueuedConnection );
+            }
+            else if( stepModal == 2 )
+            {
+                stepModal = 3;
+                QMetaObject::invokeMethod( dlg, "accept", Qt::QueuedConnection );
+            }
+        }
+    } );
+    modalDriver.start();
+    const bool accepted = ContourParamDlg::setParams( &host, cp );
+    modalDriver.stop();
+
+    QVERIFY( accepted );
+    QVERIFY( sawBaseLabel );
+    QVERIFY2( sawInSigmasDefaultChecked, "'in sigmas' checkbox must be checked by default" );
+    QVERIFY2( sawLiveToggleConversion, "Toggling 'in sigmas' must immediately convert Threshold between sigmas and intensity" );
+    QVERIFY( sawWarningFirstTry );
+    QVERIFY( !cp.d_auto );
+    QVERIFY( cp.d_inSigmas );
+    QVERIFY( std::fabs( cp.d_threshold - cp.d_baseThreshold * 0.5f ) < 2.5f );
+
+    host.close();
+    qunsetenv( "CARA_NOISE_CACHE_DIR" );
 }
 
 int main( int argc, char** argv )

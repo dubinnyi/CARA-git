@@ -1,3 +1,4 @@
+#include <cmath>
 /*
  * Copyright 2000-2015 Rochus Keller <mailto:rkeller@nmr.ch>
  *
@@ -64,12 +65,30 @@ void SpecBufferMdl3::reload()
 
 			if( !d_spec.isNull() )
 			{
-                // Q_ASSERT( d_spec->getDimCount() == 2 );
-				if( d_down )
-					d_spec->fillPlane( d_buffer, DimX, DimY, cube, true, d_folding,
-                        qRound( d_area->getSpan( DimX ) ), qRound( d_area->getSpan( DimY ) ) );
-				else
-					d_spec->fillPlane( d_buffer, DimX, DimY, cube, true, d_folding );
+				bool reusedMaster = false;
+				if( d_master != 0 && d_master != this && d_master->getSpectrum() == d_spec.deref() &&
+				    d_master->getFolding() == d_folding && d_master->getBuffer().getDimCount() == 2 )
+				{
+					const Buffer& mb = d_master->getBuffer();
+					const PpmRange mx = mb.getScale( DimX ).getRange();
+					const PpmRange my = mb.getScale( DimY ).getRange();
+					const PPM tolX = d_spec->getScale( DimX ).getDelta() * 1.5;
+					const PPM tolY = d_spec->getScale( DimY ).getDelta() * 1.5;
+					if( std::fabs( mx.getWidth() - cube[ DimX ].getWidth() ) <= tolX &&
+					    std::fabs( my.getWidth() - cube[ DimY ].getWidth() ) <= tolY )
+					{
+						d_buffer = mb;
+						reusedMaster = true;
+					}
+				}
+				if( !reusedMaster )
+				{
+					if( d_down )
+						d_spec->fillPlane( d_buffer, DimX, DimY, cube, true, d_folding,
+							qRound( d_area->getSpan( DimX ) ), qRound( d_area->getSpan( DimY ) ) );
+					else
+						d_spec->fillPlane( d_buffer, DimX, DimY, cube, true, d_folding );
+				}
 				// TEST
 				/*
 				cube[ DimX ] = d_buffer.getScale( DimX ).getRange();

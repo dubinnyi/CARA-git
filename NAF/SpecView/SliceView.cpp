@@ -47,6 +47,7 @@ void SliceView::draw( Canvas & v, const Allocation & a)
 		drawLineSpec( p, a );
 	else
 		drawEnvSpec( p, a );
+	drawNoiseBounds( p, a );
 }
 
 void SliceView::drawEnvSpec(Canvas & p, const Allocation & a)
@@ -171,6 +172,7 @@ void SliceView::setAutoScale(bool on, bool center)
 	d_center = center;
 	if( d_autoScale )
 		recalcMinMax();
+	updateSliceNoise();
 }
 
 void SliceView::handle( Root::Message & msg )
@@ -181,6 +183,7 @@ void SliceView::handle( Root::Message & msg )
 		switch( a->getType() )
 		{
 		case SpecBufferMdl::Update::Buffer:
+			updateSliceNoise();
 			if( d_autoScale )
 				recalcMinMax();
 			damageAll();
@@ -191,4 +194,125 @@ void SliceView::handle( Root::Message & msg )
 		msg.consume();
 	}
 	END_HANDLER();
+}
+
+void SliceView::updateSliceNoise()
+{
+	if( d_model && d_model->getSpectrum() && d_model->getBuffer().getDimCount() == 1 && d_model->getBuffer().getCellCount() > 0 )
+		d_sliceNoise = SpecNoiseManager::evaluateSliceNoise( d_model->getSpectrum(), d_model->getBuffer() );
+	else
+		d_sliceNoise = SliceNoise1D();
+}
+
+void SliceView::drawNoiseBounds( Canvas& p, const Allocation& a )
+{
+	QPainter* qp = p.qtPainter();
+	if( !qp || d_max <= d_min )
+		return;
+	const Buffer& buf = d_model->getBuffer();
+	if( buf.getCellCount() <= 0 )
+		return;
+	if( d_sliceNoise.baseThreshold <= 0.0f )
+		const_cast<SliceView*>( this )->updateSliceNoise();
+	if( d_sliceNoise.baseThreshold <= 0.0f )
+		return;
+
+	ViewAreaMdl* area = d_model->getViewArea();
+	const TwipPerSample zoom = d_model->getTwipPerSample( area->getDim() );
+	const Twips len = buf.getCellCount() * zoom;
+
+	QColor noiseClr = d_color;
+	noiseClr.setAlpha( 155 );
+	const QPen oldPen = qp->pen();
+	const QBrush oldBrush = qp->brush();
+	qp->setPen( QPen( noiseClr, 1.0, Qt::DashLine ) );
+	qp->setBrush( Qt::NoBrush );
+
+	if( area->inUse( DimY ) )
+	{
+		const Twips orig = area->toTwip( buf.getScale( 0 ).getIdx0(), a.getTop(), area->getDim() );
+		const Twips pixmax = a.getWidth() - TwipsPerPoint;
+		const Amplitude step = pixmax / ( d_max - d_min );
+		if( !d_sliceNoise.hasElevated )
+		{
+			const Amplitude th = d_sliceNoise.baseThreshold;
+			if( th < d_max )
+			{
+				const float xp = p.toPointF( a.getLeft() + ( th - d_min ) * step );
+				qp->drawLine( QPointF( xp, p.toPointF( orig ) ), QPointF( xp, p.toPointF( orig + len ) ) );
+			}
+			if( -th > d_min )
+			{
+				const float xn = p.toPointF( a.getLeft() + ( -th - d_min ) * step );
+				qp->drawLine( QPointF( xn, p.toPointF( orig ) ), QPointF( xn, p.toPointF( orig + len ) ) );
+			}
+		}else
+		{
+			QPainterPath posNoise, negNoise;
+			bool hasPos = false, hasNeg = false;
+			for( Sample i = 0; i < buf.getCellCount(); ++i )
+			{
+				const Amplitude th = d_sliceNoise.thresholdAt( i );
+				const float y = p.toPointF( orig + i * zoom );
+				if( th < d_max )
+				{
+					const float xp = p.toPointF( a.getLeft() + ( th - d_min ) * step );
+					if( !hasPos ) { posNoise.moveTo( xp, y ); hasPos = true; }
+					else posNoise.lineTo( xp, y );
+				}
+				if( -th > d_min )
+				{
+					const float xn = p.toPointF( a.getLeft() + ( -th - d_min ) * step );
+					if( !hasNeg ) { negNoise.moveTo( xn, y ); hasNeg = true; }
+					else negNoise.lineTo( xn, y );
+				}
+			}
+			if( hasPos ) qp->drawPath( posNoise );
+			if( hasNeg ) qp->drawPath( negNoise );
+		}
+	}else if( area->inUse( DimX ) )
+	{
+		const Twips orig = area->toTwip( buf.getScale( 0 ).getIdx0(), a.getLeft(), area->getDim() );
+		const Twips pixmax = a.getHeight() - TwipsPerPoint;
+		const Amplitude step = pixmax / ( d_max - d_min );
+		if( !d_sliceNoise.hasElevated )
+		{
+			const Amplitude th = d_sliceNoise.baseThreshold;
+			if( th < d_max )
+			{
+				const float yp = p.toPointF( a.getBottom() - ( th - d_min ) * step );
+				qp->drawLine( QPointF( p.toPointF( orig ), yp ), QPointF( p.toPointF( orig + len ), yp ) );
+			}
+			if( -th > d_min )
+			{
+				const float yn = p.toPointF( a.getBottom() - ( -th - d_min ) * step );
+				qp->drawLine( QPointF( p.toPointF( orig ), yn ), QPointF( p.toPointF( orig + len ), yn ) );
+			}
+		}else
+		{
+			QPainterPath posNoise, negNoise;
+			bool hasPos = false, hasNeg = false;
+			for( Sample i = 0; i < buf.getCellCount(); ++i )
+			{
+				const Amplitude th = d_sliceNoise.thresholdAt( i );
+				const float x = p.toPointF( orig + i * zoom );
+				if( th < d_max )
+				{
+					const float yp = p.toPointF( a.getBottom() - ( th - d_min ) * step );
+					if( !hasPos ) { posNoise.moveTo( x, yp ); hasPos = true; }
+					else posNoise.lineTo( x, yp );
+				}
+				if( -th > d_min )
+				{
+					const float yn = p.toPointF( a.getBottom() - ( -th - d_min ) * step );
+					if( !hasNeg ) { negNoise.moveTo( x, yn ); hasNeg = true; }
+					else negNoise.lineTo( x, yn );
+				}
+			}
+			if( hasPos ) qp->drawPath( posNoise );
+			if( hasNeg ) qp->drawPath( negNoise );
+		}
+	}
+	qp->setPen( oldPen );
+	qp->setBrush( oldBrush );
 }

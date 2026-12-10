@@ -1,3 +1,4 @@
+#include <cmath>
 /*
  * Copyright 2000-2015 Rochus Keller <mailto:rkeller@nmr.ch>
  *
@@ -56,22 +57,44 @@ ContourView::~ContourView()
 	d_model->removeObserver( this );
 }
 
+Root::Int64 ContourView::referencePlaneSamples() const
+{
+	if( d_model && d_model->getSpectrum() && d_model->getSpectrum()->getDimCount() >= 2 )
+	{
+		const Root::Int64 nx = d_model->getSpectrum()->getScale( DimX ).getSampleCount();
+		const Root::Int64 ny = d_model->getSpectrum()->getScale( DimY ).getSampleCount();
+		if( nx > 0 && ny > 0 )
+			return nx * ny;
+	}
+	return d_model ? d_model->getBuffer().getCellCount() : 16384;
+}
+
 void ContourView::handle( Root::Message & msg )
 {
 	BEGIN_HANDLER();
 	MESSAGE( SpecBufferMdl::Update, a, msg )
 	{
+		d_cacheDirty = true;
 		switch( a->getType() )
 		{
 		case SpecBufferMdl::Update::Buffer:
-			if( d_auto && d_visi )
-			{	
-				createLevelsAuto( d_factor, d_option, d_gain );
-				d_model->getViewArea()->redraw(getViewport(false));
+			if( d_visi )
+			{
+				if( d_auto )
+				{
+					createLevelsAuto( d_factor, d_option, d_gain );
+					d_model->getViewArea()->redraw(getViewport(false));
+				}else
+				{
+					d_noiseGrid = SpecNoiseManager::evaluatePlaneNoise(
+						d_model->getSpectrum(), d_model->getBuffer(), referencePlaneSamples(), 1.0f );
+					d_baseThreshold = d_noiseGrid.baseThreshold;
+					d_baseSigma = d_noiseGrid.baseSigma;
+				}
 			}
 			break;
-        default:
-            break;
+		default:
+			break;
 		}
 		msg.consume();
 	}
@@ -88,55 +111,71 @@ void ContourView::createLevelsMin( Amplitude peakMin )
 	createLevelsMinMax( peakMin, 1e9 );
 }
 
-void ContourView::createLevelsMinMax( Root::Float factor, Amplitude peakMin, 
+void ContourView::createLevelsMinMax( Root::Float factor, Amplitude peakMin,
 								   Amplitude peakMax, Option o )
 {
 	d_factor = factor;
 	d_option = o;
+	d_cacheDirty = true;
 	createLevelsMinMax( peakMin, peakMax );
 }
 
 void ContourView::createLevelsMinMax( Amplitude peakMin, Amplitude peakMax )
 {
-	d_auto = false;
-	d_levels.clear();
-	if( peakMin == 0.0 )
+	d_cacheDirty = true;
+	if( !d_inAutoBuild )
 	{
-		Amplitude neg,pos;
-		d_model->getBuffer().calcMean( neg, pos );
-		if( pos >= ::fabs( neg ) )
-			peakMin = pos * d_gain;
-		else 
-			peakMin = ::fabs( neg ) * d_gain;
-		if( peakMin == 0.0 )
+		d_auto = false;
+		d_noiseGrid = SpecNoiseManager::evaluatePlaneNoise(
+			d_model->getSpectrum(), d_model->getBuffer(), referencePlaneSamples(), 1.0f );
+		d_baseThreshold = d_noiseGrid.baseThreshold;
+		d_baseSigma = d_noiseGrid.baseSigma;
+	}
+	d_levels.clear();
+	if( peakMin <= 0.0f )
+	{
+		if( d_noiseGrid.baseThreshold > 0.0f )
+			peakMin = d_noiseGrid.baseThreshold * ( d_gain > 0.0f ? d_gain : 1.0f );
+		else
+		{
+			Amplitude neg = 0.0f, pos = 0.0f;
+			d_model->getBuffer().calcMean( neg, pos );
+			const float g = ( d_gain > 0.0f ) ? d_gain : 1.0f;
+			peakMin = ( pos >= ::fabs( neg ) ) ? ( pos * g ) : ( ::fabs( neg ) * g );
+		}
+		if( peakMin <= 0.0f )
 			return;
 	}
-	assert( peakMin > 0.0 );
+	if( peakMax <= peakMin )
+		peakMax = peakMin * 1.01f;
 
+	const int kMaxLevelsPerSide = 64;
 	Amplitude last = 0;
 
 	if( d_option == Positive || d_option == Both )
 	{
 		d_upperNoiseBound = last = peakMin;
+		int cnt = 0;
 		do{
 			d_levels.push_back( last );
 			last *= d_factor;
-		}while( last < peakMax );
+			++cnt;
+		}while( d_factor > 1.001f && last < peakMax && cnt < kMaxLevelsPerSide );
 	}else
 		d_upperNoiseBound = peakMax;
 
 	if( d_option == Negative || d_option == Both )
 	{
 		d_lowerNoiseBound = last = -peakMin;
+		int cnt = 0;
 		do{
 			d_levels.push_back( last );
 			last *= d_factor;
-		}while( last > -peakMax );
+			++cnt;
+		}while( d_factor > 1.001f && last > -peakMax && cnt < kMaxLevelsPerSide );
 	}else
 		d_lowerNoiseBound = -peakMax;
 }
-
-// static QColor s_white = 0;	// TEST
 
 void ContourView::draw( Canvas& v, const Allocation& a)
 {
@@ -145,12 +184,11 @@ void ContourView::draw( Canvas& v, const Allocation& a)
 
 	ViewAreaMdl* area = d_model->getViewArea();
 	const Buffer& buffer = d_model->getBuffer();
+	if( buffer.getDimCount() != 2 || buffer.getCellCount() <= 0 )
+		return;
 
-	// Der Buffer hat einen anderen Ausschnitt als Area (wegen Sample-Rundung).
-	// rx und ry sind die PPM-Grenzen des geladenen Buffers.
 	const PpmRange& rx = buffer.getScale( DimX ).getRange();
 	const PpmRange& ry = buffer.getScale( DimY ).getRange();
-	// l, t, r und b sind die Coordinaten, die zu rx und ry auf der View gehren.
 	Twips l = area->toTwip( rx.first, a.getLeft(), DimX );
 	Twips t = area->toTwip( ry.first, a.getTop(), DimY );
 	Twips r = area->toTwip( rx.second, a.getLeft(), DimX );
@@ -159,69 +197,110 @@ void ContourView::draw( Canvas& v, const Allocation& a)
 	TwipPerSample zx = d_model->getTwipPerSample( DimX );
 	TwipPerSample zy = d_model->getTwipPerSample( DimY );
 
+	if( !v.isExact() && v.qtPainter() != 0 )
+	{
+		const QRect allocPx( qRound( v.toPointF( a.getLeft() ) ),
+		                     qRound( v.toPointF( a.getTop() ) ),
+		                     qRound( v.toPointF( a.getWidth() ) ),
+		                     qRound( v.toPointF( a.getHeight() ) ) );
+		if( allocPx.width() > 0 && allocPx.height() > 0 )
+		{
+			const PpmRange& arx = area->getRange( DimX );
+			const PpmRange& ary = area->getRange( DimY );
+			if( d_cacheDirty || d_cachePix.isNull() ||
+			    d_cacheRect != allocPx ||
+			    d_cacheAreaRx != arx || d_cacheAreaRy != ary ||
+			    d_cacheBufRx != rx || d_cacheBufRy != ry ||
+			    d_cacheCellCount != buffer.getCellCount() )
+			{
+				d_cachePix = QPixmap( allocPx.size() );
+				d_cachePix.fill( Qt::transparent );
+				{
+					QPainter cp( &d_cachePix );
+					Canvas tmpCanvas;
+					tmpCanvas.begin( v.getViewport(), &cp, QRegion( 0, 0, allocPx.width(), allocPx.height() ), false );
+					Cube fullRange( buffer.getExtension() );
+					if( l < a.getLeft() )
+						fullRange[ DimX ].first = ( a.getLeft() - l ) / zx - 1;
+					if( t < a.getTop() )
+						fullRange[ DimY ].first = ( a.getTop() - t ) / zy - 1;
+					if( r > a.getRight() )
+						fullRange[ DimX ].second = ( a.getRight() - l ) / zx + 1;
+					if( b > a.getBottom() )
+						fullRange[ DimY ].second = ( a.getBottom() - t ) / zy + 1;
+					fullRange.clip( buffer.getExtension() );
+					drawContour( tmpCanvas, ( l - a.getLeft() ) / 20.0f, ( t - a.getTop() ) / 20.0f,
+					             fullRange, zx / 20.0f, zy / 20.0f );
+					tmpCanvas.commit();
+				}
+				d_cacheRect = allocPx;
+				d_cacheAreaRx = arx;
+				d_cacheAreaRy = ary;
+				d_cacheBufRx = rx;
+				d_cacheBufRy = ry;
+				d_cacheCellCount = buffer.getCellCount();
+				d_cacheDirty = false;
+			}
+			v.qtPainter()->drawPixmap( allocPx.topLeft(), d_cachePix );
+			return;
+		}
+	}
+
 	AllocationVector damages;
 	v.getDamage( damages );
 
-	Viewport::pushHourglass(); // RISK
+	Viewport::pushHourglass();
 	for( int i = 0; i < damages.size(); i++ )
-	{		
-		Cube range( buffer.getExtension() );	// range wird in Samples angegeben
-
-		// Grenze den gesamten Range ein auf den durch die Damage abgedeckten Bereich.
+	{
+		Cube range( buffer.getExtension() );
 		const Allocation& damage = damages[ i ];
-		if( l < damage.getLeft() )	
+		if( l < damage.getLeft() )
 			range[DimX].first = ( damage.getLeft() - l ) / zx - 1;
-
 		if( t < damage.getTop() )
 			range[DimY].first = ( damage.getTop() - t ) / zy - 1;
-
 		if( r > damage.getRight() )
 			range[DimX].second = ( damage.getRight() - l ) / zx + 1;
-
 		if( b > damage.getBottom() )
 			range[DimY].second = ( damage.getBottom() - t ) / zy + 1;
-
 		range.clip( buffer.getExtension() );
-		drawContour( v, l / 20.0, t / 20.0, 
-			range, zx / 20.0, zy / 20.0 );
+		drawContour( v, l / 20.0, t / 20.0, range, zx / 20.0, zy / 20.0 );
 	}
 	Viewport::popCursor();
-
 }
-
-class _ContourPoint
-{
-	Twips d_x;
-	Twips d_y;
-public:
-	_ContourPoint(Twips x = 0, Twips y = 0):d_x(x),d_y(y){}
-	bool isEqual( const _ContourPoint& rhs ) const
-	{ return d_x == rhs.x() && d_y == rhs.y(); }
-	Twips x() const { return d_x; }
-	Twips y() const { return d_y; }
-};
 
 void ContourView::createLevelsAuto(Float f, Option o, Float gain )
 {
-	// Anwendung fr AutoContour
 	assert( f > 1.0 );
 	assert( gain > 0.0 );
 	d_gain = gain;
 	d_factor = f;
+	d_cacheDirty = true;
 	d_option = o;
 	createLevelsAuto();
 }
 
 void ContourView::createLevelsAuto()
 {
-	// Anwendung fr AutoContour
-	Amplitude nmean,pmean;
-	Amplitude nmax, pmax;
+	d_noiseGrid = SpecNoiseManager::evaluatePlaneNoise(
+		d_model->getSpectrum(), d_model->getBuffer(), referencePlaneSamples(),
+		( d_gain > 0.0f ) ? d_gain : 1.0f );
+	d_baseThreshold = ( d_gain > 0.0f && d_noiseGrid.baseSigma > 0.0f )
+	                      ? ( d_noiseGrid.baseThreshold / d_gain )
+	                      : d_noiseGrid.baseThreshold;
+	d_baseSigma = d_noiseGrid.baseSigma;
+
+	Amplitude nmean = 0.0f, pmean = 0.0f, nmax = 0.0f, pmax = 0.0f;
 	d_model->getBuffer().calcMeanMinMax( nmean, pmean, nmax, pmax );
-	if( pmax >= ::fabs( nmax ) )
-		createLevelsMinMax( pmean * d_gain, pmax );
-	else
-		createLevelsMinMax( -nmean * d_gain, -nmax );
+	const Amplitude peakMax = ( pmax >= ::fabs( nmax ) ) ? pmax : ::fabs( nmax );
+	Amplitude peakMin = d_noiseGrid.baseThreshold;
+	if( peakMin <= 0.0f )
+	{
+		const Amplitude fallbackMean = ( pmax >= ::fabs( nmax ) ) ? pmean : ::fabs( nmean );
+		peakMin = fallbackMean * ( d_gain > 0.0f ? d_gain : 1.0f );
+	}
+	d_inAutoBuild = true;
+	createLevelsMinMax( peakMin, peakMax );
+	d_inAutoBuild = false;
 	d_auto = true;
 }
 
@@ -233,16 +312,19 @@ Amplitude ContourView::getMinPeak() const
 void ContourView::setPosColor(QColor clr)
 {
 	d_posColor = clr;
+	d_cacheDirty = true;
 }
 
 void ContourView::setNegColor(QColor clr)
 {
 	d_negColor = clr;
+	d_cacheDirty = true;
 }
 
 void ContourView::setWidth(Twips c)
 {
 	d_width = c;
+	d_cacheDirty = true;
 }
 
 void ContourView::setVisi(bool on)
@@ -250,6 +332,7 @@ void ContourView::setVisi(bool on)
 	if( d_visi == on )
 		return;
 	d_visi = on;
+	d_cacheDirty = true;
 	if( d_auto && d_visi )
 		createLevelsAuto( d_factor, d_option, d_gain );
 	d_model->getViewArea()->redraw(getViewport(false));
@@ -270,6 +353,7 @@ void ContourView::setGain(Float f)
 {
 	assert( f > 0.0 );
 	d_gain = f;
+	d_cacheDirty = true;
 }
 
 /* drawContour adopted code from vtkMarchingSquares.cxx under the following license:
@@ -541,6 +625,8 @@ void ContourView::drawContour(
 	}
 
 	std::vector<ContourGraph> graphs( d_levels.size() );
+	const bool hasElevatedNoise = d_noiseGrid.hasElevated;
+	std::vector<ContourGraph> fadedGraphs( hasElevatedNoise ? d_levels.size() : 0 );
 
 	// Die folgenden Variablen werden in den for-Schleifen verwendet, jedoch
 	// hier definiert. Dadurch wird nachweislich 10% Performancegewinn erzielt.
@@ -618,6 +704,7 @@ void ContourView::drawContour(
 			pts[3][0] = xp;
 			pts[3][1] = yp;
 
+			const float cellNoiseThresh = hasElevatedNoise ? d_noiseGrid.localThresholdAtCell( i, j ) : 0.0f;
 			// Loop over contours in this pixel
 			for( int level = 0; level < d_levels.size(); level++ )
 			{
@@ -656,20 +743,44 @@ void ContourView::drawContour(
 						k[ ii ] = makeContourEdgeKey( i, j, localEdge );
 					}
 
-					graphs[ level ].addSegment( k[ 0 ], p[ 0 ], k[ 1 ], p[ 1 ] );
+					if( hasElevatedNoise && std::fabs( value ) < cellNoiseThresh )
+						fadedGraphs[ level ].addSegment( k[ 0 ], p[ 0 ], k[ 1 ], p[ 1 ] );
+					else
+						graphs[ level ].addSegment( k[ 0 ], p[ 0 ], k[ 1 ], p[ 1 ] );
 				}//for each line
 			}//for all contours
 		}//for i
 	}//for j
 
+	QPainterPath fadedPosPath;
+	QPainterPath fadedNegPath;
 	QPainterPath posPath;
 	QPainterPath negPath;
 	for( int level = 0; level < d_levels.size(); level++ )
 	{
 		if( d_levels[ level ] >= 0 )
+		{
+			if( hasElevatedNoise )
+				fadedGraphs[ level ].appendToPath( fadedPosPath );
 			graphs[ level ].appendToPath( posPath );
-		else
+		}else
+		{
+			if( hasElevatedNoise )
+				fadedGraphs[ level ].appendToPath( fadedNegPath );
 			graphs[ level ].appendToPath( negPath );
+		}
+	}
+	if( !fadedPosPath.isEmpty() )
+	{
+		const QColor fc = exact ? QColor( d_posColor.red(), d_posColor.green(), d_posColor.blue(), 64 )
+		                        : QColor( ( d_posColor.red() * 68 ) / 255, ( d_posColor.green() * 68 ) / 255, ( d_posColor.blue() * 68 ) / 255, 220 );
+		canvas.drawPath( fadedPosPath, fc, d_width );
+	}
+	if( !fadedNegPath.isEmpty() )
+	{
+		const QColor fc = exact ? QColor( d_negColor.red(), d_negColor.green(), d_negColor.blue(), 64 )
+		                        : QColor( ( d_negColor.red() * 68 ) / 255, ( d_negColor.green() * 68 ) / 255, ( d_negColor.blue() * 68 ) / 255, 220 );
+		canvas.drawPath( fadedNegPath, fc, d_width );
 	}
 	if( !posPath.isEmpty() )
 		canvas.drawPath( posPath, d_posColor, d_width );

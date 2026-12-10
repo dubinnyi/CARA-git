@@ -43,6 +43,8 @@ namespace Spec
 
 		void setSpectrum( Spectrum* );
 		Spectrum* getSpectrum() const { return d_spec; }
+		const PeakRot& getMdlRot() const { return d_mdlRot; }
+		PointMdl* getPointMdl() const { return d_mdl; }
 		Dimension getTrueDimCount() const { return d_spec->getDimCount(); }
 
 		PpmPoint getOrigin() const;
@@ -111,6 +113,9 @@ namespace Spec
 		Root::Ref<PointMdl> d_mdl;
 			// DimCount wie Quelle
 		PeakRot d_mdlRot;
+		mutable Root::Point d_lastOrthoSamples;
+		bool isMappedDim( Dimension specDim ) const;
+		bool syncOrthoSamples() const;
 	};
 }
 

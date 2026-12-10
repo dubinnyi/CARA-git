@@ -1162,7 +1162,7 @@ void SystemScopeAgent2::handleContourParams(Action & a)
 	p.d_factor = d_contourFactor;
 	p.d_threshold =	d_spec->getThreshold();
 	p.d_option = d_contourOption;
-	if( Dlg::setParams( MW, p ) )
+	if( Dlg::setParams( MW, p, d_spec ) )
 	{
 		d_spec->setThreshold( p.d_threshold );
 		d_contourOption = p.d_option;

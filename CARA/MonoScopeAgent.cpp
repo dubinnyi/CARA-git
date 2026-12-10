@@ -1489,7 +1489,7 @@ void MonoScopeAgent::handleContourParams(Action & a)
 	p.d_factor = d_plane.d_ol[d_aol].d_view->getFactor();
 	p.d_threshold =	d_plane.d_ol[d_aol].d_spec->getThreshold();
 	p.d_option = d_plane.d_ol[d_aol].d_view->getOption();
-	if( Dlg::setParams( MW, p ) )
+	if( Dlg::setParams( MW, p, d_plane.d_ol[d_aol].d_spec ) )
 	{
 		d_plane.d_ol[d_aol].d_spec->setThreshold( p.d_threshold );
 		d_plane.d_ol[d_aol].d_view->setOption( p.d_option );

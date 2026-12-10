@@ -2,9 +2,9 @@
   <strong>English</strong> | <a href="README.ru.md">Русский</a>
 </p>
 
-# CARA — Modernized 64-bit Fork (Qt 6 / CMake / C++17)
+# CARA — Refactored & Fine-Tuned 64-bit Fork (Qt 6 / CMake / C++17)
 
-> **Note:** The source code of this CARA fork was modernized with **Gemini 4 Neon (High)**.
+> **Note:** The source code of this CARA fork was refactored and fine-tuned with **Gemini 4 Neon (High)**.
 > For pre-built binaries of this fork, use the **GitHub Releases** links below (the links inside the original authors' README at the bottom point to legacy 32-bit Qt 4 builds on `cara.nmr.ch`).
 
 ## Downloads (GitHub Releases)
@@ -38,7 +38,7 @@ cmake --build build --parallel
 
 ## Summary of Changes and Fixes
 
-### 1. Modernization to Qt 6, CMake, and C++17
+### 1. Refactoring and Port to Qt 6, CMake, and C++17
 - **Full Qt 6 migration (zero `Qt3Support` / `Qt5Compat`):** ported all 439 source files (`NAF/Root`, `Xml`, `Star`, `Spec`, `Gui`, `Gui2`, `Lexi`, `Qt`, `SpecView`, `SpecView3`, `Script`, `Script2`, `LuaSpec2`, `Qtl2`, `LuaQt3`, and `CARA`) to native Qt 6 APIs (`QTransform`, `QRegularExpression`, `QPageSize`/`QPageLayout`, `QStringConverter`, `QMetaType`, `QUrlQuery`, `QSvgGenerator`, native `QFrame`/`QScrollArea`/`QStackedWidget`/`QPlainTextEdit`/`QGroupBox`/`QButtonGroup`/`QListWidget`/`QComboBox`/`QMenu`).
 - **Native Apple Silicon (`arm64`) support** alongside Linux `x86_64`, macOS Intel `x86_64`, and Windows `x86_64`.
 - **Bundled Lua 5.1.5 preserved** together with backward-compatible `gui.*` / `qt.*` / `spec.*` bindings so existing user `.cara` scripts continue to work.
@@ -72,7 +72,12 @@ cmake --build build --parallel
 - ***Show Spin Links* prompt, existing-link highlighting & *Only free* filter (`CARA/Dlg.{h,cpp}`, `CARA/ProposeSpinDlg.{h,cpp}`, `NAF/Gui/ListView.{h,cpp}`, `CARA/*Scope*.cpp`):** invoking any *Propose Spins* action while *Show Spin Links* is turned off prompts to enable spin-link display (*Yes (Recommended)* / *No*), and all spin-link selection dialogs across 2D/3D/4D scopes highlight already-linked candidates in pale pink with a dark indicator dot and `Already linked` status, block selecting duplicate links, auto-select the best free candidate, and provide an `Only free` checkbox filter.
 - **Window & popup dialog ergonomics (`NAF/Root/Application.{h,cpp}`, `NAF/SpecView3/GenericScope.cpp`, `NAF/Lexi/MainWindow.cpp`, `CARA/*.cpp`):** main CARA Explorer and all Scope windows initialize and restore from maximized mode to a comfortable normal geometry slightly smaller than the screen's `availableGeometry()` (instead of shrinking to a tiny `~450×180` window), and modal popup dialogs detach their native transient-parent weld so they can be dragged freely anywhere on screen on GNOME/Mutter (Wayland and X11) without covering spectrum peaks.
 
-### 6. Automated CI Builds, CTest Suite & Releases via GitHub Actions
+### 6. High-Speed 2D/3D/4D Spectrum I/O & Statistical Noise Calibration
+- **64-bit memory-mapped and whole-tile I/O (`NAF/Spec/FileSpectrum.{h,cpp}`, `NAF/Spec/Stream.h`, `NAF/Spec/TransposedTileSpec.cpp`):** raised the 64-bit `mmap` threshold to 16 GiB (with automatic fallback and `pread` whole-tile block reads across Bruker `2rr`/`3rrr`/`4rrrr`, XEASY, NMRPipe, and Sparky UCSF spectra), persistent active spectrum handles, zero-copy `Overview` buffer sharing, orthogonal-dimension cursor filtering in `SpecProjector`, batched `PointMdl` updates, and `QPixmap` contour layer caching — eliminating UI freezes in `FourDScope` and `PolyScope` on multi-gigabyte 4D datasets.
+- **Tail-calibrated nD noise model & $t_1$-band projections (`NAF/Spec/SpecNoise.{h,cpp}`, `NAF/SpecView*/ContourView*.{h,cpp}`, `NAF/SpecView*/SliceView*.{h,cpp}`):** estimates baseline noise and extreme-value contour thresholds from peak-free quiet blocks for both standard FT Gaussian spectra and heavy-tailed NUS reconstructions (`spec_noise_v2` disk cache), detects true edge-to-edge $t_1$/water noise stripes and hyperplanes via segmented lower-quartile statistics without false elevations over crowded peak bands, renders contours inside noisy bands at ~74% transparency, and draws dashed noise bounds on 1D projections.
+- **`in sigmas` contour threshold mode (`NAF/SpecView3/ContourParamDlg.{h,cpp}`, `CARA/Dlg.{h,cpp}`):** contour parameter dialogs express `Threshold` in multiples of `sigma` by default (with live conversion to/from raw spectrum intensity units when toggled) and warn before rendering inside the thermal noise floor.
+
+### 7. Automated CI Builds, CTest Suite & Releases via GitHub Actions
 - `.github/workflows/build-linux.yml` (Ubuntu 24.04 / Qt 6 / CMake + 2D/3D/4D spin-link `ctest` suite + headless smoke test)
 - `.github/workflows/build-macos.yml` (macOS 15 `arm64` & `x86_64` / Homebrew Qt 6 / CMake + `macdeployqt` + `codesign` + DMG/ZIP)
 - `.github/workflows/build-windows.yml` (Windows `x86_64` / MSYS2 UCRT64 Qt 6 / CMake + `windeployqt6` + portable ZIP + smoke test)

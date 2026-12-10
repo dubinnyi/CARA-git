@@ -24,6 +24,8 @@
 #include <SpecView3/SpecView3.h>
 #include <SpecView3/SpecBufferMdl3.h>
 #include <QColor>
+#include <QPixmap>
+#include <Spec/SpecNoise.h>
 
 namespace Spec
 {
@@ -88,10 +90,14 @@ namespace Spec
             QColor d_neg;
             Points d_width; // Breite der Kontourlinien
             bool d_auto;
-            Params():d_option(Both),d_factor(1.4),d_auto(false),d_width(1.0),d_gain(1.0), d_threshold(0.0) {}
+            bool d_inSigmas;
+            Amplitude d_baseThreshold;
+            Amplitude d_baseSigma;
+            Params():d_option(Both),d_factor(1.4),d_auto(false),d_inSigmas(true),d_width(1.0),d_gain(1.0), d_threshold(0.0), d_baseThreshold(0.0), d_baseSigma(0.0) {}
         };
         void setParams( const Params& );
         const Params& getParams();
+        const PlaneNoiseGrid2D& getNoiseGrid() const { return d_noiseGrid; }
 
         //* Overrides
         void paint( QPainter& );
@@ -111,6 +117,18 @@ namespace Spec
 		Amplitude d_lowerNoiseBound; 
 		Root::Vector<Amplitude> d_levels;
         Params d_params;
+        PlaneNoiseGrid2D d_noiseGrid;
+        bool d_inAutoBuild = false;
+        mutable QPixmap d_cachePix;
+        mutable bool d_cacheDirty = true;
+        mutable QRect d_cacheAlloc;
+        mutable PpmRange d_cacheAreaRx;
+        mutable PpmRange d_cacheAreaRy;
+        mutable PpmRange d_cacheBufRx;
+        mutable PpmRange d_cacheBufRy;
+        mutable Root::Index d_cacheCellCount = 0;
+        void invalidateCache() { d_cacheDirty = true; }
+        Root::Int64 referencePlaneSamples() const;
 	};
 }
 

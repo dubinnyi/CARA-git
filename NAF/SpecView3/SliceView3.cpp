@@ -34,6 +34,7 @@ SliceView3::SliceView3(SpecBufferMdl3* m, MinMaxMdl * minMax):
 	else
 		d_minMax = minMax;
 	d_minMax->addObserver(this);
+	updateSliceNoise();
 }
 
 SliceView3::~SliceView3()
@@ -42,17 +43,36 @@ SliceView3::~SliceView3()
 	d_minMax->removeObserver(this);
 }
 
+void SliceView3::updateSliceNoise()
+{
+	if( d_model && d_model->getSpectrum() && d_model->getBuffer().getDimCount() == 1 && d_model->getBuffer().getCellCount() > 0 )
+		d_sliceNoise = SpecNoiseManager::evaluateSliceNoise( d_model->getSpectrum(), d_model->getBuffer() );
+	else
+		d_sliceNoise = SliceNoise1D();
+}
+
 void SliceView3::paint( QPainter& painter )
 {
 	if( d_model->getSpectrum() == 0 )
 		return;
     ViewAreaMdl3* area = d_model->getArea();
     const Buffer& buf = d_model->getBuffer();
+    if( buf.getCellCount() <= 0 )
+        return;
+    if( d_sliceNoise.baseThreshold <= 0.0f )
+        const_cast<SliceView3*>( this )->updateSliceNoise();
+
     const Points zoom = d_model->getPointsPerSample( area->getDim() );
     const Points len = Points(buf.getCellCount()) * zoom;
     const Points orig = area->toPoints( buf.getScale( 0 ).getIdx0(), area->getDim() );
 	const Amplitude min = d_minMax->getMin();
 	const Amplitude max = d_minMax->getMax();
+	if( max <= min )
+		return;
+
+    QColor noiseClr = d_color;
+    noiseClr.setAlpha( 155 );
+    const QPen dashPen( noiseClr, 1.0, Qt::DashLine );
 
     painter.setPen( QPen( d_color, 1.0 ) );
     const QBrush oldBrush = painter.brush();
@@ -60,12 +80,11 @@ void SliceView3::paint( QPainter& painter )
     if( area->inUse( DimY ) )		// Vertikalkurve
     {
         const Points pixmax = area->getSpan( DimX ) - 1.0;
-		const Amplitude step = pixmax / ( max - min );	// Float-Range pro Pixel
-		const Points zero = ( 0 - min ) * step;				// Pixel-Position der Nullinie
+		const Amplitude step = pixmax / ( max - min );
+		const Points zero = ( 0 - min ) * step;
 
         QPainterPath path;
         path.moveTo( area->getOrig( DimX ) + zero, orig );
-
         for( Sample i = 0; i < buf.getCellCount(); i++ )
         {
 			const Points pos = ( buf.getAt( i ) - min ) * step;
@@ -73,15 +92,56 @@ void SliceView3::paint( QPainter& painter )
         }
         painter.drawPath( path );
         painter.drawLine( QPointF(area->getOrig(DimX) + zero, orig), QPointF(area->getOrig(DimX) + zero, orig + len ) );
+
+        if( d_sliceNoise.baseThreshold > 0.0f )
+        {
+            painter.setPen( dashPen );
+            if( !d_sliceNoise.hasElevated )
+            {
+                const Amplitude th = d_sliceNoise.baseThreshold;
+                if( th < max )
+                {
+                    const Points xp = area->getOrig( DimX ) + ( th - min ) * step;
+                    painter.drawLine( QPointF( xp, orig ), QPointF( xp, orig + len ) );
+                }
+                if( -th > min )
+                {
+                    const Points xn = area->getOrig( DimX ) + ( -th - min ) * step;
+                    painter.drawLine( QPointF( xn, orig ), QPointF( xn, orig + len ) );
+                }
+            }else
+            {
+                QPainterPath posNoise, negNoise;
+                bool hasPos = false, hasNeg = false;
+                for( Sample i = 0; i < buf.getCellCount(); ++i )
+                {
+                    const Amplitude th = d_sliceNoise.thresholdAt( i );
+                    const Points y = orig + Points( i ) * zoom;
+                    if( th < max )
+                    {
+                        const Points xp = area->getOrig( DimX ) + ( th - min ) * step;
+                        if( !hasPos ) { posNoise.moveTo( xp, y ); hasPos = true; }
+                        else posNoise.lineTo( xp, y );
+                    }
+                    if( -th > min )
+                    {
+                        const Points xn = area->getOrig( DimX ) + ( -th - min ) * step;
+                        if( !hasNeg ) { negNoise.moveTo( xn, y ); hasNeg = true; }
+                        else negNoise.lineTo( xn, y );
+                    }
+                }
+                if( hasPos ) painter.drawPath( posNoise );
+                if( hasNeg ) painter.drawPath( negNoise );
+            }
+        }
     }else if( area->inUse( DimX ) )	// Horizontalkurve
     {
         const Points pixmax = area->getSpan(DimY) - 1.0;
-		const Amplitude step = pixmax / ( max - min );	// Float-Range pro Pixel
-		const Points zero = ( 0 - min ) * step;				// Pixel-Position der Nullinie
+		const Amplitude step = pixmax / ( max - min );
+		const Points zero = ( 0 - min ) * step;
 
         QPainterPath path;
         path.moveTo( orig, area->getEnd(DimY) - zero );
-
         for( Sample i = 0; i < buf.getCellCount(); i++ )
         {
 			const Points pos = ( buf.getAt( i ) - min ) * step;
@@ -89,6 +149,48 @@ void SliceView3::paint( QPainter& painter )
         }
         painter.drawPath( path );
         painter.drawLine( QPointF( orig, area->getEnd(DimY) - zero), QPointF( orig + len, area->getEnd(DimY) - zero ) );
+
+        if( d_sliceNoise.baseThreshold > 0.0f )
+        {
+            painter.setPen( dashPen );
+            if( !d_sliceNoise.hasElevated )
+            {
+                const Amplitude th = d_sliceNoise.baseThreshold;
+                if( th < max )
+                {
+                    const Points yp = area->getEnd( DimY ) - ( th - min ) * step;
+                    painter.drawLine( QPointF( orig, yp ), QPointF( orig + len, yp ) );
+                }
+                if( -th > min )
+                {
+                    const Points yn = area->getEnd( DimY ) - ( -th - min ) * step;
+                    painter.drawLine( QPointF( orig, yn ), QPointF( orig + len, yn ) );
+                }
+            }else
+            {
+                QPainterPath posNoise, negNoise;
+                bool hasPos = false, hasNeg = false;
+                for( Sample i = 0; i < buf.getCellCount(); ++i )
+                {
+                    const Amplitude th = d_sliceNoise.thresholdAt( i );
+                    const Points x = orig + Points( i ) * zoom;
+                    if( th < max )
+                    {
+                        const Points yp = area->getEnd( DimY ) - ( th - min ) * step;
+                        if( !hasPos ) { posNoise.moveTo( x, yp ); hasPos = true; }
+                        else posNoise.lineTo( x, yp );
+                    }
+                    if( -th > min )
+                    {
+                        const Points yn = area->getEnd( DimY ) - ( -th - min ) * step;
+                        if( !hasNeg ) { negNoise.moveTo( x, yn ); hasNeg = true; }
+                        else negNoise.lineTo( x, yn );
+                    }
+                }
+                if( hasPos ) painter.drawPath( posNoise );
+                if( hasNeg ) painter.drawPath( negNoise );
+            }
+        }
     }
     painter.setBrush( oldBrush );
 }
@@ -135,6 +237,7 @@ void SliceView3::handle( Root::Message & msg )
     MESSAGE( SpecBufferMdl3::UpdBuffer, a, msg )
 	{
         Q_UNUSED(a)
+        updateSliceNoise();
         if( d_autoScale )
 			recalcMinMax(true);
         d_model->getArea()->damageAll();

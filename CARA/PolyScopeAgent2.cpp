@@ -76,7 +76,7 @@ static const int VIEWCOUNT = 12;
 static const bool s_showContour = true;
 static const float s_contourFactor = 1.4f;
 static const ContourView::Option s_contourOption = ContourView::Both;
-static const float s_gain = 2.0;
+static const float s_gain = 1.0f;
 
 static QColor g_clrLabel = Qt::yellow;
 static QColor g_clrSlice3D = Qt::cyan;
@@ -2348,7 +2348,7 @@ void PolyScopeAgent2::handleContourParams(Action & a)
 	p.d_factor = d_plane.d_ol[d_aol].d_view->getFactor();
 	p.d_threshold =	d_plane.d_ol[d_aol].d_spec->getThreshold();
 	p.d_option = d_plane.d_ol[d_aol].d_view->getOption();
-	if( Dlg::setParams( MW, p ) )
+	if( Dlg::setParams( MW, p, d_plane.d_ol[d_aol].d_spec ) )
 	{
 		d_plane.d_ol[d_aol].d_spec->setThreshold( p.d_threshold );
 		d_plane.d_ol[d_aol].d_view->setOption( p.d_option );
@@ -3290,7 +3290,7 @@ void PolyScopeAgent2::handleContourParams2(Action & a)
 	p.d_factor = d_strips[ DimX ].d_view->getFactor();
 	p.d_threshold =	d_spec3D->getThreshold();
 	p.d_option = d_strips[ DimX ].d_view->getOption();
-	if( Dlg::setParams( MW, p ) )
+	if( Dlg::setParams( MW, p, d_strips[ DimX ].d_spec ) )
 	{
 		d_spec3D->setThreshold( p.d_threshold );
 		d_strips[ DimX ].d_view->setOption( p.d_option );

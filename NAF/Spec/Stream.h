@@ -27,6 +27,9 @@
 
 #include <Spec/Units.h>
 #include <QFile>
+#ifdef Q_OS_UNIX
+#include <unistd.h>
+#endif
 
 namespace Spec
 {
@@ -52,6 +55,7 @@ namespace Spec
 			Root::Byte operator[](Root::Int64 index ) { return getAt( index ); }
 			virtual Root::Int64 getSize() const { return 0; }
 			virtual Root::Byte get() { return 0; }
+			virtual const Root::Byte* getPtr() const { return 0; }
 		protected:
 			virtual ~Stream();
 		};
@@ -71,6 +75,25 @@ namespace Spec
 			void read( Root::Byte* buffer, Root::UInt32 length )
 			{
 				d_stream.read( (char*) buffer, length );
+			}
+			void read( Root::Byte* buffer, Root::Int64 pos, Root::UInt32 length )
+			{
+#ifdef Q_OS_UNIX
+				const int fd = d_stream.handle();
+				if( fd >= 0 )
+				{
+					Root::UInt32 done = 0;
+					while( done < length )
+					{
+						const ssize_t r = ::pread( fd, buffer + done, length - done, static_cast<off_t>( pos + done ) );
+						if( r <= 0 )
+							break;
+						done += Root::UInt32( r );
+					}
+					return;
+				}
+#endif
+				Stream::read( buffer, pos, length );
 			}
 			Root::Byte get();
             Root::Int64 getSize() const { return d_stream.size(); }
