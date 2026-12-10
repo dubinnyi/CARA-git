@@ -278,7 +278,7 @@ StripScope2::StripScope2(Root::Agent* a,Project* pro, Spectrum* s):
 	d_widget->setFocusGlyph( redir );
 
 	buildMenus();
-	getQt()->resize( 600, 400 ); // RISK
+	Root::Application::initMainWindowGeometry( getQt() );
 	getQt()->showMaximized();
 	updateCaption();
 	buildViews();

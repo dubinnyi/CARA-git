@@ -21,6 +21,10 @@
 #include "SpinMatcher.h"
 #include <Spec/Project.h>
 #include <Spec/Residue.h>
+#include <Spec/Spectrum.h>
+#include <Spec/SpectrumType.h>
+#include <Spec/TypeBase.h>
+#include <algorithm>
 using namespace Spec;
 
 Fitness SpinMatcher::Fit::getStripFitness() const
@@ -380,4 +384,230 @@ SpinMatcher::Result SpinMatcher::findMatchingSpins(SpinBase * base,
 	for( p2 = hits.rbegin(); p2 != hits.rend(); ++p2, i++ )
 		res[ i ] = std::make_pair( (*p2).second, (*p2).first );
 	return res;
+}
+
+static Root::SymbolString resolveTagInResidueType( const ResidueType* rt, Root::SymbolString tag )
+{
+	if( rt == 0 || tag.isNull() )
+		return tag;
+	if( rt->getAtom( tag ) != 0 || rt->getGroup( tag ) != 0 )
+		return tag;
+	const QByteArray s( tag.data() );
+	if( s.size() > 2 )
+	{
+		const char last = s[ s.size() - 1 ];
+		if( last >= '1' && last <= '3' )
+		{
+			const Root::SymbolString base( s.left( s.size() - 1 ).constData() );
+			if( rt->getAtom( base ) != 0 || rt->getGroup( base ) != 0 )
+				return base;
+		}
+	}
+	return Root::SymbolString();
+}
+
+static bool matchPathInResidueType( const ResidueType* rt,
+	Root::SymbolString rawFrom, Root::SymbolString rawTo,
+	const SpectrumType::Procedure& proc, int sFrom, int sTo )
+{
+	if( rt == 0 )
+		return false;
+	const Root::SymbolString tagFrom = resolveTagInResidueType( rt, rawFrom );
+	const Root::SymbolString tagTo = resolveTagInResidueType( rt, rawTo );
+	if( tagFrom.isNull() || tagTo.isNull() )
+		return false;
+	if( !proc[ sFrom ].d_range.isNull() )
+	{
+		const DisPar dp = rt->getDisPar( tagFrom );
+		if( dp.d_mean != DisPar::Undefined && !proc[ sFrom ].d_range.contains( dp.d_mean ) )
+			return false;
+	}
+	std::set<Root::SymbolString> current;
+	current.insert( tagFrom );
+	for( int k = sFrom + 1; k <= sTo; ++k )
+	{
+		std::set<Root::SymbolString> next;
+		const SpectrumType::Step& stp = proc[ k ];
+		if( stp.d_hops == 0 )
+		{
+			for( std::set<Root::SymbolString>::const_iterator it = current.begin(); it != current.end(); ++it )
+			{
+				const Atom* a = rt->getAtom( *it );
+				const AtomGroup* g = rt->getGroup( *it );
+				if( ( a && ( stp.d_atom.isNone() || a->getType() == stp.d_atom ) ) || g != 0 )
+					next.insert( *it );
+			}
+		}else
+		{
+			for( std::set<Root::SymbolString>::const_iterator it = current.begin(); it != current.end(); ++it )
+			{
+				const SpinLabelSet found = rt->find( *it, stp.d_atom, stp.d_hops, stp.d_repeat, true, stp.d_range );
+				for( SpinLabelSet::const_iterator fit = found.begin(); fit != found.end(); ++fit )
+					next.insert( (*fit).getTag() );
+			}
+		}
+		current.swap( next );
+		if( current.empty() )
+			return false;
+	}
+	return current.count( tagTo ) > 0;
+}
+
+static bool areSpinsBondedAlongProc( Spin* spinFrom, Spin* spinTo,
+	SpectrumType* st, int sFrom, int sTo )
+{
+	if( spinFrom == 0 || spinTo == 0 || st == 0 )
+		return false;
+	SpinSystem* sys = spinFrom->getSystem();
+	if( sys == 0 || sys != spinTo->getSystem() )
+		return false;
+
+	const SpinLabel& lf = spinFrom->getLabel();
+	const SpinLabel& lt = spinTo->getLabel();
+	if( !lf.isNull() && !lt.isNull() && lf.getOffset() != lt.getOffset() )
+		return false;
+	if( lf.isNull() || lt.isNull() )
+		return true;
+
+	const SpectrumType::Procedure& proc = st->getProc();
+	const Root::Index off = lf.getOffset();
+	ResidueType* rt = 0;
+	if( sys->getAssig() != 0 )
+	{
+		Residue* r = sys->getAssig();
+		if( off == -1 )
+			r = ( r->getPred() && r->getPred()->getChain() == r->getChain() ) ? r->getPred() : 0;
+		else if( off == 1 )
+			r = ( r->getSucc() && r->getSucc()->getChain() == r->getChain() ) ? r->getSucc() : 0;
+		else if( off != 0 )
+			r = 0;
+		if( r != 0 )
+			rt = r->getType();
+	}else if( off == 0 && sys->getSysType() != 0 && sys->getSysType()->getRt() != 0 )
+	{
+		rt = sys->getSysType()->getRt();
+	}
+
+	if( rt != 0 )
+		return matchPathInResidueType( rt, lf.getTag(), lt.getTag(), proc, sFrom, sTo );
+
+	if( off == 0 && !sys->getCands().empty() )
+	{
+		const SpinSystem::Candidates& cands = sys->getCands();
+		for( SpinSystem::Candidates::const_iterator it = cands.begin(); it != cands.end(); ++it )
+		{
+			if( matchPathInResidueType( *it, lf.getTag(), lt.getTag(), proc, sFrom, sTo ) )
+				return true;
+		}
+		return false;
+	}
+
+	const TypeBase* tb = st->getOwner();
+	if( tb == 0 )
+		return true;
+
+	const ResidueType* gen = tb->getGenFromSys( sys );
+	if( gen != 0 &&
+		!resolveTagInResidueType( gen, lf.getTag() ).isNull() &&
+		!resolveTagInResidueType( gen, lt.getTag() ).isNull() )
+	{
+		return matchPathInResidueType( gen, lf.getTag(), lt.getTag(), proc, sFrom, sTo );
+	}
+
+	const TypeBase::ResidueTypeMap& rts = tb->getResidueTypes();
+	for( TypeBase::ResidueTypeMap::const_iterator it = rts.begin(); it != rts.end(); ++it )
+	{
+		if( matchPathInResidueType( (*it).second, lf.getTag(), lt.getTag(), proc, sFrom, sTo ) )
+			return true;
+	}
+	return false;
+}
+
+bool SpinMatcher::areDimsCovalentlyBound( Spectrum* spec, Dimension d1, Dimension d2 )
+{
+	if( spec == 0 || spec->getType() == 0 )
+		return false;
+	if( d1 < 0 || d2 < 0 || d1 >= spec->getDimCount() || d2 >= spec->getDimCount() || d1 == d2 )
+		return false;
+	SpectrumType* st = spec->getType();
+	const SpectrumType::Procedure& proc = st->getProc();
+	const int s1 = st->getStepNr( spec->mapToType( d1 ) );
+	const int s2 = st->getStepNr( spec->mapToType( d2 ) );
+	if( s1 < 0 || s2 < 0 || s1 == s2 || s1 >= int( proc.size() ) || s2 >= int( proc.size() ) )
+		return false;
+	const int sFrom = ( s1 < s2 ) ? s1 : s2;
+	const int sTo = ( s1 < s2 ) ? s2 : s1;
+	bool hasPositiveHops = false;
+	for( int k = sFrom + 1; k <= sTo; ++k )
+	{
+		if( proc[ k ].d_hops < 0 )
+			return false;
+		if( proc[ k ].d_hops > 0 )
+			hasPositiveHops = true;
+	}
+	return hasPositiveHops;
+}
+
+SpinMatcher::PairResult SpinMatcher::findMatchingSpinPairs(
+	SpinBase* base, Spectrum* spec, Dimension d1, PPM p1, Dimension d2, PPM p2 )
+{
+	assert( base );
+	PairResult out;
+	if( !areDimsCovalentlyBound( spec, d1, d2 ) )
+		return out;
+
+	SpectrumType* st = spec->getType();
+	const int s1 = st->getStepNr( spec->mapToType( d1 ) );
+	const int s2 = st->getStepNr( spec->mapToType( d2 ) );
+	const bool forward = ( s1 < s2 );
+	const int sFrom = forward ? s1 : s2;
+	const int sTo = forward ? s2 : s1;
+
+	const Result r1 = findMatchingSpins( base, spec->getColor( d1 ), p1, spec );
+	const Result r2 = findMatchingSpins( base, spec->getColor( d2 ), p2, spec );
+	if( r1.empty() || r2.empty() )
+		return out;
+
+	std::vector<SpinPairHit> hits;
+	for( int i = 0; i < int( r1.size() ); ++i )
+	{
+		Spin* sp1 = r1[ i ].first;
+		const Fitness f1 = r1[ i ].second;
+		if( sp1 == 0 || sp1->getSystem() == 0 || f1 <= 0.0 )
+			continue;
+		for( int j = 0; j < int( r2.size() ); ++j )
+		{
+			Spin* sp2 = r2[ j ].first;
+			const Fitness f2 = r2[ j ].second;
+			if( sp2 == 0 || sp2->getSystem() != sp1->getSystem() || f2 <= 0.0 )
+				continue;
+			Spin* spinFrom = forward ? sp1 : sp2;
+			Spin* spinTo = forward ? sp2 : sp1;
+			if( !areSpinsBondedAlongProc( spinFrom, spinTo, st, sFrom, sTo ) )
+				continue;
+
+			const double u1 = 1.0 - double( f1 );
+			const double u2 = 1.0 - double( f2 );
+			const Fitness fit = Fitness( 1.0 - ::sqrt( 0.5 * ( u1 * u1 + u2 * u2 ) ) );
+			if( fit > 0.0 )
+				hits.push_back( SpinPairHit( sp1, sp2, fit, f1, f2 ) );
+		}
+	}
+
+	std::sort( hits.begin(), hits.end(), []( const SpinPairHit& a, const SpinPairHit& b ) {
+		if( a.d_fit != b.d_fit )
+			return a.d_fit > b.d_fit;
+		const Fitness sa = a.d_fitFirst + a.d_fitSecond;
+		const Fitness sb = b.d_fitFirst + b.d_fitSecond;
+		if( sa != sb )
+			return sa > sb;
+		if( a.d_first->getId() != b.d_first->getId() )
+			return a.d_first->getId() < b.d_first->getId();
+		return a.d_second->getId() < b.d_second->getId();
+	} );
+
+	out.assign( hits.size(), SpinPairHit() );
+	for( size_t k = 0; k < hits.size(); ++k )
+		out[ int( k ) ] = hits[ k ];
+	return out;
 }

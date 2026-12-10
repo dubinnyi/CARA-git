@@ -691,7 +691,7 @@ ReportViewer::ReportViewer(Root::Agent* a,const Dlg::ContourParams& p,
 	d_widget->setFocusGlyph( d_focus );
 
 	buildMenues();
-	resize( 600, 400 ); // RISK
+	Root::Application::initMainWindowGeometry( this );
 	//showMaximized();
 	show();
 }

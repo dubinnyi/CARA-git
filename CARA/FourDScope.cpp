@@ -380,7 +380,7 @@ FourDScope::FourDScope(Root::Agent * a, Spectrum* spec, Project* pro ):
 	d_widget->setFocusGlyph( redir );
 
 	buildMenus();
-	getQt()->resize( 600, 400 ); // RISK
+	Root::Application::initMainWindowGeometry( getQt() );
 	getQt()->showMaximized();
 	updateCaption();
 	buildViews();

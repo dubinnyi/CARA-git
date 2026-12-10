@@ -42,6 +42,18 @@ namespace Spec
 	{
 	public:
 		typedef Root::Vector< std::pair<Spin*,float> > Result; // Absteigend nach Fitness.
+		struct SpinPairHit
+		{
+			Spin* d_first;
+			Spin* d_second;
+			Fitness d_fit;
+			Fitness d_fitFirst;
+			Fitness d_fitSecond;
+			SpinPairHit( Spin* a = 0, Spin* b = 0, Fitness f = 0.0,
+				Fitness fa = 0.0, Fitness fb = 0.0 ):
+				d_first( a ), d_second( b ), d_fit( f ), d_fitFirst( fa ), d_fitSecond( fb ) {}
+		};
+		typedef Root::Vector<SpinPairHit> PairResult;
 		typedef Root::Vector< Spin* > SpinList;
 		typedef std::map< AtomType,PPM > Tolerance;
 		struct Fit 
@@ -73,6 +85,8 @@ namespace Spec
 		void getSeqMatch( SpinSystem*, Residue*, Fit&, Spectrum* = 0 ) const;
 		void getSeqMatch( SpinSystem*, Root::Index off, Residue*, Fit&, Spectrum* = 0 ) const;
 		Result findMatchingSpins( SpinBase*, AtomType, PPM, Spectrum* = 0 );
+		static bool areDimsCovalentlyBound( Spectrum*, Dimension, Dimension );
+		PairResult findMatchingSpinPairs( SpinBase*, Spectrum*, Dimension, PPM, Dimension, PPM );
 	protected:
 		~SpinMatcher() {}
 	private:

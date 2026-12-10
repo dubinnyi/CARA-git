@@ -85,6 +85,9 @@ namespace Root
 	{
 	public:
 		Application( int& argc, char **argv, bool gui = true );
+		static QRect defaultNormalGeometry( const QWidget* ref = 0 );
+		static void initMainWindowGeometry( QWidget* win );
+		static void prepareMovableDialog( QWidget* dlg );
 	protected:
 		bool notify( QObject * o, QEvent * e );
 	};

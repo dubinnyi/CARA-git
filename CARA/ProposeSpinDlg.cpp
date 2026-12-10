@@ -160,7 +160,7 @@ void LuaProposeSpinDlg::install( lua_State *L )
 
 ProposeSpinDlg::ProposeSpinDlg( QWidget* p, Spec::Project* pro, Spec::AtomType t,
 							   Spec::PPM shift, Spec::Spectrum* spec, const QString& title ):
-	d_pro( pro ), d_spec( spec ), d_atom( t ), d_shift( shift ),d_okHook(false)
+	QDialog( p ), d_pro( pro ), d_spec( spec ), d_atom( t ), d_shift( shift ),d_okHook(false)
 {
 	assert( pro );
 

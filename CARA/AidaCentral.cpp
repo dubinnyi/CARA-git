@@ -155,7 +155,7 @@ AidaCentral::AidaCentral(Root::Agent* parent, AidaApplication* app):
 	buildMenus();
 	updateTitle();
 
-	getQt()->resize( 600, 400 );
+	Root::Application::initMainWindowGeometry( getQt() );
 	getQt()->showMaximized();
 
 	Root::MessageLog::inst()->addObserver( this );

@@ -3264,11 +3264,21 @@ void FourDScopeAgent::handleProposeSpin(Action & a)
     Root::Ref<Root::MakroCommand> cmd = new Root::MakroCommand( "Propose Spins" );
 	Dlg::SpinTuple res;
 
-    Dlg::SpinRanking l3 = d_pro->getMatcher()->findMatchingSpins(
-                d_pro->getSpins(), d_spec4D->getColor( DimZ ), d_cursor[ DimZ ], d_spec4D );
-    Dlg::SpinRanking l4 = d_pro->getMatcher()->findMatchingSpins(
-                d_pro->getSpins(), d_spec4D->getColor( DimW ), d_cursor[ DimW ], d_spec4D );
-    res = Dlg::selectSpinPair( MW, l4, l3, "Select Matching Spins" );
+    if( SpinMatcher::areDimsCovalentlyBound( d_spec4D, DimW, DimZ ) )
+    {
+        const SpinMatcher::PairResult pairs = d_pro->getMatcher()->findMatchingSpinPairs(
+            d_pro->getSpins(), d_spec4D,
+            DimW, d_cursor[ DimW ],
+            DimZ, d_cursor[ DimZ ] );
+        res = Dlg::selectSpinPair( MW, pairs, d_spec4D, DimW, DimZ, "Select Matching Spins" );
+    }else
+    {
+        Dlg::SpinRanking l3 = d_pro->getMatcher()->findMatchingSpins(
+                    d_pro->getSpins(), d_spec4D->getColor( DimZ ), d_cursor[ DimZ ], d_spec4D );
+        Dlg::SpinRanking l4 = d_pro->getMatcher()->findMatchingSpins(
+                    d_pro->getSpins(), d_spec4D->getColor( DimW ), d_cursor[ DimW ], d_spec4D );
+        res = Dlg::selectSpinPair( MW, l4, l3, "Select Matching Spins" );
+    }
     if( res.empty() )
         return;
     const Dimension DW = DimX;

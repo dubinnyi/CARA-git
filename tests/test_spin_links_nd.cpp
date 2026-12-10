@@ -1,12 +1,20 @@
 #include <QtTest/QtTest>
+#include <QComboBox>
+#include <QDialog>
 #include <QFileInfo>
 #include <QImage>
 #include <QPainter>
+#include <QScreen>
+#include <QTimer>
+#include <QWindow>
 #include <set>
 #include <vector>
 
+#include <Root/Application.h>
+#include <Lexi/MainWindow.h>
 #include <Spec/Repository.h>
 #include <Spec/Project.h>
+#include <Spec/SpinMatcher.h>
 #include <Spec/SpinPointSpace.h>
 #include <Spec/SpinSpace.h>
 #include <Spec/RangeFilterSpace.h>
@@ -15,8 +23,11 @@
 #include <Spec/PointMdl.h>
 #include <Spec/CubeMdl.h>
 #include <Spec/SpecProjector.h>
+#include <SpecView3/GenericScope.h>
+#include <SpecView3/ContourParamDlg.h>
 #include <SpecView3/PlaneGrid.h>
 #include <SpecView3/SpinPointView3.h>
+#include <Dlg.h>
 #include <AidaApplication.h>
 
 void AidaApplication::save( Spec::Repository* rep, const char* path )
@@ -311,6 +322,9 @@ private slots:
     void test3dN15AndC13Noesy();
     void test4dNcCcNnNoesyAndLiveUpdates();
     void testRealUbiquitin4dProject();
+    void testBondedPairMatchingAndUnifiedDialog();
+    void testWindowNormalGeometryAndUnmaximize();
+    void testMovableDialogsAndPopups();
 };
 
 void TestSpinLinksND::testElementRotationLinkFlags()
@@ -859,6 +873,44 @@ void TestSpinLinksND::testRealUbiquitin4dProject()
     for( const SpinSpace::Element& e : orthoPts )
         QCOMPARE( e.d_point[ 0 ]->getSystem(), e.d_point[ 1 ]->getSystem() );
 
+    // 3) 4D Propose Spins on the strong Ortho NOESY peak (C = 34.036 ppm, HC = 1.897 ppm) at H/N I13:
+    QVERIFY( SpinMatcher::areDimsCovalentlyBound( spec4d, DimW, DimZ ) );
+    QVERIFY( SpinMatcher::areDimsCovalentlyBound( spec4d, DimX, DimY ) );
+    QVERIFY( !SpinMatcher::areDimsCovalentlyBound( spec4d, DimX, DimZ ) );
+    QVERIFY( !SpinMatcher::areDimsCovalentlyBound( spec4d, DimX, DimW ) );
+
+    const SpinMatcher::PairResult propPairs = pro->getMatcher()->findMatchingSpinPairs(
+        sb, spec4d, DimW, 34.036, DimZ, 1.897 );
+    QCOMPARE( int( propPairs.size() ), 4 );
+
+    // Rank #1 MUST be VAL 5: CB (id=73, 34.230 ppm) / HB (id=64, 1.920 ppm)
+    QCOMPARE( int( propPairs[ 0 ].d_first->getId() ), 73 );
+    QCOMPARE( int( propPairs[ 0 ].d_second->getId() ), 64 );
+    QVERIFY( propPairs[ 0 ].d_fit > 0.56f && propPairs[ 0 ].d_fit < 0.59f );
+
+    // Rank #2 MUST be LYS 33: CB (id=441, 34.170 ppm) / HB2 (id=431, 1.855 ppm)
+    QCOMPARE( int( propPairs[ 1 ].d_first->getId() ), 441 );
+    QCOMPARE( int( propPairs[ 1 ].d_second->getId() ), 431 );
+    QVERIFY( propPairs[ 1 ].d_fit > 0.37f && propPairs[ 1 ].d_fit < 0.39f );
+
+    // Ranks #3 and #4 are LYS 48: CB (id=638, 34.530 ppm) / HB2 (628) & HB3 (629)
+    // Unbonded K48 HD2/HD3, I23 CB/HG12, Q62 HB2, E18 CG MUST all be excluded!
+    QCOMPARE( int( propPairs[ 2 ].d_first->getId() ), 638 );
+    QCOMPARE( int( propPairs[ 2 ].d_second->getId() ), 628 );
+    QCOMPARE( int( propPairs[ 3 ].d_first->getId() ), 638 );
+    QCOMPARE( int( propPairs[ 3 ].d_second->getId() ), 629 );
+    for( int i = 0; i < int( propPairs.size() ); ++i )
+    {
+        QCOMPARE( propPairs[ i ].d_first->getSystem(), propPairs[ i ].d_second->getSystem() );
+        if( i + 1 < int( propPairs.size() ) )
+            QVERIFY( propPairs[ i ].d_fit >= propPairs[ i + 1 ].d_fit );
+    }
+
+    // Linking H I13 <-> HB V5 (#1 proposed bonded pair) immediately creates visible Ortho 4D point (CB V5, HB V5, H I13, N I13)!
+    sb->link( h13, propPairs[ 0 ].d_second );
+    orthoPts = collectVisible( orthoGrid.getPointView()->getModel(), false );
+    QVERIFY( containsPoint4D( orthoPts, sb->getSpin( 73 ), sb->getSpin( 64 ), h13, n13 ) );
+
     const QString renderOut = qEnvironmentVariable( "CARA_TEST_RENDER_PNG" );
     if( !renderOut.isEmpty() )
     {
@@ -875,5 +927,229 @@ void TestSpinLinksND::testRealUbiquitin4dProject()
     }
 }
 
-QTEST_MAIN( TestSpinLinksND )
+void TestSpinLinksND::testBondedPairMatchingAndUnifiedDialog()
+{
+    Root::Ref<Repository> rep = new Repository();
+    populateStandardResidueLibrary( rep );
+
+    Root::Ref<SpectrumType> st4d = new SpectrumType( "4D NC-NOESY", 4 );
+    st4d->setColor( 0, AtomType::H1 );  st4d->setName( 0, "HN" );
+    st4d->setColor( 1, AtomType::N15 ); st4d->setName( 1, "NH" );
+    st4d->setColor( 2, AtomType::H1 );  st4d->setName( 2, "HC" );
+    st4d->setColor( 3, AtomType::C13 ); st4d->setName( 3, "C" );
+    SpectrumType::Procedure proc;
+    proc.push_back( makeStep( AtomType::N15, 0, 1, "NH" ) );
+    proc.push_back( makeStep( AtomType::H1, 1, 0, "HN" ) );
+    proc.push_back( makeStep( AtomType::H1, -1, 2, "HC" ) );
+    proc.push_back( makeStep( AtomType::C13, 1, 3, "C" ) );
+    QVERIFY( st4d->setProc( proc ) );
+    rep->addSpectrumType( st4d );
+
+    Root::Ref<Project> pro = new Project( rep, "propose_test" );
+    rep->addProject( pro );
+    pro->getMatcher()->setTol( AtomType::C13, 0.50 );
+    pro->getMatcher()->setTol( AtomType::H1, 0.05 );
+
+    Sequence* seq = pro->getSequence();
+    Residue* rVal = new Residue( 5, rep->findResidueType( "VAL" ), 5 );
+    Residue* rIle = new Residue( 23, rep->findResidueType( "ILE" ), 23 );
+    seq->addResidue( rVal );
+    seq->addResidue( rIle );
+
+    SpinBase* sb = pro->getSpins();
+    SpinSystem* sysVal = sb->addSystem( 5 );
+    SpinSystem* sysIle = sb->addSystem( 23 );
+    SpinSystem* sysUnk = sb->addSystem( 99 ); // unassigned system
+    sb->assignSystem( sysVal, rVal );
+    sb->assignSystem( sysIle, rIle );
+
+    // VAL 5: bonded CB/HB near (34.04, 1.90)
+    Spin* cbVal = addSysSpin( sb, sysVal, AtomType::C13, 34.10, "CB" );
+    Spin* hbVal = addSysSpin( sb, sysVal, AtomType::H1, 1.905, "HB" );
+
+    // ILE 23: CB at 34.05 and HG12 at 1.900 -> SAME system, both near target, NOT 1-bond connected!
+    addSysSpin( sb, sysIle, AtomType::C13, 34.05, "CB" );
+    addSysSpin( sb, sysIle, AtomType::H1, 1.900, "HG12" );
+    // ILE 23: BMRB methyl variant HD11 bonded to CD1 near (14.36, 0.734)
+    Spin* cd1Ile = addSysSpin( sb, sysIle, AtomType::C13, 14.36, "CD1" );
+    Spin* hd11Ile = addSysSpin( sb, sysIle, AtomType::H1, 0.734, "HD11" );
+
+    // Unassigned system #99: unlabeled (?) pair near (34.04, 1.90) -> allowed during de novo assignment
+    Spin* uC = addSysSpin( sb, sysUnk, AtomType::C13, 34.40, 0 );
+    Spin* uH = addSysSpin( sb, sysUnk, AtomType::H1, 1.935, 0 );
+
+    SpectrumPeer* spec4d = addDummySpec( pro, st4d, "4D nC-NOESY",
+        { { 10.0, 6.0 }, { 135.0, 100.0 }, { 4.0, -1.0 }, { 40.0, 5.0 } } );
+
+    // 1) Query at (34.04, 1.90): ILE 23 (CB + HG12) MUST be filtered out; VAL 5 (CB/HB) #1, sysUnk (?/?) #2!
+    const SpinMatcher::PairResult hits = pro->getMatcher()->findMatchingSpinPairs(
+        sb, spec4d, DimW, 34.04, DimZ, 1.90 );
+    QCOMPARE( int( hits.size() ), 2 );
+    QCOMPARE( hits[ 0 ].d_first, cbVal );
+    QCOMPARE( hits[ 0 ].d_second, hbVal );
+    QCOMPARE( hits[ 1 ].d_first, uC );
+    QCOMPARE( hits[ 1 ].d_second, uH );
+    QVERIFY( hits[ 0 ].d_fit > hits[ 1 ].d_fit );
+
+    // 2) Query at (14.35, 0.73): BMRB methyl tag HD11 resolves to HD1 and pairs with CD1!
+    const SpinMatcher::PairResult methylHits = pro->getMatcher()->findMatchingSpinPairs(
+        sb, spec4d, DimW, 14.35, DimZ, 0.73 );
+    QCOMPARE( int( methylHits.size() ), 1 );
+    QCOMPARE( methylHits[ 0 ].d_first, cd1Ile );
+    QCOMPARE( methylHits[ 0 ].d_second, hd11Ile );
+
+    // 3) Exercise unified Dlg::selectSpinPair modal dialog end-to-end:
+    GenericScope* scope = new GenericScope();
+    scope->show();
+    int observedCols = 0;
+    int observedRows = 0;
+    bool dialogHadNullTransientParent = false;
+    QTimer::singleShot( 0, [ & ]() {
+        QDialog* activeDlg = qobject_cast<QDialog*>( QApplication::activeModalWidget() );
+        if( activeDlg )
+        {
+            dialogHadNullTransientParent = ( activeDlg->windowHandle() != 0 &&
+                                             activeDlg->windowHandle()->transientParent() == 0 );
+            Gui::ListView* lv = activeDlg->findChild<Gui::ListView*>();
+            if( lv )
+            {
+                observedCols = lv->columns();
+                observedRows = lv->count();
+            }
+            activeDlg->accept();
+        }
+    } );
+    const Dlg::SpinTuple chosen = Dlg::selectSpinPair( scope, hits, spec4d, DimW, DimZ, "Select Matching Spins" );
+    QCOMPARE( observedCols, 6 );
+    QCOMPARE( observedRows, 2 );
+    QVERIFY( dialogHadNullTransientParent );
+    QCOMPARE( int( chosen.size() ), 2 );
+    QCOMPARE( chosen[ DimX ], cbVal );
+    QCOMPARE( chosen[ DimY ], hbVal );
+
+    // 4) Regression test for Dlg::selectSpinQuadruple 4th spin (lb4, not lb3!)
+    Dlg::SpinRanking r1( 1 ), r2( 1 ), r3( 1 ), r4( 1 );
+    r1[ 0 ] = std::make_pair( hbVal, 0.9f );
+    r2[ 0 ] = std::make_pair( cbVal, 0.9f );
+    r3[ 0 ] = std::make_pair( hd11Ile, 0.8f );
+    r4[ 0 ] = std::make_pair( cd1Ile, 0.7f );
+    QTimer::singleShot( 0, []() {
+        QDialog* activeDlg = qobject_cast<QDialog*>( QApplication::activeModalWidget() );
+        if( activeDlg )
+        {
+            const QList<Gui::ListView*> lvs = activeDlg->findChildren<Gui::ListView*>();
+            for( Gui::ListView* lv : lvs )
+            {
+                if( lv->count() > 0 )
+                    lv->child( 0 )->setSelected( true );
+            }
+            activeDlg->accept();
+        }
+    } );
+    const Dlg::SpinTuple quad = Dlg::selectSpinQuadruple( scope, r1, r2, r3, r4, "Select 4D" );
+    QCOMPARE( int( quad.size() ), 4 );
+    QCOMPARE( quad[ DimX ], hbVal );
+    QCOMPARE( quad[ DimY ], cbVal );
+    QCOMPARE( quad[ DimZ ], hd11Ile );
+    QCOMPARE( quad[ DimW ], cd1Ile );
+
+    scope->close();
+}
+
+void TestSpinLinksND::testWindowNormalGeometryAndUnmaximize()
+{
+    const QRect norm = Root::Application::defaultNormalGeometry();
+    QScreen* scr = QGuiApplication::primaryScreen();
+    if( scr )
+    {
+        const QRect avail = scr->availableGeometry();
+        if( avail.width() >= 240 && avail.height() >= 200 )
+        {
+            QVERIFY( norm.width() < avail.width() );
+            QVERIFY( norm.height() < avail.height() );
+            QVERIFY( norm.width() >= ( avail.width() * 4 ) / 5 );
+            QVERIFY( norm.height() >= ( avail.height() * 4 ) / 5 );
+            QVERIFY( norm.left() > avail.left() );
+            QVERIFY( norm.right() < avail.right() );
+            QVERIFY( norm.top() > avail.top() );
+            QVERIFY( norm.bottom() < avail.bottom() );
+        }
+    }
+
+    // 1) GenericScope (FourDScope3 base class): verify initial normal geometry & restore from maximized
+    GenericScope* scope = new GenericScope();
+    QCOMPARE( scope->geometry().size(), norm.size() );
+    scope->showMaximized();
+    QTest::qWait( 20 );
+
+    // Simulate compositor/window-system unmaximize transition that shrank the window:
+    // (Note: Qt's 'offscreen' QPA plugin does not track QPlatformWindow::setWindowState,
+    // so send QWindowStateChangeEvent(WindowMaximized) with windowState() == WindowNoState
+    // after calling setWindowState(WindowNoState) to test both real WMs and offscreen CI.)
+    scope->resize( 640, 440 );
+    scope->setWindowState( Qt::WindowNoState );
+    if( !( scope->windowState() & Qt::WindowMaximized ) && scope->size() != norm.size() )
+    {
+        QWindowStateChangeEvent ev( Qt::WindowMaximized );
+        QApplication::sendEvent( scope, &ev );
+    }
+    QTest::qWait( 20 );
+    QCOMPARE( scope->size(), norm.size() );
+    scope->close();
+
+    // 2) Lexi::MainWindow (AidaCentral & PolyScope3 base class)
+    QPointer<Lexi::MainWindow> mw = new Lexi::MainWindow( 0, true, true, true );
+    QCOMPARE( mw->getQt()->geometry().size(), norm.size() );
+    mw->getQt()->showMaximized();
+    QTest::qWait( 20 );
+    mw->getQt()->resize( 640, 440 );
+    mw->getQt()->setWindowState( Qt::WindowNoState );
+    if( !( mw->getQt()->windowState() & Qt::WindowMaximized ) && mw->getQt()->size() != norm.size() )
+    {
+        QWindowStateChangeEvent ev( Qt::WindowMaximized );
+        QApplication::sendEvent( mw->getQt(), &ev );
+    }
+    QTest::qWait( 20 );
+    QCOMPARE( mw->getQt()->size(), norm.size() );
+    mw->getQt()->close();
+    QCoreApplication::sendPostedEvents( 0, QEvent::DeferredDelete );
+}
+
+void TestSpinLinksND::testMovableDialogsAndPopups()
+{
+    GenericScope* scope = new GenericScope();
+    scope->show();
+    QTest::qWait( 10 );
+    QVERIFY( scope->windowHandle() != 0 );
+
+    // 1) ContourParamDlg (and any QDialog with parent != nullptr) must detach transientParent so Mutter allows dragging
+    ContourParamDlg contourDlg( scope );
+    QComboBox* combo = new QComboBox( &contourDlg );
+    combo->addItem( "Option A" );
+    combo->addItem( "Option B" );
+    contourDlg.show();
+    QTest::qWait( 10 );
+
+    QVERIFY( contourDlg.windowHandle() != 0 );
+    QCOMPARE( contourDlg.windowHandle()->transientParent(), static_cast<QWindow*>( 0 ) );
+
+    // Even if Qt internals attempt to re-assign transientParent, the signal guard keeps it detached:
+    contourDlg.windowHandle()->setTransientParent( scope->windowHandle() );
+    QCOMPARE( contourDlg.windowHandle()->transientParent(), static_cast<QWindow*>( 0 ) );
+
+    // Meanwhile QComboBox popup is a Qt::Popup (NOT QDialog), so its popup window type is preserved
+    combo->showPopup();
+    QTest::qWait( 10 );
+    combo->hidePopup();
+
+    contourDlg.close();
+    scope->close();
+}
+
+int main( int argc, char** argv )
+{
+    Root::Application app( argc, argv );
+    TestSpinLinksND tc;
+    return QTest::qExec( &tc, argc, argv );
+}
 #include "test_spin_links_nd.moc"

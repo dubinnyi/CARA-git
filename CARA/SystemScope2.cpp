@@ -379,7 +379,7 @@ SystemScope2::SystemScope2(Root::Agent* a,Project* pro,Spectrum* spec):
 	buildPopups();
 
 	// splitH->setResizeMode( vbox, QSplitter::FollowSizeHint );
-	getQt()->resize( 600, 400 ); // RISK
+	Root::Application::initMainWindowGeometry( getQt() );
 	getQt()->showMaximized();
 
 	QList<int> s;

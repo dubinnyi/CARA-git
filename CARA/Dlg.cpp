@@ -1492,6 +1492,7 @@ static Gui::ListView* createList( QDialog* parent, const Dlg::SpinRanking & spin
 	Dlg::SpinRanking::const_iterator p;
 	for( p = spins.begin(); p != spins.end(); ++p )
 		new Dlg::SpinItem( lb, (*p).first, (*p).second );
+	lb->commit();
     lb->resizeAllColumnsToContents();
 	return lb;
 }
@@ -1537,7 +1538,7 @@ Dlg::SpinTuple Dlg::selectSpinPair( QWidget* parent, const SpinRanking& lhs,
 	// dlg.resize( 400, 400 );
 
 	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
-	QHBoxLayout* hbox = new QHBoxLayout(&dlg);
+	QHBoxLayout* hbox = new QHBoxLayout();
 	QHBoxLayout* buttons = new QHBoxLayout();
 
 	Gui::ListView* lb1 = createList( &dlg, lhs );
@@ -1573,6 +1574,175 @@ Dlg::SpinTuple Dlg::selectSpinPair( QWidget* parent, const SpinRanking& lhs,
 		return SpinTuple();
 }
 
+namespace
+{
+	struct _BondedSpinPairItem : public Gui::ListViewItem
+	{
+		Root::ExRef<Spin> d_first;
+		Root::ExRef<Spin> d_second;
+		Spectrum* d_spec;
+		float d_fit;
+
+		_BondedSpinPairItem( Gui::ListView* parent, const SpinMatcher::SpinPairHit& hit, Spectrum* spec ):
+			Gui::ListViewItem( parent ), d_first( hit.d_first ), d_second( hit.d_second ),
+			d_spec( spec ), d_fit( hit.d_fit ) {}
+
+		static QString formatSpinLabel( Spin* s )
+		{
+			char buf[ 64 ];
+			buf[ 0 ] = 0;
+			if( s == 0 )
+				return QString();
+			if( s->getLabel().isNull() )
+				::snprintf( buf, sizeof( buf ), "? %d", s->getId() );
+			else
+				s->getLabel().format( buf, sizeof( buf ) );
+			return QString::fromLatin1( buf );
+		}
+
+		static QString formatSpinKey( Spin* s )
+		{
+			char buf[ 64 ];
+			buf[ 0 ] = 0;
+			if( s == 0 )
+				return QString();
+			if( s->getLabel().isNull() )
+				::snprintf( buf, sizeof( buf ), "_%08d", s->getId() );
+			else
+				s->getLabel().format( buf, sizeof( buf ) );
+			return QString::fromLatin1( buf );
+		}
+
+		QString text( int col ) const
+		{
+			char buf[ 64 ];
+			buf[ 0 ] = 0;
+			switch( col )
+			{
+			case 0:
+				::snprintf( buf, sizeof( buf ), "%.2f", d_fit );
+				return QString::fromLatin1( buf );
+			case 1:
+				if( d_first && d_first->getSystem() )
+					d_first->getSystem()->formatLabel( buf, sizeof( buf ) );
+				return QString::fromLatin1( buf );
+			case 2:
+				return formatSpinLabel( d_first );
+			case 3:
+				if( d_first )
+					::snprintf( buf, sizeof( buf ), "%.3f", d_first->getShift( d_spec ) );
+				return QString::fromLatin1( buf );
+			case 4:
+				return formatSpinLabel( d_second );
+			case 5:
+				if( d_second )
+					::snprintf( buf, sizeof( buf ), "%.3f", d_second->getShift( d_spec ) );
+				return QString::fromLatin1( buf );
+			}
+			return QString();
+		}
+
+		QString key( int col, bool ) const
+		{
+			char buf[ 64 ];
+			buf[ 0 ] = 0;
+			switch( col )
+			{
+			case 0:
+				::snprintf( buf, sizeof( buf ), "%08.6f", d_fit );
+				return QString::fromLatin1( buf );
+			case 1:
+				if( d_first && d_first->getSystem() )
+				{
+					if( d_first->getSystem()->getAssig() != 0 )
+						::snprintf( buf, sizeof( buf ), "_%08d", d_first->getSystem()->getAssig()->getId() );
+					else
+						::snprintf( buf, sizeof( buf ), "%08d", d_first->getSystem()->getId() );
+				}
+				return QString::fromLatin1( buf );
+			case 2:
+				return formatSpinKey( d_first );
+			case 3:
+				if( d_first )
+					::snprintf( buf, sizeof( buf ), "%08.3f", d_first->getShift( d_spec ) );
+				return QString::fromLatin1( buf );
+			case 4:
+				return formatSpinKey( d_second );
+			case 5:
+				if( d_second )
+					::snprintf( buf, sizeof( buf ), "%08.3f", d_second->getShift( d_spec ) );
+				return QString::fromLatin1( buf );
+			}
+			return QString();
+		}
+	};
+}
+
+Dlg::SpinTuple Dlg::selectSpinPair( QWidget* parent, const SpinMatcher::PairResult& pairs,
+							   Spectrum* spec, Dimension d1, Dimension d2, const char* title )
+{
+	QDialog dlg( parent );
+	dlg.setModal( true );
+	dlg.setWindowTitle( title );
+	dlg.resize( 520, 340 );
+
+	QVBoxLayout* top = new QVBoxLayout( &dlg );
+	top->setContentsMargins( 10, 10, 10, 10 );
+	QHBoxLayout* buttons = new QHBoxLayout();
+
+	const QString n1 = ( spec && d1 >= 0 && d1 < spec->getDimCount() ) ?
+		QString::fromLatin1( spec->getDimName( d1 ) ) : QString::fromLatin1( "X" );
+	const QString n2 = ( spec && d2 >= 0 && d2 < spec->getDimCount() ) ?
+		QString::fromLatin1( spec->getDimName( d2 ) ) : QString::fromLatin1( "Y" );
+
+	Gui::ListView* lb = new Gui::ListView( &dlg );
+	lb->setAllColumnsShowFocus( true );
+	lb->setShowSortIndicator( true );
+	lb->setRootIsDecorated( false );
+	lb->addColumn( "Fit" );
+	lb->addColumn( "Sys." );
+	lb->addColumn( QString( "Spin (%1)" ).arg( n1 ) );
+	lb->addColumn( QString( "Shift (%1)" ).arg( n1 ) );
+	lb->addColumn( QString( "Spin (%1)" ).arg( n2 ) );
+	lb->addColumn( QString( "Shift (%1)" ).arg( n2 ) );
+
+	for( int i = 0; i < int( pairs.size() ); ++i )
+		new _BondedSpinPairItem( lb, pairs[ i ], spec );
+	lb->commit();
+	lb->setSorting( 0, false );
+	lb->resizeAllColumnsToContents();
+	if( lb->count() > 0 )
+	{
+		lb->child( 0 )->setSelected( true );
+		lb->child( 0 )->setCurrent();
+	}
+
+	top->addWidget( lb );
+	QObject::connect( lb, SIGNAL( doubleClicked( Gui::ListViewItem* ) ), &dlg, SLOT( accept() ) );
+	QObject::connect( lb, SIGNAL( returnPressed( Gui::ListViewItem* ) ), &dlg, SLOT( accept() ) );
+
+	QPushButton* ok = new QPushButton( "&OK", &dlg );
+	QObject::connect( ok, SIGNAL( clicked() ), &dlg, SLOT( accept() ) );
+	buttons->addWidget( ok );
+	ok->setDefault( true );
+
+	QPushButton* cancel = new QPushButton( "&Cancel", &dlg );
+	QObject::connect( cancel, SIGNAL( clicked() ), &dlg, SLOT( reject() ) );
+	buttons->addWidget( cancel );
+
+	top->addLayout( buttons );
+
+	if( dlg.exec() == QDialog::Accepted && lb->selectedItem() )
+	{
+		_BondedSpinPairItem* item = static_cast<_BondedSpinPairItem*>( lb->selectedItem() );
+		SpinTuple res( 2 );
+		res[ DimX ] = item->d_first;
+		res[ DimY ] = item->d_second;
+		return res;
+	}
+	return SpinTuple();
+}
+
 Dlg::SpinTuple Dlg::selectSpinTriple( QWidget* parent, const SpinRanking& l1, 
 								 const SpinRanking& l2, const SpinRanking& l3, const char* title )
 {
@@ -1581,7 +1751,7 @@ Dlg::SpinTuple Dlg::selectSpinTriple( QWidget* parent, const SpinRanking& l1,
 	// dlg.resize( 600, 400 );
 
 	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
-	QHBoxLayout* hbox = new QHBoxLayout(&dlg);
+	QHBoxLayout* hbox = new QHBoxLayout();
 	QHBoxLayout* buttons = new QHBoxLayout();
 
 	Gui::ListView* lb1 = createList( &dlg, l1 );
@@ -1631,7 +1801,7 @@ Dlg::SpinTuple Dlg::selectSpinQuadruple( QWidget* parent, const SpinRanking& l1,
 	// dlg.resize( 600, 400 );
 
 	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
-	QHBoxLayout* hbox = new QHBoxLayout(&dlg);
+	QHBoxLayout* hbox = new QHBoxLayout();
 	QHBoxLayout* buttons = new QHBoxLayout();
 
 	Gui::ListView* lb1 = createList( &dlg, l1 );
@@ -1671,7 +1841,7 @@ Dlg::SpinTuple Dlg::selectSpinQuadruple( QWidget* parent, const SpinRanking& l1,
 		res[ DimX ] = ((SpinItem*)lb1->selectedItem())->getSpin();
 		res[ DimY ] = ((SpinItem*)lb2->selectedItem())->getSpin();
 		res[ DimZ ] = ((SpinItem*)lb3->selectedItem())->getSpin();
-        res[ DimW ] = ((SpinItem*)lb3->selectedItem())->getSpin();
+        res[ DimW ] = ((SpinItem*)lb4->selectedItem())->getSpin();
 		return res;
 	}else
 		return SpinTuple();

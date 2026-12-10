@@ -166,6 +166,7 @@ bool MainWindow::closeIfPossible()
 MainWindow::Imp::Imp( MainWindow* parent, bool showStatus, bool autoexit )
 {
 	d_that = parent;
+	Root::Application::initMainWindowGeometry( this );
 
 	if( showStatus )
 		statusBar()->showMessage( "" );

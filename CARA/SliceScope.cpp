@@ -106,7 +106,7 @@ SliceScope::SliceScope(Root::Agent * a, Spectrum* s, Project* pro, PeakList* pl 
 	d_widget->setFocusGlyph( redir );
 
 	buildMenus();
-	getQt()->resize( 600, 400 ); // RISK
+	Root::Application::initMainWindowGeometry( getQt() );
 	getQt()->show();
 	buildViews();
 	d_agent->setSpec( 0, s, true );

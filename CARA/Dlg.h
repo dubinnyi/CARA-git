@@ -24,6 +24,7 @@
 #include <Spec/SpinLabel.h>
 #include <Spec/ResidueType.h>
 #include <Spec/SpinSpace.h>
+#include <Spec/SpinMatcher.h>
 #include <SpecView/IntensityView.h>
 #include <Gui/ListView.h>
 #include <QDialog>
@@ -61,6 +62,8 @@ namespace Spec
 		static Spin* selectSpin( QWidget*, const SpinRanking&, const char* title );
 		static SpinTuple selectSpinPair( QWidget*, const SpinRanking&, const SpinRanking&, 
 			const char* title );
+		static SpinTuple selectSpinPair( QWidget*, const SpinMatcher::PairResult&,
+			Spectrum*, Dimension d1, Dimension d2, const char* title );
 		static SpinTuple selectSpinTriple( QWidget*, const SpinRanking&, const SpinRanking&, 
 			const SpinRanking&,	const char* title );
         static SpinTuple selectSpinQuadruple( QWidget*, const SpinRanking&, const SpinRanking&,

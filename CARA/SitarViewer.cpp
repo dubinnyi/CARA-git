@@ -1,3 +1,4 @@
+#include <Root/Application.h>
 /*
  * Copyright 2000-2015 Rochus Keller <mailto:rkeller@nmr.ch>
  *
@@ -250,7 +251,7 @@ SitarViewer::SitarViewer(Root::Agent * a, Spectrum* s):
 	d_widget->setFocusGlyph( redir );
 
 	buildMenus();
-	getQt()->resize( 600, 400 ); // RISK
+	Root::Application::initMainWindowGeometry( getQt() );
 	getQt()->showMaximized();
 	updateCaption();
 	buildViews();

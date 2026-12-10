@@ -324,7 +324,9 @@ void ListView::setSelected ( ListViewItem * item, bool selected )
 {
     d_mdl->handleInserts(); // Zuerst aufrufen, da item ev. noch in der Queue ist.
     QModelIndex i = d_mdl->index( item );
-    selectionModel()->select( i, (selected)?QItemSelectionModel::Select:QItemSelectionModel::Deselect );
+    selectionModel()->select( i, ((selected)?QItemSelectionModel::Select:QItemSelectionModel::Deselect) | QItemSelectionModel::Rows );
+    if( selected && i.isValid() )
+        setCurrentIndex( i );
     // verursacht "Can't select indexes from different model or with different parents" in qitemselectionmodel.cpp
 }
 
