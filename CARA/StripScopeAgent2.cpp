@@ -1980,6 +1980,8 @@ void StripScopeAgent2::handleShowGhosts(Action & a)
 void StripScopeAgent2::handleProposeSpin(Action & a)
 {
 	ACTION_ENABLED_IF( a, d_curLane != -1 && d_spec->isNoesy( DimY ) );
+	if( !Dlg::ensureSpinLinksVisible( MW, d_src3D, d_src3DHold, "Propose Spin" ) )
+		return;
 
 	Spin* orig = 0;
 	if( d_spec->isNoesy( DimX, DimY ) )
@@ -1991,6 +1993,7 @@ void StripScopeAgent2::handleProposeSpin(Action & a)
 		d_spec,	"Select Possible Partner" );
 	dlg.setAnchor( DimX, d_strips[ d_curLane ].d_tuple[ DimX ] );
 	dlg.setAnchor( DimZ, d_strips[ d_curLane ].d_tuple[ DimY ] );
+	dlg.setLinkSpin( orig );
 	if( !dlg.exec() || dlg.getSpin() == 0 )
 		return;
 

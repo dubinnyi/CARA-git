@@ -43,6 +43,7 @@ namespace Gui
 		int columnCount() const;
 		ListViewItem* child( int i ) const;
         void commit();
+        void notifyDataChanged();
 
 		void setSelected ( ListViewItem * item, bool selected );
 		void selectAll( bool select );
@@ -116,6 +117,7 @@ namespace Gui
         virtual QVariant background( int col ) const { return QVariant(); }
         virtual QVariant foreground( int col ) const { return QVariant(); }
         virtual QVariant font( int col ) const { return QVariant(); }
+        virtual bool isSelectable() const { return true; }
 		void changed( int col );
 
 		ListView * listView () const;

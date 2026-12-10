@@ -3580,10 +3580,13 @@ void PolyScope3::handleProposeHori()
 
 	Spin* ref = tuple[ DimY ];
     ENABLED_IF( !d_show3DPlane && ref->getSystem() && d_spec2D->hasNoesy() );
+    if( !Dlg::ensureSpinLinksVisible( getQt(), d_src2D, 0, "Propose Horizontal Extension" ) )
+        return;
 
     ProposeSpinDlg dlg( getQt(), d_pro, d_spec2D->getColor( DimX ), d_cursor[ DimX ],
 		d_spec2D, "Select Horizontal Partner" );
 	dlg.setAnchor( DimY, ref );
+	dlg.setLinkSpin( ref );
 	if( !dlg.exec() || dlg.getSpin() == 0 )
 		return;
 
@@ -3610,10 +3613,13 @@ void PolyScope3::handleProposeVerti()
 
 	Spin* ref = tuple[ DimX ];
     ENABLED_IF( !d_show3DPlane && ref->getSystem() && d_spec2D->hasNoesy()  );
+    if( !Dlg::ensureSpinLinksVisible( getQt(), d_src2D, 0, "Propose Vertical Extension" ) )
+        return;
 
     ProposeSpinDlg dlg( getQt(), d_pro, d_spec2D->getColor( DimY ), d_cursor[ DimY ],
 		d_spec2D, "Select Vertical Partner" );
 	dlg.setAnchor( DimX, ref );
+	dlg.setLinkSpin( ref );
 	if( !dlg.exec() || dlg.getSpin() == 0 )
 		return;
 
@@ -3638,6 +3644,8 @@ void PolyScope3::handleProposePeak()
 	Dlg::SpinTuple res;
 	if( d_show3DPlane && d_spec3D )
 	{
+		if( !Dlg::ensureSpinLinksVisible( getQt(), d_src3D, 0, "Propose Spins" ) )
+			return;
 		Dlg::SpinRanking l1 = d_pro->getMatcher()->findMatchingSpins( d_pro->getSpins(),
 			d_spec3D->getColor( DimX ), d_cursor[ DimX ], d_spec3D );
 		Dlg::SpinRanking l2 = d_pro->getMatcher()->findMatchingSpins( d_pro->getSpins(),
@@ -3645,7 +3653,7 @@ void PolyScope3::handleProposePeak()
 		Dlg::SpinRanking l3 = d_pro->getMatcher()->findMatchingSpins( d_pro->getSpins(),
 			d_spec3D->getColor( DimZ ), d_cursor[ DimZ ], d_spec3D );
         res = Dlg::selectSpinTriple( getQt(),
-			l1, l2, l3, "Select Matching Spins" );
+			l1, l2, l3, "Select Matching Spins", d_spec3D );
 		if( res.empty() )
 			return;
 
@@ -3659,12 +3667,14 @@ void PolyScope3::handleProposePeak()
 			cmd->add( new LinkSpinCmd( d_pro->getSpins(), res[DimY], res[DimZ] ) ); 
 	}else
 	{
+		if( !Dlg::ensureSpinLinksVisible( getQt(), d_src2D, 0, "Propose Spins" ) )
+			return;
 		Dlg::SpinRanking l1 = d_pro->getMatcher()->findMatchingSpins( d_pro->getSpins(),
 			d_spec2D->getColor( DimX ), d_cursor[ DimX ], d_spec2D );
 		Dlg::SpinRanking l2 = d_pro->getMatcher()->findMatchingSpins( d_pro->getSpins(),
 			d_spec2D->getColor( DimY ), d_cursor[ DimY ], d_spec2D );
         res = Dlg::selectSpinPair( getQt(),
-			l1, l2, "Select Matching Spins" );
+			l1, l2, "Select Matching Spins", d_spec2D );
 		if( res.empty() )
 			return;
 		if( res[DimX]->findLink( res[DimY] ) == 0 ) // Ref == target zul�sig wegen Diagonaler
@@ -4090,6 +4100,8 @@ void PolyScope3::handleProposeSpin()
 {
     ENABLED_IF( !d_spec3D.isNull() && !d_cur.isZero() &&
 		d_spec3D->isNoesy( DimZ ) );
+    if( !Dlg::ensureSpinLinksVisible( getQt(), d_src3D, 0, "Propose Spin" ) )
+        return;
 
 	Spin* orig = 0;
 	if( d_spec3D->isNoesy( DimX, DimZ ) )
@@ -4101,6 +4113,7 @@ void PolyScope3::handleProposeSpin()
 		d_spec3D, "Select Vertical Partner" );
 	dlg.setAnchor( DimX, d_cur[ DimX ] );
 	dlg.setAnchor( DimZ, d_cur[ DimY ] );
+	dlg.setLinkSpin( orig );
 	if( !dlg.exec() || dlg.getSpin() == 0 )
 		return;
 

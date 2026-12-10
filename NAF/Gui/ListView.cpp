@@ -40,7 +40,15 @@ namespace Gui
         }
         ~_ListViewModel()
         {
-            clear();
+            foreach( ListViewItem* i, d_items )
+                delete i;
+            d_items.clear();
+            foreach( ListViewItem* i, d_inserts )
+                delete i;
+            d_inserts.clear();
+            foreach( ListViewItem* i, d_deletes )
+                delete i;
+            d_deletes.clear();
         }
         void clear()
         {
@@ -132,6 +140,9 @@ namespace Gui
         }
         Qt::ItemFlags flags(const QModelIndex &index) const
         {
+            ListViewItem* i = getItem( index );
+            if( i != 0 && !i->isSelectable() )
+                return Qt::ItemIsEnabled;
             return Qt::ItemIsEnabled | Qt::ItemIsSelectable;
         }
         ListViewItem* getItem( const QModelIndex & i ) const
@@ -315,6 +326,18 @@ void ListView::commit()
     d_mdl->handleInserts();
 }
 
+void ListView::notifyDataChanged()
+{
+    d_mdl->handleInserts();
+    if( d_mdl->d_items.isEmpty() || d_mdl->d_headers.isEmpty() )
+        return;
+    const QModelIndex topLeft = d_mdl->createIndex( 0, 0, d_mdl->d_items.first() );
+    const QModelIndex bottomRight = d_mdl->createIndex(
+        d_mdl->d_items.size() - 1, d_mdl->d_headers.size() - 1, d_mdl->d_items.last() );
+    emit d_mdl->dataChanged( topLeft, bottomRight );
+    viewport()->update();
+}
+
 void ListView::setTreeStepSize( int i )
 {
     setIndentation( i );
@@ -323,6 +346,8 @@ void ListView::setTreeStepSize( int i )
 void ListView::setSelected ( ListViewItem * item, bool selected )
 {
     d_mdl->handleInserts(); // Zuerst aufrufen, da item ev. noch in der Queue ist.
+    if( selected && item != 0 && !item->isSelectable() )
+        return;
     QModelIndex i = d_mdl->index( item );
     selectionModel()->select( i, ((selected)?QItemSelectionModel::Select:QItemSelectionModel::Deselect) | QItemSelectionModel::Rows );
     if( selected && i.isValid() )
@@ -457,7 +482,7 @@ void ListView::mousePressEvent ( QMouseEvent * event )
 void ListView::keyPressEvent ( QKeyEvent * event )
 {
     if( ( event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter ) &&
-        event->modifiers() == Qt::NoModifier && currentItem() )
+        event->modifiers() == Qt::NoModifier && currentItem() && currentItem()->isSelectable() )
     {
         emit returnPressed( currentItem() );
         event->accept();
@@ -467,12 +492,24 @@ void ListView::keyPressEvent ( QKeyEvent * event )
 
 void ListView::mouseDoubleClickEvent( QMouseEvent * event )
 {
-    if( event->button() == Qt::LeftButton && event->modifiers() == Qt::NoModifier && currentItem() )
+    if( event->button() == Qt::LeftButton && event->modifiers() == Qt::NoModifier )
     {
-        emit doubleClicked( currentItem() );
-        event->accept();
-    }else
-        QTreeView::mouseDoubleClickEvent( event );
+        ListViewItem* item = indexToItem( indexAt( event->pos() ) );
+        if( item == 0 )
+            item = currentItem();
+        if( item != 0 && !item->isSelectable() )
+        {
+            event->accept();
+            return;
+        }
+        if( item != 0 )
+        {
+            emit doubleClicked( item );
+            event->accept();
+            return;
+        }
+    }
+    QTreeView::mouseDoubleClickEvent( event );
 }
 
 ListViewItem::ListViewItem( ListView* v )

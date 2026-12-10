@@ -981,6 +981,8 @@ if(CARA_BUILD_TESTS)
         tests/test_spin_links_nd.cpp
         CARA/Dlg.h
         CARA/Dlg.cpp
+        CARA/ProposeSpinDlg.h
+        CARA/ProposeSpinDlg.cpp
         $<TARGET_OBJECTS:cara_thirdparty>
         $<TARGET_OBJECTS:naf_core>
         $<TARGET_OBJECTS:naf_gui>

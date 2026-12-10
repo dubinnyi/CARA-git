@@ -17,6 +17,8 @@
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <Gui/ListView.h>
+#include <QCheckBox>
+#include <QItemSelectionModel>
 #include <QPushButton>
 #include <QComboBox>
 #include <QMessageBox>
@@ -78,7 +80,7 @@ struct LuaProposeSpinDlg
 	{
 		ProposeSpinDlg* obj = QtObject<ProposeSpinDlg>::check( L, 1);
 		Spin* s = RefBinding<Spin>::check( L, 2 );
-		new Dlg::SpinItem( obj->getList(), s, luaL_checknumber( L, 3 ) );
+		new Dlg::SpinItem( obj->getList(), s, luaL_checknumber( L, 3 ), obj->isSpinLinked( s ) );
 		return 0;
 	}
 	static int findMatchingSpins( lua_State *L )
@@ -160,11 +162,13 @@ void LuaProposeSpinDlg::install( lua_State *L )
 
 ProposeSpinDlg::ProposeSpinDlg( QWidget* p, Spec::Project* pro, Spec::AtomType t,
 							   Spec::PPM shift, Spec::Spectrum* spec, const QString& title ):
-	QDialog( p ), d_pro( pro ), d_spec( spec ), d_atom( t ), d_shift( shift ),d_okHook(false)
+	QDialog( p ), d_pro( pro ), d_spec( spec ), d_atom( t ), d_shift( shift ),
+	d_onlyFree( 0 ), d_okBtn( 0 ), d_okHook( false ), d_hasStatusCol( false ), d_inSync( false )
 {
 	assert( pro );
 
-	LuaProposeSpinDlg::install( Lua::Engine::inst()->getCtx() );
+	if( Lua::Engine::inst() )
+		LuaProposeSpinDlg::install( Lua::Engine::inst()->getCtx() );
 
 	if( title.isEmpty() )
 		setWindowTitle( "Select Spin" );
@@ -178,6 +182,7 @@ ProposeSpinDlg::ProposeSpinDlg( QWidget* p, Spec::Project* pro, Spec::AtomType t
 	d_lv = new Gui::ListView( this );
 	d_lv->setAllColumnsShowFocus( true );
 	d_lv->setShowSortIndicator( true );
+	d_lv->setRootIsDecorated( false );
 	d_lv->addColumn( "Fit" );
 	d_lv->addColumn( "Shift" );
 	d_lv->addColumn( "Spin" );
@@ -198,16 +203,30 @@ ProposeSpinDlg::ProposeSpinDlg( QWidget* p, Spec::Project* pro, Spec::AtomType t
 	connect( d_cbo, SIGNAL( currentIndexChanged(int) ), this, SLOT( currentIndexChanged(int) ) );
 
 	top->addWidget( d_lv );
-	QObject::connect( d_lv, SIGNAL( doubleClicked ( Gui::ListViewItem * ) ), this, SLOT( accept() ) );
+	QObject::connect( d_lv, SIGNAL( doubleClicked ( Gui::ListViewItem * ) ), this, SLOT( handleAccept() ) );
+	QObject::connect( d_lv, SIGNAL( returnPressed ( Gui::ListViewItem * ) ), this, SLOT( handleAccept() ) );
 
-	QPushButton* ok = new QPushButton( "&OK", this );
-	QObject::connect( ok, SIGNAL( clicked() ), this, SLOT( accept() ) );
-	buttons->addWidget( ok );
-	ok->setDefault( true );
+	d_onlyFree = new QCheckBox( "Only free", this );
+	d_onlyFree->setVisible( false );
+	QObject::connect( d_onlyFree, SIGNAL( toggled( bool ) ), this, SLOT( applyFilterAndSelection() ) );
+	buttons->addWidget( d_onlyFree );
+	buttons->addStretch( 1 );
+
+	d_okBtn = new QPushButton( "&OK", this );
+	QObject::connect( d_okBtn, SIGNAL( clicked() ), this, SLOT( handleAccept() ) );
+	buttons->addWidget( d_okBtn );
+	d_okBtn->setDefault( true );
 
 	QPushButton* cancel = new QPushButton( "&Cancel", this );
 	QObject::connect( cancel, SIGNAL( clicked() ), this, SLOT( reject() ) );
 	buttons->addWidget( cancel );
+
+	if( d_lv->model() )
+		QObject::connect( d_lv->model(), SIGNAL( modelReset() ), this, SLOT( applyFilterAndSelection() ) );
+	if( d_lv->selectionModel() )
+		QObject::connect( d_lv->selectionModel(),
+			SIGNAL( selectionChanged( const QItemSelection&, const QItemSelection& ) ),
+			this, SLOT( updateOkState() ) );
 
 	top->addLayout( buttons );
 }
@@ -225,12 +244,12 @@ int ProposeSpinDlg::exec()
 	if( QDialog::exec() != QDialog::Accepted )
 		return false;
 
-	if( d_okHook && d_lv->selectedItem() != 0 )
+	if( d_okHook && getSpin() != 0 )
 	{
 		runSpinFilter( true );
 	}
 
-	return d_lv->selectedItem() != 0; 
+	return getSpin() != 0; 
 }
 
 void ProposeSpinDlg::runSpinFilter( bool okHook )
@@ -257,36 +276,81 @@ void ProposeSpinDlg::runSpinFilter( bool okHook )
 
 Spin* ProposeSpinDlg::getSpin() const
 {
-	Dlg::SpinItem* item = (Dlg::SpinItem*) d_lv->selectedItem();
-	if( item == 0 )
+	Dlg::SpinItem* item = static_cast<Dlg::SpinItem*>( d_lv->selectedItem() );
+	if( item == 0 || !item->isSelectable() )
 		return 0;
-	else
-		return item->getSpin();
+	return item->getSpin();
 }
 
 void ProposeSpinDlg::currentIndexChanged( int i )
 {
 	d_lv->clear();
 	if( i < 0 )
+	{
+		updateOkState();
 		return;
+	}
 	else if( i == 0 )
 	{
 		SpinMatcher::Result spins = d_pro->getMatcher()->findMatchingSpins( d_pro->getSpins(),
 			d_atom, d_shift, d_spec );
 		SpinMatcher::Result::const_iterator p;
 		for( p = spins.begin(); p != spins.end(); ++p )
-			new Dlg::SpinItem( d_lv, (*p).first, (*p).second );
+			new Dlg::SpinItem( d_lv, (*p).first, (*p).second, isSpinLinked( (*p).first ) );
 		s_script = "";
     }else
 	{
 		s_script = d_cbo->itemText( i ).toLatin1().data();
 		runSpinFilter( false );
     }
+	d_lv->commit();
 	d_lv->setSorting( 0, false );
-    d_lv->resizeAllColumnsToContents();
+	applyFilterAndSelection();
+	d_lv->resizeAllColumnsToContents();
 }
 
 void ProposeSpinDlg::setAnchor( Dimension d, Spin* s )
 {
 	d_spins[d] = s;
+}
+
+void ProposeSpinDlg::setLinkSpin( Spin* s )
+{
+	d_linkSpin = s;
+	if( d_linkSpin != 0 && !d_hasStatusCol )
+	{
+		d_lv->addColumn( "Status" );
+		d_hasStatusCol = true;
+		resize( 500, 360 );
+	}
+	if( d_onlyFree )
+		d_onlyFree->setVisible( d_linkSpin != 0 );
+}
+
+bool ProposeSpinDlg::isSpinLinked( Spin* s ) const
+{
+	return ( d_linkSpin != 0 && s != 0 && d_linkSpin->findLink( s ) != 0 );
+}
+
+void ProposeSpinDlg::applyFilterAndSelection()
+{
+	if( d_inSync )
+		return;
+	d_inSync = true;
+	const bool onlyFree = ( d_onlyFree != 0 && d_linkSpin != 0 && d_onlyFree->isChecked() );
+	Dlg::applyOnlyFreeFilter( d_lv, onlyFree );
+	updateOkState();
+	d_inSync = false;
+}
+
+void ProposeSpinDlg::updateOkState()
+{
+	if( d_okBtn )
+		d_okBtn->setEnabled( getSpin() != 0 );
+}
+
+void ProposeSpinDlg::handleAccept()
+{
+	if( getSpin() != 0 )
+		accept();
 }

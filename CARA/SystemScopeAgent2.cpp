@@ -1752,6 +1752,8 @@ void SystemScopeAgent2::handleShowGhosts(Action & a)
 void SystemScopeAgent2::handleProposeSpin(Action & a)
 {
 	ACTION_ENABLED_IF( a, !d_anchor.isZero() && d_spec->isNoesy( DimY ) );
+	if( !Dlg::ensureSpinLinksVisible( MW, d_src, 0, "Propose Spin" ) )
+		return;
 
 	Spin* orig = 0;
 	if( d_spec->isNoesy( DimX, DimY ) )
@@ -1763,6 +1765,7 @@ void SystemScopeAgent2::handleProposeSpin(Action & a)
 		d_spec,	"Select Possible Partner" );
 	dlg.setAnchor( DimX, d_anchor[ DimX ] );
 	dlg.setAnchor( DimZ, d_anchor[ DimY ] );
+	dlg.setLinkSpin( orig );
 	if( !dlg.exec() || dlg.getSpin() == 0 )
 		return;
 
@@ -1780,6 +1783,8 @@ void SystemScopeAgent2::handleProposeOrtho(Action & a)
 {
 	ACTION_ENABLED_IF( a, d_curOrtho != -1 &&
 		d_orthos[ d_curOrtho ].d_viewer->hasFocus() && d_spec->isNoesy( DimZ ) );
+	if( !Dlg::ensureSpinLinksVisible( MW, d_src, 0, "Propose Spin" ) )
+		return;
 
 	Spin* orig = 0;
 	if( d_spec->isNoesy( DimX, DimZ ) )
@@ -1791,6 +1796,7 @@ void SystemScopeAgent2::handleProposeOrtho(Action & a)
 		d_spec,	"Select Possible Partner" );
 	dlg.setAnchor( DimX, d_orthos[ d_curOrtho ].d_tuple[ DimX ] );
 	dlg.setAnchor( DimZ, d_orthos[ d_curOrtho ].d_tuple[ DimY ] );
+	dlg.setLinkSpin( orig );
 	if( !dlg.exec() || dlg.getSpin() == 0 )
 		return;
 

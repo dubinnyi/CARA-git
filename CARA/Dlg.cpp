@@ -36,9 +36,13 @@
 #include <QGridLayout>
 #include <QVBoxLayout>
 #include <QComboBox>
+#include <QImage>
+#include <QItemSelectionModel>
+#include <QPainter>
 #include <stdio.h>
 #include <Spec/Project.h>
 #include <Spec/Repository.h>
+#include <Spec/SpinPointSpace.h>
 using namespace Spec;
 using namespace Root;
 
@@ -127,8 +131,8 @@ struct _LabelPairItem : public Gui::ListViewItem
     }
 };
 
-Dlg::SpinItem::SpinItem( Gui::ListView * parent, Spin* lhs, float f ):
-	Gui::ListViewItem( parent ), d_spin( lhs ), d_fit( f ) {}
+Dlg::SpinItem::SpinItem( Gui::ListView * parent, Spin* lhs, float f, bool linked ):
+	Gui::ListViewItem( parent ), d_spin( lhs ), d_fit( f ), d_linked( linked ) {}
 
 QString Dlg::SpinItem::text( int f ) const
 {
@@ -136,54 +140,187 @@ QString Dlg::SpinItem::text( int f ) const
 	switch( f )
 	{
 	case 0:
-		::sprintf( s_buf, "%.2f", d_fit ); 
+		::snprintf( s_buf, sizeof( s_buf ), "%.2f", d_fit ); 
 		return s_buf;
 	case 1:
-		::sprintf( s_buf, "%.3f", d_spin->getShift() ); 
+		if( d_spin )
+			::snprintf( s_buf, sizeof( s_buf ), "%.3f", d_spin->getShift() ); 
 		return s_buf;
 	case 2:
+		if( !d_spin )
+			return QString();
 		if( d_spin->getLabel().isNull() )
-			::sprintf( s_buf, "? %d", d_spin->getId() );
+			::snprintf( s_buf, sizeof( s_buf ), "? %d", d_spin->getId() );
 		else
 			d_spin->getLabel().format( s_buf, sizeof( s_buf ) );
 		return s_buf;
 	case 3:
-		if( d_spin->getSystem() )
+		if( d_spin && d_spin->getSystem() )
 		{
 			d_spin->getSystem()->formatLabel( s_buf, sizeof(s_buf) );
 		}
 		return s_buf;
+	case 4:
+		return d_linked ? QString::fromLatin1( "Already linked" ) : QString();
 	}
 	return "";
 }
+
 QString Dlg::SpinItem::key( int f, bool ) const
 {
 	*s_buf = 0;
 	switch( f )
 	{
 	case 0:
-		::sprintf( s_buf, "%03.6f", d_fit ); 
+		::snprintf( s_buf, sizeof( s_buf ), "%03.6f", d_fit ); 
 		return s_buf;
 	case 1:
-		::sprintf( s_buf, "%08.3f", d_spin->getShift() ); 
+		if( d_spin )
+			::snprintf( s_buf, sizeof( s_buf ), "%08.3f", d_spin->getShift() ); 
 		return s_buf;
 	case 2:
+		if( !d_spin )
+			return QString();
 		if( d_spin->getLabel().isNull() )
-			::sprintf( s_buf, "_%08d", d_spin->getId() );
+			::snprintf( s_buf, sizeof( s_buf ), "_%08d", d_spin->getId() );
 		else
 			d_spin->getLabel().format( s_buf, sizeof( s_buf ) );
 		return s_buf;
 	case 3:
-		if( d_spin->getSystem() )
+		if( d_spin && d_spin->getSystem() )
 		{
 			if( d_spin->getSystem()->getAssig() != 0 )
-				::sprintf( s_buf, "_%08d", d_spin->getSystem()->getAssig()->getId() );
+				::snprintf( s_buf, sizeof( s_buf ), "_%08d", d_spin->getSystem()->getAssig()->getId() );
 			else
-				::sprintf( s_buf, "%08d", d_spin->getSystem()->getId() ); 
+				::snprintf( s_buf, sizeof( s_buf ), "%08d", d_spin->getSystem()->getId() ); 
 		}
 		return s_buf;
+	case 4:
+		return d_linked ? QString::fromLatin1( "1" ) : QString::fromLatin1( "0" );
 	}
 	return "";
+}
+
+QString Dlg::SpinItem::tooltip( int ) const
+{
+	return d_linked ? QString::fromLatin1( "Spin link already exists" ) : QString();
+}
+
+QVariant Dlg::SpinItem::pixmap( int f ) const
+{
+	if( d_linked && f == 4 )
+		return Dlg::linkedDotPixmap();
+	return QVariant();
+}
+
+QVariant Dlg::SpinItem::background( int ) const
+{
+	if( d_linked )
+		return Dlg::linkedRowBackground();
+	return QVariant();
+}
+
+QVariant Dlg::SpinItem::foreground( int ) const
+{
+	if( d_linked )
+		return Dlg::linkedRowForeground();
+	return QVariant();
+}
+
+bool Dlg::ensureSpinLinksVisible( QWidget* parent, SpinPointSpace* space,
+	SpinPointSpace* extraSpace, const char* title )
+{
+	if( space == 0 || space->showLinks() )
+		return true;
+
+	QMessageBox box( QMessageBox::Question,
+		QString::fromLatin1( title ? title : "Propose Spins" ),
+		"Spin links are currently turned off; only intra-residue contacts are shown.\n\n"
+		"Turn on \"Show Spin Links\"?",
+		QMessageBox::NoButton, parent );
+	QPushButton* yesBtn = box.addButton( "Yes (Recommended)", QMessageBox::AcceptRole );
+	QPushButton* noBtn = box.addButton( "No", QMessageBox::RejectRole );
+	box.setDefaultButton( yesBtn );
+	box.setEscapeButton( noBtn );
+	box.exec();
+	if( box.clickedButton() != yesBtn )
+		return false;
+
+	space->showLinks( true );
+	if( extraSpace != 0 )
+		extraSpace->showLinks( true );
+	return true;
+}
+
+QPixmap Dlg::linkedDotPixmap()
+{
+	static QPixmap s_dot;
+	if( s_dot.isNull() )
+	{
+		QImage img( 12, 12, QImage::Format_ARGB32_Premultiplied );
+		img.fill( Qt::transparent );
+		QPainter p( &img );
+		p.setRenderHint( QPainter::Antialiasing, true );
+		p.setPen( Qt::NoPen );
+		p.setBrush( QColor( 35, 35, 35 ) );
+		p.drawEllipse( QRectF( 2.0, 2.0, 8.0, 8.0 ) );
+		p.end();
+		s_dot = QPixmap::fromImage( img );
+	}
+	return s_dot;
+}
+
+QColor Dlg::linkedRowBackground()
+{
+	return QColor( 255, 224, 228 );
+}
+
+QColor Dlg::linkedRowForeground()
+{
+	return QColor( 110, 40, 50 );
+}
+
+bool Dlg::selectFirstFreeItem( Gui::ListView* lv )
+{
+	if( lv == 0 )
+		return false;
+	lv->commit();
+	Gui::ListViewItem* curSel = lv->selectedItem();
+	if( curSel != 0 && curSel->isSelectable() )
+	{
+		for( int r = 0; r < lv->count(); ++r )
+		{
+			if( lv->child( r ) == curSel && !lv->isRowHidden( r, QModelIndex() ) )
+				return true;
+		}
+	}
+	lv->selectAll( false );
+	for( int r = 0; r < lv->count(); ++r )
+	{
+		Gui::ListViewItem* it = lv->child( r );
+		if( it != 0 && it->isSelectable() && !lv->isRowHidden( r, QModelIndex() ) )
+		{
+			it->setSelected( true );
+			it->setCurrent();
+			return true;
+		}
+	}
+	lv->setCurrentIndex( QModelIndex() );
+	return false;
+}
+
+void Dlg::applyOnlyFreeFilter( Gui::ListView* lv, bool onlyFree )
+{
+	if( lv == 0 )
+		return;
+	lv->commit();
+	for( int r = 0; r < lv->count(); ++r )
+	{
+		Gui::ListViewItem* it = lv->child( r );
+		const bool hide = ( onlyFree && it != 0 && !it->isSelectable() );
+		lv->setRowHidden( r, QModelIndex(), hide );
+	}
+	selectFirstFreeItem( lv );
 }
 
 bool Dlg::setParams(QWidget *parent, Dlg::ContourParams & p)
@@ -1478,114 +1615,447 @@ bool Dlg::getLabelPair( QWidget* parent, Root::SymbolString& CA,
 		return false;
 }
 
-static Gui::ListView* createList( QDialog* parent, const Dlg::SpinRanking & spins )
+static Gui::ListView* createList( QDialog* parent, const Dlg::SpinRanking & spins,
+	bool withStatusCol = false, Spin* linkRef = 0 )
 {
 	Gui::ListView* lb = new Gui::ListView( parent );
 	lb->setAllColumnsShowFocus( true );
 	lb->setShowSortIndicator( true );
-    lb->setRootIsDecorated(false);
-    lb->addColumn( "Fit" );
+	lb->setRootIsDecorated( false );
+	lb->addColumn( "Fit" );
 	lb->addColumn( "Shift" );
 	lb->addColumn( "Spin" );
 	lb->addColumn( "Sys." );
+	if( withStatusCol )
+		lb->addColumn( "Status" );
 
 	Dlg::SpinRanking::const_iterator p;
 	for( p = spins.begin(); p != spins.end(); ++p )
-		new Dlg::SpinItem( lb, (*p).first, (*p).second );
+	{
+		const bool linked = ( linkRef != 0 && (*p).first != 0 && linkRef->findLink( (*p).first ) != 0 );
+		new Dlg::SpinItem( lb, (*p).first, (*p).second, linked );
+	}
 	lb->commit();
-    lb->resizeAllColumnsToContents();
+	lb->resizeAllColumnsToContents();
 	return lb;
 }
 
-Spin* Dlg::selectSpin(QWidget * parent, const SpinRanking & spins, const char *title)
+Spin* Dlg::selectSpin(QWidget * parent, const SpinRanking & spins, const char *title, Spin* linkRef)
 {
 	QDialog dlg( parent ); dlg.setModal( true );
 	dlg.setWindowTitle( title );
-	// dlg.resize( 200, 400 );
+	if( linkRef != 0 )
+		dlg.resize( 480, 360 );
 
 	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
 	QHBoxLayout* buttons = new QHBoxLayout();
 
-	Gui::ListView* lb = createList( &dlg, spins );
+	Gui::ListView* lb = createList( &dlg, spins, linkRef != 0, linkRef );
 	lb->setSorting( 0, false );
+	selectFirstFreeItem( lb );
+	lb->resizeAllColumnsToContents();
 	top->addWidget( lb );
-	QObject::connect( lb, SIGNAL( doubleClicked ( Gui::ListViewItem * ) ), &dlg, SLOT( accept() ) );
+
+	QCheckBox* onlyFree = new QCheckBox( "Only free", &dlg );
+	onlyFree->setVisible( linkRef != 0 );
+	buttons->addWidget( onlyFree );
+	buttons->addStretch( 1 );
 
 	QPushButton* ok = new QPushButton( "&OK", &dlg );
-	QObject::connect( ok, SIGNAL( clicked() ), &dlg, SLOT( accept() ) );
 	buttons->addWidget( ok );
 	ok->setDefault( true );
 
 	QPushButton* cancel = new QPushButton( "&Cancel", &dlg );
-	QObject::connect( cancel, SIGNAL( clicked() ), &dlg, SLOT( reject() ) );
+	QObject::connect( cancel, &QPushButton::clicked, &dlg, &QDialog::reject );
 	buttons->addWidget( cancel );
 
 	top->addLayout( buttons );
 
-	if( dlg.exec() == QDialog::Accepted && lb->selectedItem() )
+	bool inSync = false;
+	auto updateOk = [&]()
 	{
-		SpinItem* i = (SpinItem*)lb->selectedItem();
+		Gui::ListViewItem* sel = lb->selectedItem();
+		ok->setEnabled( sel != 0 && sel->isSelectable() );
+	};
+	auto refreshFilter = [&]()
+	{
+		if( inSync )
+			return;
+		inSync = true;
+		applyOnlyFreeFilter( lb, onlyFree->isChecked() );
+		updateOk();
+		inSync = false;
+	};
+	auto tryAccept = [&]()
+	{
+		Gui::ListViewItem* sel = lb->selectedItem();
+		if( sel != 0 && sel->isSelectable() )
+			dlg.accept();
+	};
+
+	QObject::connect( ok, &QPushButton::clicked, &dlg, tryAccept );
+	QObject::connect( lb, &Gui::ListView::doubleClicked, &dlg, [&]( Gui::ListViewItem* ) { tryAccept(); } );
+	QObject::connect( lb, &Gui::ListView::returnPressed, &dlg, [&]( Gui::ListViewItem* ) { tryAccept(); } );
+	QObject::connect( onlyFree, &QCheckBox::toggled, &dlg, [&]( bool ) { refreshFilter(); } );
+	if( lb->model() )
+		QObject::connect( lb->model(), &QAbstractItemModel::modelReset, &dlg, refreshFilter );
+	if( lb->selectionModel() )
+		QObject::connect( lb->selectionModel(), &QItemSelectionModel::selectionChanged, &dlg, [&]( const QItemSelection&, const QItemSelection& ) { updateOk(); } );
+	updateOk();
+
+	const int execRes = dlg.exec();
+	inSync = true;
+	if( execRes == QDialog::Accepted && lb->selectedItem() && lb->selectedItem()->isSelectable() )
+	{
+		SpinItem* i = static_cast<SpinItem*>( lb->selectedItem() );
 		return i->getSpin();
-	}else
-		return 0;
-}
-
-Dlg::SpinTuple Dlg::selectSpinPair( QWidget* parent, const SpinRanking& lhs, 
-							   const SpinRanking& rhs, const char* title )
-{
-	QDialog dlg( parent ); dlg.setModal( true );
-	dlg.setWindowTitle( title );
-	// dlg.resize( 400, 400 );
-
-	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
-	QHBoxLayout* hbox = new QHBoxLayout();
-	QHBoxLayout* buttons = new QHBoxLayout();
-
-	Gui::ListView* lb1 = createList( &dlg, lhs );
-	lb1->setSorting( 0, false );
-	Gui::ListView* lb2 = createList( &dlg, rhs );
-	lb2->setSorting( 0, false );
-
-	hbox->addWidget( new QLabel( "X:", &dlg ) );
-	hbox->addWidget( lb1 );
-	hbox->addWidget( new QLabel( " Y:", &dlg ) );
-	hbox->addWidget( lb2 );
-
-	QPushButton* ok = new QPushButton( "&OK", &dlg );
-	QObject::connect( ok, SIGNAL( clicked() ), &dlg, SLOT( accept() ) );
-	buttons->addWidget( ok );
-	ok->setDefault( true );
-
-	QPushButton* cancel = new QPushButton( "&Cancel", &dlg );
-	QObject::connect( cancel, SIGNAL( clicked() ), &dlg, SLOT( reject() ) );
-	buttons->addWidget( cancel );
-
-	top->addLayout( hbox );
-	top->addLayout( buttons );
-
-	if( dlg.exec() == QDialog::Accepted && lb1->selectedItem() &&
-		lb2->selectedItem() )
-	{
-		SpinTuple res( 2 );
-		res[ DimX ] = ((SpinItem*)lb1->selectedItem())->getSpin();
-		res[ DimY ] = ((SpinItem*)lb2->selectedItem())->getSpin();
-		return res;
-	}else
-		return SpinTuple();
+	}
+	return 0;
 }
 
 namespace
 {
+	static Dlg::SpinTuple runMultiSpinSelectDialog(
+		QWidget* parent,
+		const std::vector<const Dlg::SpinRanking*>& rankings,
+		const std::vector<const char*>& labels,
+		const std::vector<Dimension>& dims,
+		const char* title,
+		Spectrum* spec,
+		const SpinPoint& fixedAnchor )
+	{
+		const int N = int( rankings.size() );
+		QDialog dlg( parent );
+		dlg.setModal( true );
+		dlg.setWindowTitle( title );
+		dlg.resize( 340 * N, 380 );
+
+		QVBoxLayout* top = new QVBoxLayout( &dlg );
+		top->setContentsMargins( 10, 10, 10, 10 );
+		QHBoxLayout* hbox = new QHBoxLayout();
+		QHBoxLayout* buttons = new QHBoxLayout();
+
+		// Determine active spin-link edges:
+		// 1) Fixed anchor edges: anchor[da] <-> list m (when fixedAnchor is provided and spec->isNoesy(da, dims[m]))
+		// 2) Internal edges (a < b): list a <-> list b
+		std::vector< std::vector<Spin*> > fixedLinksForList( N );
+		std::vector< std::pair<int,int> > internalEdges;
+		bool hasAnyLinkRule = false;
+
+		if( spec != 0 && !fixedAnchor.isZero() )
+		{
+			for( int m = 0; m < N; ++m )
+			{
+				const Dimension dm = dims[ m ];
+				for( Dimension da = 0; da < spec->getDimCount(); ++da )
+				{
+					bool isDialogDim = false;
+					for( int k = 0; k < N; ++k )
+						if( dims[ k ] == da )
+							isDialogDim = true;
+					if( isDialogDim || fixedAnchor[ da ] == 0 )
+						continue;
+					if( spec->isNoesy( da, dm ) )
+					{
+						fixedLinksForList[ m ].push_back( fixedAnchor[ da ] );
+						hasAnyLinkRule = true;
+					}
+				}
+			}
+		}
+
+		if( N == 2 && fixedAnchor.isZero() )
+		{
+			if( spec == 0 || spec->isNoesy( dims[ 0 ], dims[ 1 ] ) || spec->hasNoesy() )
+			{
+				internalEdges.push_back( std::make_pair( 0, 1 ) );
+				hasAnyLinkRule = true;
+			}
+		}else if( spec != 0 )
+		{
+			for( int a = 0; a < N; ++a )
+			{
+				for( int b = a + 1; b < N; ++b )
+				{
+					if( spec->isNoesy( dims[ a ], dims[ b ] ) )
+					{
+						internalEdges.push_back( std::make_pair( a, b ) );
+						hasAnyLinkRule = true;
+					}
+				}
+			}
+		}
+
+		std::vector<Gui::ListView*> lbs( N, 0 );
+		for( int m = 0; m < N; ++m )
+		{
+			lbs[ m ] = createList( &dlg, *rankings[ m ], hasAnyLinkRule, 0 );
+			lbs[ m ]->setSorting( 0, false );
+			hbox->addWidget( new QLabel( QString::fromLatin1( labels[ m ] ), &dlg ) );
+			hbox->addWidget( lbs[ m ] );
+		}
+
+		QCheckBox* onlyFree = new QCheckBox( "Only free", &dlg );
+		onlyFree->setVisible( hasAnyLinkRule );
+		buttons->addWidget( onlyFree );
+		buttons->addStretch( 1 );
+
+		QPushButton* ok = new QPushButton( "&OK", &dlg );
+		buttons->addWidget( ok );
+		ok->setDefault( true );
+
+		QPushButton* cancel = new QPushButton( "&Cancel", &dlg );
+		QObject::connect( cancel, &QPushButton::clicked, &dlg, &QDialog::reject );
+		buttons->addWidget( cancel );
+
+		top->addLayout( hbox );
+		top->addLayout( buttons );
+
+		auto getSelectedSpin = [&]( int m ) -> Spin*
+		{
+			Gui::ListViewItem* it = lbs[ m ]->selectedItem();
+			if( it != 0 && it->isSelectable() )
+				return static_cast<Dlg::SpinItem*>( it )->getSpin();
+			return 0;
+		};
+
+		auto isSelectionTupleExecutable = [&]() -> bool
+		{
+			for( int m = 0; m < N; ++m )
+			{
+				if( getSelectedSpin( m ) == 0 )
+					return false;
+			}
+			if( !hasAnyLinkRule )
+				return true;
+			bool anyMissingLink = false;
+			for( int m = 0; m < N; ++m )
+			{
+				Spin* sm = getSelectedSpin( m );
+				for( size_t k = 0; k < fixedLinksForList[ m ].size(); ++k )
+				{
+					if( fixedLinksForList[ m ][ k ]->findLink( sm ) == 0 )
+						anyMissingLink = true;
+				}
+			}
+			for( size_t e = 0; e < internalEdges.size(); ++e )
+			{
+				Spin* sa = getSelectedSpin( internalEdges[ e ].first );
+				Spin* sb = getSelectedSpin( internalEdges[ e ].second );
+				if( sa != 0 && sb != 0 && sa->findLink( sb ) == 0 )
+					anyMissingLink = true;
+			}
+			return anyMissingLink;
+		};
+
+		bool updating = false;
+		auto refreshAll = [&]()
+		{
+			if( updating )
+				return;
+			updating = true;
+
+			for( int m = 0; m < N; ++m )
+			{
+				lbs[ m ]->commit();
+				std::vector<int> inSources;
+				std::vector<int> outTargets;
+				for( size_t e = 0; e < internalEdges.size(); ++e )
+				{
+					if( internalEdges[ e ].second == m )
+						inSources.push_back( internalEdges[ e ].first );
+					else if( internalEdges[ e ].first == m )
+						outTargets.push_back( internalEdges[ e ].second );
+				}
+
+				const bool hasFixedIn = !fixedLinksForList[ m ].empty();
+				const bool hasInternalIn = !inSources.empty();
+				const bool hasOut = !outTargets.empty();
+
+				bool anyStateChanged = false;
+				if( hasAnyLinkRule && ( hasFixedIn || hasInternalIn || hasOut ) )
+				{
+					for( int r = 0; r < lbs[ m ]->count(); ++r )
+					{
+						Dlg::SpinItem* item = static_cast<Dlg::SpinItem*>( lbs[ m ]->child( r ) );
+						Spin* s = item->getSpin();
+						bool linked = false;
+
+						if( s != 0 )
+						{
+							if( hasFixedIn || hasInternalIn )
+							{
+								bool allInAlreadyLinked = true;
+								int activeInCount = 0;
+								for( size_t k = 0; k < fixedLinksForList[ m ].size(); ++k )
+								{
+									++activeInCount;
+									if( fixedLinksForList[ m ][ k ]->findLink( s ) == 0 )
+										allInAlreadyLinked = false;
+								}
+								for( size_t k = 0; k < inSources.size(); ++k )
+								{
+									Spin* sa = getSelectedSpin( inSources[ k ] );
+									if( sa != 0 )
+									{
+										++activeInCount;
+										if( sa->findLink( s ) == 0 )
+											allInAlreadyLinked = false;
+									}else
+									{
+										allInAlreadyLinked = false;
+									}
+								}
+								if( activeInCount > 0 && allInAlreadyLinked )
+								{
+									if( !hasOut )
+									{
+										linked = true;
+									}else
+									{
+										// Also verify all outgoing targets have no free partner
+										bool allOutExhausted = true;
+										for( size_t t = 0; t < outTargets.size(); ++t )
+										{
+											Gui::ListView* targetLv = lbs[ outTargets[ t ] ];
+											targetLv->commit();
+											if( targetLv->count() == 0 )
+											{
+												allOutExhausted = false;
+												break;
+											}
+											for( int tr = 0; tr < targetLv->count(); ++tr )
+											{
+												Spin* st = static_cast<Dlg::SpinItem*>( targetLv->child( tr ) )->getSpin();
+												if( st != 0 && s->findLink( st ) == 0 )
+												{
+													allOutExhausted = false;
+													break;
+												}
+											}
+										}
+										linked = allOutExhausted;
+									}
+								}
+							}else if( hasOut )
+							{
+								// Pure source list (e.g. X in 2D/3D/4D NOESY): mark linked only if ALL target candidates are already linked to s
+								bool allOutExhausted = true;
+								for( size_t t = 0; t < outTargets.size(); ++t )
+								{
+									Gui::ListView* targetLv = lbs[ outTargets[ t ] ];
+									targetLv->commit();
+									if( targetLv->count() == 0 )
+									{
+										allOutExhausted = false;
+										break;
+									}
+									for( int tr = 0; tr < targetLv->count(); ++tr )
+									{
+										Spin* st = static_cast<Dlg::SpinItem*>( targetLv->child( tr ) )->getSpin();
+										if( st != 0 && s->findLink( st ) == 0 )
+										{
+											allOutExhausted = false;
+											break;
+										}
+									}
+								}
+								linked = allOutExhausted;
+							}
+						}
+
+						if( item->isLinked() != linked )
+						{
+							item->setLinked( linked );
+							anyStateChanged = true;
+						}
+					}
+				}
+
+				if( anyStateChanged )
+					lbs[ m ]->notifyDataChanged();
+				Dlg::applyOnlyFreeFilter( lbs[ m ], onlyFree->isChecked() );
+			}
+
+			for( int m = 0; m < N; ++m )
+				lbs[ m ]->resizeAllColumnsToContents();
+			ok->setEnabled( isSelectionTupleExecutable() );
+			updating = false;
+		};
+
+		auto tryAccept = [&]()
+		{
+			if( isSelectionTupleExecutable() )
+				dlg.accept();
+		};
+
+		QObject::connect( ok, &QPushButton::clicked, &dlg, tryAccept );
+		QObject::connect( onlyFree, &QCheckBox::toggled, &dlg, [&]( bool ) { refreshAll(); } );
+		for( int m = 0; m < N; ++m )
+		{
+			QObject::connect( lbs[ m ], &Gui::ListView::doubleClicked, &dlg, [&]( Gui::ListViewItem* ) { tryAccept(); } );
+			QObject::connect( lbs[ m ], &Gui::ListView::returnPressed, &dlg, [&]( Gui::ListViewItem* ) { tryAccept(); } );
+			if( lbs[ m ]->model() )
+				QObject::connect( lbs[ m ]->model(), &QAbstractItemModel::modelReset, &dlg, refreshAll );
+			if( lbs[ m ]->selectionModel() )
+				QObject::connect( lbs[ m ]->selectionModel(), &QItemSelectionModel::selectionChanged,
+					&dlg, [&]( const QItemSelection&, const QItemSelection& ) { refreshAll(); } );
+		}
+		refreshAll();
+
+		const int execRes = dlg.exec();
+		updating = true;
+		if( execRes == QDialog::Accepted && isSelectionTupleExecutable() )
+		{
+			Dlg::SpinTuple res( N );
+			for( int m = 0; m < N; ++m )
+				res[ m ] = getSelectedSpin( m );
+			return res;
+		}
+		return Dlg::SpinTuple();
+	}
+
+	static bool isOrthoBondedPairLinked( Spectrum* spec, const SpinPoint& anchor,
+		Dimension d1, Spin* sp1, Dimension d2, Spin* sp2 )
+	{
+		if( spec == 0 || sp1 == 0 || sp2 == 0 )
+			return false;
+		bool hasAnyNoesy = false;
+		auto checkEdge = [&]( Dimension da, Spin* sa, Dimension db, Spin* sb ) -> bool
+		{
+			if( sa == 0 || sb == 0 || !spec->isNoesy( da, db ) )
+				return true;
+			hasAnyNoesy = true;
+			return sa->findLink( sb ) != 0;
+		};
+		for( Dimension da = 0; da < spec->getDimCount(); ++da )
+		{
+			if( da == d1 || da == d2 || anchor[ da ] == 0 )
+				continue;
+			if( !checkEdge( da, anchor[ da ], d1, sp1 ) )
+				return false;
+			if( !checkEdge( da, anchor[ da ], d2, sp2 ) )
+				return false;
+		}
+		if( !checkEdge( d1, sp1, d2, sp2 ) )
+			return false;
+		return hasAnyNoesy;
+	}
+
 	struct _BondedSpinPairItem : public Gui::ListViewItem
 	{
 		Root::ExRef<Spin> d_first;
 		Root::ExRef<Spin> d_second;
 		Spectrum* d_spec;
 		float d_fit;
+		bool d_linked;
 
-		_BondedSpinPairItem( Gui::ListView* parent, const SpinMatcher::SpinPairHit& hit, Spectrum* spec ):
+		_BondedSpinPairItem( Gui::ListView* parent, const SpinMatcher::SpinPairHit& hit,
+			Spectrum* spec, bool linked ):
 			Gui::ListViewItem( parent ), d_first( hit.d_first ), d_second( hit.d_second ),
-			d_spec( spec ), d_fit( hit.d_fit ) {}
+			d_spec( spec ), d_fit( hit.d_fit ), d_linked( linked ) {}
+
+		bool isSelectable() const override { return !d_linked; }
 
 		static QString formatSpinLabel( Spin* s )
 		{
@@ -1613,7 +2083,7 @@ namespace
 			return QString::fromLatin1( buf );
 		}
 
-		QString text( int col ) const
+		QString text( int col ) const override
 		{
 			char buf[ 64 ];
 			buf[ 0 ] = 0;
@@ -1638,11 +2108,13 @@ namespace
 				if( d_second )
 					::snprintf( buf, sizeof( buf ), "%.3f", d_second->getShift( d_spec ) );
 				return QString::fromLatin1( buf );
+			case 6:
+				return d_linked ? QString::fromLatin1( "Already linked" ) : QString();
 			}
 			return QString();
 		}
 
-		QString key( int col, bool ) const
+		QString key( int col, bool ) const override
 		{
 			char buf[ 64 ];
 			buf[ 0 ] = 0;
@@ -1672,19 +2144,63 @@ namespace
 				if( d_second )
 					::snprintf( buf, sizeof( buf ), "%08.3f", d_second->getShift( d_spec ) );
 				return QString::fromLatin1( buf );
+			case 6:
+				return d_linked ? QString::fromLatin1( "1" ) : QString::fromLatin1( "0" );
 			}
 			return QString();
+		}
+
+		QString tooltip( int ) const override
+		{
+			return d_linked ? QString::fromLatin1( "Spin link already exists" ) : QString();
+		}
+
+		QVariant pixmap( int col ) const override
+		{
+			if( d_linked && col == 6 )
+				return Dlg::linkedDotPixmap();
+			return QVariant();
+		}
+
+		QVariant background( int ) const override
+		{
+			if( d_linked )
+				return Dlg::linkedRowBackground();
+			return QVariant();
+		}
+
+		QVariant foreground( int ) const override
+		{
+			if( d_linked )
+				return Dlg::linkedRowForeground();
+			return QVariant();
 		}
 	};
 }
 
+Dlg::SpinTuple Dlg::selectSpinPair( QWidget* parent, const SpinRanking& lhs, 
+							   const SpinRanking& rhs, const char* title,
+							   Spectrum* spec, const SpinPoint& fixedAnchor,
+							   Dimension d1, Dimension d2 )
+{
+	return runMultiSpinSelectDialog(
+		parent,
+		{ &lhs, &rhs },
+		{ "X:", " Y:" },
+		{ d1, d2 },
+		title,
+		spec,
+		fixedAnchor );
+}
+
 Dlg::SpinTuple Dlg::selectSpinPair( QWidget* parent, const SpinMatcher::PairResult& pairs,
-							   Spectrum* spec, Dimension d1, Dimension d2, const char* title )
+							   Spectrum* spec, Dimension d1, Dimension d2, const char* title,
+							   const SpinPoint& anchor )
 {
 	QDialog dlg( parent );
 	dlg.setModal( true );
 	dlg.setWindowTitle( title );
-	dlg.resize( 520, 340 );
+	dlg.resize( 620, 360 );
 
 	QVBoxLayout* top = new QVBoxLayout( &dlg );
 	top->setContentsMargins( 10, 10, 10, 10 );
@@ -1705,34 +2221,71 @@ Dlg::SpinTuple Dlg::selectSpinPair( QWidget* parent, const SpinMatcher::PairResu
 	lb->addColumn( QString( "Shift (%1)" ).arg( n1 ) );
 	lb->addColumn( QString( "Spin (%1)" ).arg( n2 ) );
 	lb->addColumn( QString( "Shift (%1)" ).arg( n2 ) );
+	lb->addColumn( "Status" );
 
 	for( int i = 0; i < int( pairs.size() ); ++i )
-		new _BondedSpinPairItem( lb, pairs[ i ], spec );
+	{
+		const bool linked = isOrthoBondedPairLinked(
+			spec, anchor, d1, pairs[ i ].d_first, d2, pairs[ i ].d_second );
+		new _BondedSpinPairItem( lb, pairs[ i ], spec, linked );
+	}
 	lb->commit();
 	lb->setSorting( 0, false );
+	selectFirstFreeItem( lb );
 	lb->resizeAllColumnsToContents();
-	if( lb->count() > 0 )
-	{
-		lb->child( 0 )->setSelected( true );
-		lb->child( 0 )->setCurrent();
-	}
 
 	top->addWidget( lb );
-	QObject::connect( lb, SIGNAL( doubleClicked( Gui::ListViewItem* ) ), &dlg, SLOT( accept() ) );
-	QObject::connect( lb, SIGNAL( returnPressed( Gui::ListViewItem* ) ), &dlg, SLOT( accept() ) );
+
+	QCheckBox* onlyFree = new QCheckBox( "Only free", &dlg );
+	buttons->addWidget( onlyFree );
+	buttons->addStretch( 1 );
 
 	QPushButton* ok = new QPushButton( "&OK", &dlg );
-	QObject::connect( ok, SIGNAL( clicked() ), &dlg, SLOT( accept() ) );
 	buttons->addWidget( ok );
 	ok->setDefault( true );
 
 	QPushButton* cancel = new QPushButton( "&Cancel", &dlg );
-	QObject::connect( cancel, SIGNAL( clicked() ), &dlg, SLOT( reject() ) );
+	QObject::connect( cancel, &QPushButton::clicked, &dlg, &QDialog::reject );
 	buttons->addWidget( cancel );
 
 	top->addLayout( buttons );
 
-	if( dlg.exec() == QDialog::Accepted && lb->selectedItem() )
+	bool inSync = false;
+	auto updateOk = [&]()
+	{
+		Gui::ListViewItem* sel = lb->selectedItem();
+		ok->setEnabled( sel != 0 && sel->isSelectable() );
+	};
+	auto refreshFilter = [&]()
+	{
+		if( inSync )
+			return;
+		inSync = true;
+		applyOnlyFreeFilter( lb, onlyFree->isChecked() );
+		updateOk();
+		inSync = false;
+	};
+	auto tryAccept = [&]()
+	{
+		Gui::ListViewItem* sel = lb->selectedItem();
+		if( sel != 0 && sel->isSelectable() )
+			dlg.accept();
+	};
+
+	QObject::connect( ok, &QPushButton::clicked, &dlg, tryAccept );
+	QObject::connect( lb, &Gui::ListView::doubleClicked, &dlg, [&]( Gui::ListViewItem* ) { tryAccept(); } );
+	QObject::connect( lb, &Gui::ListView::returnPressed, &dlg, [&]( Gui::ListViewItem* ) { tryAccept(); } );
+	QObject::connect( onlyFree, &QCheckBox::toggled, &dlg, [&]( bool ) { refreshFilter(); } );
+	if( lb->model() )
+		QObject::connect( lb->model(), &QAbstractItemModel::modelReset, &dlg, refreshFilter );
+	if( lb->selectionModel() )
+		QObject::connect( lb->selectionModel(), &QItemSelectionModel::selectionChanged,
+			&dlg, [&]( const QItemSelection&, const QItemSelection& ) { updateOk(); } );
+	updateOk();
+
+	const int execRes = dlg.exec();
+	inSync = true;
+	if( execRes == QDialog::Accepted && lb->selectedItem() && lb->selectedItem()->isSelectable() )
 	{
 		_BondedSpinPairItem* item = static_cast<_BondedSpinPairItem*>( lb->selectedItem() );
 		SpinTuple res( 2 );
@@ -1744,107 +2297,32 @@ Dlg::SpinTuple Dlg::selectSpinPair( QWidget* parent, const SpinMatcher::PairResu
 }
 
 Dlg::SpinTuple Dlg::selectSpinTriple( QWidget* parent, const SpinRanking& l1, 
-								 const SpinRanking& l2, const SpinRanking& l3, const char* title )
+								 const SpinRanking& l2, const SpinRanking& l3,
+								 const char* title, Spectrum* spec )
 {
-	QDialog dlg( parent ); dlg.setModal( true );
-	dlg.setWindowTitle( title );
-	// dlg.resize( 600, 400 );
-
-	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
-	QHBoxLayout* hbox = new QHBoxLayout();
-	QHBoxLayout* buttons = new QHBoxLayout();
-
-	Gui::ListView* lb1 = createList( &dlg, l1 );
-	lb1->setSorting( 0, false );
-	Gui::ListView* lb2 = createList( &dlg, l2 );
-	lb2->setSorting( 0, false );
-	Gui::ListView* lb3 = createList( &dlg, l3 );
-	lb3->setSorting( 0, false );
-
-	hbox->addWidget( new QLabel( "X:", &dlg ) );
-	hbox->addWidget( lb1 );
-	hbox->addWidget( new QLabel( " Y:", &dlg ) );
-	hbox->addWidget( lb2 );
-	hbox->addWidget( new QLabel( " Z:", &dlg ) );
-	hbox->addWidget( lb3 );
-
-	QPushButton* ok = new QPushButton( "&OK", &dlg );
-	QObject::connect( ok, SIGNAL( clicked() ), &dlg, SLOT( accept() ) );
-	buttons->addWidget( ok );
-	ok->setDefault( true );
-
-	QPushButton* cancel = new QPushButton( "&Cancel", &dlg );
-	QObject::connect( cancel, SIGNAL( clicked() ), &dlg, SLOT( reject() ) );
-	buttons->addWidget( cancel );
-
-	top->addLayout( hbox );
-	top->addLayout( buttons );
-
-	if( dlg.exec() == QDialog::Accepted && lb1->selectedItem() &&
-		lb2->selectedItem() && lb3->selectedItem() )
-	{
-		SpinTuple res( 3 );
-		res[ DimX ] = ((SpinItem*)lb1->selectedItem())->getSpin();
-		res[ DimY ] = ((SpinItem*)lb2->selectedItem())->getSpin();
-		res[ DimZ ] = ((SpinItem*)lb3->selectedItem())->getSpin();
-		return res;
-	}else
-		return SpinTuple();
+	return runMultiSpinSelectDialog(
+		parent,
+		{ &l1, &l2, &l3 },
+		{ "X:", " Y:", " Z:" },
+		{ DimX, DimY, DimZ },
+		title,
+		spec,
+		SpinPoint() );
 }
 
 Dlg::SpinTuple Dlg::selectSpinQuadruple( QWidget* parent, const SpinRanking& l1,
 								 const SpinRanking& l2, const SpinRanking& l3,
-                                         const SpinRanking& l4, const char* title )
+                                         const SpinRanking& l4, const char* title,
+                                         Spectrum* spec )
 {
-	QDialog dlg( parent ); dlg.setModal( true );
-	dlg.setWindowTitle( title );
-	// dlg.resize( 600, 400 );
-
-	QVBoxLayout* top = new QVBoxLayout( &dlg  ); top->setContentsMargins( 10, 10, 10, 10 );
-	QHBoxLayout* hbox = new QHBoxLayout();
-	QHBoxLayout* buttons = new QHBoxLayout();
-
-	Gui::ListView* lb1 = createList( &dlg, l1 );
-	lb1->setSorting( 0, false );
-	Gui::ListView* lb2 = createList( &dlg, l2 );
-	lb2->setSorting( 0, false );
-	Gui::ListView* lb3 = createList( &dlg, l3 );
-	lb3->setSorting( 0, false );
-    Gui::ListView* lb4 = createList( &dlg, l4 );
-	lb4->setSorting( 0, false );
-
-	hbox->addWidget( new QLabel( "X:", &dlg ) );
-	hbox->addWidget( lb1 );
-	hbox->addWidget( new QLabel( " Y:", &dlg ) );
-	hbox->addWidget( lb2 );
-	hbox->addWidget( new QLabel( " Z:", &dlg ) );
-	hbox->addWidget( lb3 );
-    hbox->addWidget( new QLabel( " W:", &dlg ) );
-	hbox->addWidget( lb4 );
-
-	QPushButton* ok = new QPushButton( "&OK", &dlg );
-	QObject::connect( ok, SIGNAL( clicked() ), &dlg, SLOT( accept() ) );
-	buttons->addWidget( ok );
-	ok->setDefault( true );
-
-	QPushButton* cancel = new QPushButton( "&Cancel", &dlg );
-	QObject::connect( cancel, SIGNAL( clicked() ), &dlg, SLOT( reject() ) );
-	buttons->addWidget( cancel );
-
-	top->addLayout( hbox );
-	top->addLayout( buttons );
-
-	if( dlg.exec() == QDialog::Accepted && lb1->selectedItem() &&
-		lb2->selectedItem() && lb3->selectedItem() && lb4->selectedItem() )
-	{
-		SpinTuple res( 4 );
-		res[ DimX ] = ((SpinItem*)lb1->selectedItem())->getSpin();
-		res[ DimY ] = ((SpinItem*)lb2->selectedItem())->getSpin();
-		res[ DimZ ] = ((SpinItem*)lb3->selectedItem())->getSpin();
-        res[ DimW ] = ((SpinItem*)lb4->selectedItem())->getSpin();
-		return res;
-	}else
-		return SpinTuple();
+	return runMultiSpinSelectDialog(
+		parent,
+		{ &l1, &l2, &l3, &l4 },
+		{ "X:", " Y:", " Z:", " W:" },
+		{ DimX, DimY, DimZ, DimW },
+		title,
+		spec,
+		SpinPoint() );
 }
 
 

@@ -2829,10 +2829,13 @@ void FourDScopeAgent::handleProposeHori(Action & a)
 
 	Spin* ref = tuple[ DimY ];
 	ACTION_ENABLED_IF( a, !d_show4DPlane && ref->getSystem() && getSpec()->hasNoesy() );
+	if( !Dlg::ensureSpinLinksVisible( MW, d_src2D, 0, "Propose Horizontal Extension" ) )
+		return;
 
 	ProposeSpinDlg dlg( MW, d_pro, getSpec()->getColor( DimX ), d_cursor[ DimX ],
                         getSpec(), "Select Horizontal Partner" );
 	dlg.setAnchor( DimY, ref );
+	dlg.setLinkSpin( ref );
 	if( !dlg.exec() || dlg.getSpin() == 0 )
 		return;
 
@@ -2859,10 +2862,13 @@ void FourDScopeAgent::handleProposeVerti(Action & a)
 
 	Spin* ref = tuple[ DimX ];
 	ACTION_ENABLED_IF( a, !d_show4DPlane && ref->getSystem() && getSpec()->hasNoesy()  );
+	if( !Dlg::ensureSpinLinksVisible( MW, d_src2D, 0, "Propose Vertical Extension" ) )
+		return;
 
 	ProposeSpinDlg dlg( MW, d_pro, getSpec()->getColor( DimY ), d_cursor[ DimY ],
 		getSpec(), "Select Vertical Partner" );
 	dlg.setAnchor( DimX, ref );
+	dlg.setLinkSpin( ref );
 	if( !dlg.exec() || dlg.getSpin() == 0 )
 		return;
 
@@ -2887,6 +2893,8 @@ void FourDScopeAgent::handleProposePeak(Action & a)
 	Dlg::SpinTuple res;
 	if( d_show4DPlane || d_spec2D.isNull() )
 	{
+		if( !Dlg::ensureSpinLinksVisible( MW, d_src4D, 0, "Propose Spins" ) )
+			return;
 		Dlg::SpinRanking l1 = d_pro->getMatcher()->findMatchingSpins( d_pro->getSpins(),
 			d_spec4D->getColor( DimX ), d_cursor[ DimX ], d_spec4D );
 		Dlg::SpinRanking l2 = d_pro->getMatcher()->findMatchingSpins( d_pro->getSpins(),
@@ -2895,7 +2903,7 @@ void FourDScopeAgent::handleProposePeak(Action & a)
 			d_spec4D->getColor( DimZ ), d_cursor[ DimZ ], d_spec4D );
         Dlg::SpinRanking l4 = d_pro->getMatcher()->findMatchingSpins( d_pro->getSpins(),
 			d_spec4D->getColor( DimW ), d_cursor[ DimW ], d_spec4D );
-		res = Dlg::selectSpinQuadruple( MW, l1, l2, l3, l4, "Select Matching Spins" );
+		res = Dlg::selectSpinQuadruple( MW, l1, l2, l3, l4, "Select Matching Spins", d_spec4D );
 		if( res.empty() )
 			return;
 
@@ -2918,12 +2926,14 @@ void FourDScopeAgent::handleProposePeak(Action & a)
 			cmd->add( new LinkSpinCmd( d_pro->getSpins(), res[DimZ], res[DimW] ) );
 	}else
 	{
+		if( !Dlg::ensureSpinLinksVisible( MW, d_src2D, 0, "Propose Spins" ) )
+			return;
 		Dlg::SpinRanking l1 = d_pro->getMatcher()->findMatchingSpins( d_pro->getSpins(),
 			d_spec2D->getColor( DimX ), d_cursor[ DimX ], d_spec2D );
 		Dlg::SpinRanking l2 = d_pro->getMatcher()->findMatchingSpins( d_pro->getSpins(),
 			d_spec2D->getColor( DimY ), d_cursor[ DimY ], d_spec2D );
 		res = Dlg::selectSpinPair( MW, 
-			l1, l2, "Select Matching Spins" );
+			l1, l2, "Select Matching Spins", d_spec2D );
 		if( res.empty() )
 			return;
 		if( res[DimX]->findLink( res[DimY] ) == 0 ) // Ref == target zul�sig wegen Diagonaler
@@ -3260,6 +3270,8 @@ void FourDScopeAgent::handleStripCalibrate(Action & a)
 void FourDScopeAgent::handleProposeSpin(Action & a)
 {
 	ACTION_ENABLED_IF( a, !d_spec4D.isNull() && !d_cur.isZero() && d_spec4D->hasNoesy() );
+	if( !Dlg::ensureSpinLinksVisible( MW, d_src4D, 0, "Propose Spins" ) )
+		return;
 
     Root::Ref<Root::MakroCommand> cmd = new Root::MakroCommand( "Propose Spins" );
 	Dlg::SpinTuple res;
@@ -3270,14 +3282,14 @@ void FourDScopeAgent::handleProposeSpin(Action & a)
             d_pro->getSpins(), d_spec4D,
             DimW, d_cursor[ DimW ],
             DimZ, d_cursor[ DimZ ] );
-        res = Dlg::selectSpinPair( MW, pairs, d_spec4D, DimW, DimZ, "Select Matching Spins" );
+        res = Dlg::selectSpinPair( MW, pairs, d_spec4D, DimW, DimZ, "Select Matching Spins", d_cur );
     }else
     {
         Dlg::SpinRanking l3 = d_pro->getMatcher()->findMatchingSpins(
                     d_pro->getSpins(), d_spec4D->getColor( DimZ ), d_cursor[ DimZ ], d_spec4D );
         Dlg::SpinRanking l4 = d_pro->getMatcher()->findMatchingSpins(
                     d_pro->getSpins(), d_spec4D->getColor( DimW ), d_cursor[ DimW ], d_spec4D );
-        res = Dlg::selectSpinPair( MW, l4, l3, "Select Matching Spins" );
+        res = Dlg::selectSpinPair( MW, l4, l3, "Select Matching Spins", d_spec4D, d_cur, DimW, DimZ );
     }
     if( res.empty() )
         return;

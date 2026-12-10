@@ -28,6 +28,8 @@
 #include <SpecView/IntensityView.h>
 #include <Gui/ListView.h>
 #include <QDialog>
+#include <QColor>
+#include <QPixmap>
 class QWidget;
 class QComboBox;
 class QCheckBox;
@@ -37,6 +39,7 @@ namespace Spec
 	class PeakList;
 	class Project;
 	class Spin;
+	class SpinPointSpace;
 	class Repository;
 	class IntensityView;
 
@@ -46,28 +49,46 @@ namespace Spec
 		class SpinItem : public Gui::ListViewItem
 		{
 		public:
-			SpinItem( Gui::ListView * parent, Spin* lhs, float f );
-			QString text( int f ) const;
-			QString key( int f, bool ) const;
+			SpinItem( Gui::ListView * parent, Spin* lhs, float f, bool linked = false );
+			QString text( int f ) const override;
+			QString key( int f, bool ) const override;
+			QString tooltip( int f ) const override;
+			QVariant pixmap( int f ) const override;
+			QVariant background( int f ) const override;
+			QVariant foreground( int f ) const override;
+			bool isSelectable() const override { return !d_linked; }
 			Spin* getSpin() const { return d_spin; }
+			bool isLinked() const { return d_linked; }
+			void setLinked( bool on ) { d_linked = on; }
 		private:
 			Root::ExRef<Spin> d_spin;
 			float d_fit;
+			bool d_linked;
 		};
 
 		typedef Root::Vector<Spin*> Spins;
 		typedef Root::Vector< std::pair<Spin*,float> > SpinRanking;
 		typedef Root::FixVector<Spin*> SpinTuple; // RISK: Referenz indirekt geschtzt.
 
-		static Spin* selectSpin( QWidget*, const SpinRanking&, const char* title );
+		static bool ensureSpinLinksVisible( QWidget* parent, SpinPointSpace* space,
+			SpinPointSpace* extraSpace = 0, const char* title = "Propose Spins" );
+		static QPixmap linkedDotPixmap();
+		static QColor linkedRowBackground();
+		static QColor linkedRowForeground();
+		static bool selectFirstFreeItem( Gui::ListView* lv );
+		static void applyOnlyFreeFilter( Gui::ListView* lv, bool onlyFree );
+
+		static Spin* selectSpin( QWidget*, const SpinRanking&, const char* title, Spin* linkRef = 0 );
 		static SpinTuple selectSpinPair( QWidget*, const SpinRanking&, const SpinRanking&, 
-			const char* title );
+			const char* title, Spectrum* spec = 0, const SpinPoint& fixedAnchor = SpinPoint(),
+			Dimension d1 = DimX, Dimension d2 = DimY );
 		static SpinTuple selectSpinPair( QWidget*, const SpinMatcher::PairResult&,
-			Spectrum*, Dimension d1, Dimension d2, const char* title );
+			Spectrum*, Dimension d1, Dimension d2, const char* title,
+			const SpinPoint& anchor = SpinPoint() );
 		static SpinTuple selectSpinTriple( QWidget*, const SpinRanking&, const SpinRanking&, 
-			const SpinRanking&,	const char* title );
+			const SpinRanking&,	const char* title, Spectrum* spec = 0 );
         static SpinTuple selectSpinQuadruple( QWidget*, const SpinRanking&, const SpinRanking&,
-			const SpinRanking&,	const SpinRanking&, const char* title );
+			const SpinRanking&,	const SpinRanking&, const char* title, Spectrum* spec = 0 );
 
 		static SpinPoint selectTuple( QWidget*, const SpinSpace::Result&, Dimension, 
 			const char* title );

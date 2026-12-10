@@ -1,9 +1,13 @@
 #include <QtTest/QtTest>
+#include <QAbstractButton>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDialog>
 #include <QFileInfo>
 #include <QImage>
+#include <QMessageBox>
 #include <QPainter>
+#include <QPushButton>
 #include <QScreen>
 #include <QTimer>
 #include <QWindow>
@@ -28,6 +32,7 @@
 #include <SpecView3/PlaneGrid.h>
 #include <SpecView3/SpinPointView3.h>
 #include <Dlg.h>
+#include <ProposeSpinDlg.h>
 #include <AidaApplication.h>
 
 void AidaApplication::save( Spec::Repository* rep, const char* path )
@@ -323,6 +328,7 @@ private slots:
     void test4dNcCcNnNoesyAndLiveUpdates();
     void testRealUbiquitin4dProject();
     void testBondedPairMatchingAndUnifiedDialog();
+    void testShowLinksPromptAndExistingLinkHighlight();
     void testWindowNormalGeometryAndUnmaximize();
     void testMovableDialogsAndPopups();
 };
@@ -1020,7 +1026,7 @@ void TestSpinLinksND::testBondedPairMatchingAndUnifiedDialog()
         }
     } );
     const Dlg::SpinTuple chosen = Dlg::selectSpinPair( scope, hits, spec4d, DimW, DimZ, "Select Matching Spins" );
-    QCOMPARE( observedCols, 6 );
+    QCOMPARE( observedCols, 7 );
     QCOMPARE( observedRows, 2 );
     QVERIFY( dialogHadNullTransientParent );
     QCOMPARE( int( chosen.size() ), 2 );
@@ -1052,6 +1058,264 @@ void TestSpinLinksND::testBondedPairMatchingAndUnifiedDialog()
     QCOMPARE( quad[ DimY ], cbVal );
     QCOMPARE( quad[ DimZ ], hd11Ile );
     QCOMPARE( quad[ DimW ], cd1Ile );
+
+    scope->close();
+}
+
+void TestSpinLinksND::testShowLinksPromptAndExistingLinkHighlight()
+{
+    Root::Ref<Repository> rep = new Repository();
+    populateStandardResidueLibrary( rep );
+
+    Root::Ref<SpectrumType> st4d = new SpectrumType( "4D NC-NOESY", 4 );
+    st4d->setColor( 0, AtomType::H1 );  st4d->setName( 0, "HN" );
+    st4d->setColor( 1, AtomType::N15 ); st4d->setName( 1, "NH" );
+    st4d->setColor( 2, AtomType::H1 );  st4d->setName( 2, "HC" );
+    st4d->setColor( 3, AtomType::C13 ); st4d->setName( 3, "C" );
+    SpectrumType::Procedure proc;
+    proc.push_back( makeStep( AtomType::N15, 0, 1, "NH" ) );
+    proc.push_back( makeStep( AtomType::H1, 1, 0, "HN" ) );
+    proc.push_back( makeStep( AtomType::H1, -1, 2, "HC" ) );
+    proc.push_back( makeStep( AtomType::C13, 1, 3, "C" ) );
+    QVERIFY( st4d->setProc( proc ) );
+    rep->addSpectrumType( st4d );
+
+    Root::Ref<Project> pro = new Project( rep, "ux_links_test" );
+    rep->addProject( pro );
+    pro->getMatcher()->setTol( AtomType::C13, 0.50 );
+    pro->getMatcher()->setTol( AtomType::H1, 0.05 );
+
+    Sequence* seq = pro->getSequence();
+    Residue* rIle13 = new Residue( 13, rep->findResidueType( "ILE" ), 13 );
+    Residue* rVal5  = new Residue( 5, rep->findResidueType( "VAL" ), 5 );
+    seq->addResidue( rVal5 );
+    seq->addResidue( rIle13 );
+
+    SpinBase* sb = pro->getSpins();
+    SpinSystem* sysIle13 = sb->addSystem( 13 );
+    SpinSystem* sysVal5  = sb->addSystem( 5 );
+    SpinSystem* sysFree  = sb->addSystem( 33 );
+    sb->assignSystem( sysIle13, rIle13 );
+    sb->assignSystem( sysVal5, rVal5 );
+
+    Spin* hn13  = addSysSpin( sb, sysIle13, AtomType::H1,  9.515, "H" );
+    Spin* n13   = addSysSpin( sb, sysIle13, AtomType::N15, 127.535, "N" );
+    Spin* cbVal = addSysSpin( sb, sysVal5,  AtomType::C13, 34.10, "CB" );
+    Spin* hbVal = addSysSpin( sb, sysVal5,  AtomType::H1,  1.905, "HB" );
+    Spin* cFree = addSysSpin( sb, sysFree,  AtomType::C13, 34.35, 0 );
+    Spin* hFree = addSysSpin( sb, sysFree,  AtomType::H1,  1.930, 0 );
+
+    // Pre-create spin link H(I13) <-> HB(V5) so V5 is already linked, while sysFree is free!
+    sb->link( hn13, hbVal );
+
+    SpectrumPeer* spec4d = addDummySpec( pro, st4d, "4D nC-NOESY",
+        { { 11.0, 6.0 }, { 135.0, 100.0 }, { 4.0, -1.0 }, { 40.0, 5.0 } } );
+
+    Root::Ref<SpinPointSpace> space = new SpinPointSpace(
+        sb, rep->getTypes(), false, true, true, false );
+    space->setSpec( spec4d );
+    Root::Ref<SpinPointSpace> holdSpace = new SpinPointSpace(
+        sb, rep->getTypes(), false, true, true, false );
+    QVERIFY( !space->showLinks() );
+    QVERIFY( !holdSpace->showLinks() );
+
+    GenericScope* scope = new GenericScope();
+    scope->show();
+
+    // 1) Dlg::ensureSpinLinksVisible: clicking "No" leaves showLinks() OFF and returns false
+    bool sawPromptText = false;
+    QTimer::singleShot( 0, [&]() {
+        QMessageBox* mb = qobject_cast<QMessageBox*>( QApplication::activeModalWidget() );
+        if( mb )
+        {
+            sawPromptText = mb->text().contains( "intra-residue" ) &&
+                            mb->text().contains( "Show Spin Links" );
+            for( QAbstractButton* b : mb->buttons() )
+            {
+                if( b->text() == "No" )
+                {
+                    b->click();
+                    return;
+                }
+            }
+            mb->reject();
+        }
+    } );
+    QVERIFY( !Dlg::ensureSpinLinksVisible( scope, space, holdSpace, "Propose Spins" ) );
+    QVERIFY( sawPromptText );
+    QVERIFY( !space->showLinks() );
+    QVERIFY( !holdSpace->showLinks() );
+
+    // 2) Clicking "Yes (Recommended)" turns showLinks() ON for both spaces and returns true
+    bool yesWasDefault = false;
+    QTimer::singleShot( 0, [&]() {
+        QMessageBox* mb = qobject_cast<QMessageBox*>( QApplication::activeModalWidget() );
+        if( mb )
+        {
+            yesWasDefault = ( mb->defaultButton() != 0 &&
+                              mb->defaultButton()->text().contains( "Yes (Recommended)" ) );
+            if( mb->defaultButton() )
+                mb->defaultButton()->click();
+            else
+                mb->accept();
+        }
+    } );
+    QVERIFY( Dlg::ensureSpinLinksVisible( scope, space, holdSpace, "Propose Spins" ) );
+    QVERIFY( yesWasDefault );
+    QVERIFY( space->showLinks() );
+    QVERIFY( holdSpace->showLinks() );
+
+    // Subsequent call when showLinks() is already true returns true immediately without modal prompt
+    QVERIFY( Dlg::ensureSpinLinksVisible( scope, space, holdSpace, "Propose Spins" ) );
+
+    // 3) Unified 4D bonded-pair dialog with anchor (H I13, N I13):
+    //    Row 0 (VAL 5 CB/HB) is already linked -> pale pink, "Already linked", black dot, non-selectable!
+    //    Row 1 (sysFree) is pre-selected; "Only free" checkbox hides Row 0!
+    SpinPoint anchor;
+    anchor[ DimX ] = hn13;
+    anchor[ DimY ] = n13;
+    const SpinMatcher::PairResult pairs = pro->getMatcher()->findMatchingSpinPairs(
+        sb, spec4d, DimW, 34.08, DimZ, 1.90 );
+    QCOMPARE( int( pairs.size() ), 2 );
+    QCOMPARE( pairs[ 0 ].d_first, cbVal );
+    QCOMPARE( pairs[ 1 ].d_first, cFree );
+
+    bool row0NonSelectable = false;
+    bool row0PalePink = false;
+    bool row0HasStatusAndDot = false;
+    bool row0BlockedFromSelect = false;
+    bool onlyFreeHidRow0 = false;
+    bool sortKeptRow0Hidden = false;
+    bool uncheckRestoredRow0 = false;
+
+    QTimer::singleShot( 0, [&]() {
+        QDialog* activeDlg = qobject_cast<QDialog*>( QApplication::activeModalWidget() );
+        if( !activeDlg )
+            return;
+        Gui::ListView* lv = activeDlg->findChild<Gui::ListView*>();
+        QCheckBox* cb = activeDlg->findChild<QCheckBox*>();
+        if( lv && cb && lv->count() == 2 )
+        {
+            Gui::ListViewItem* r0 = lv->child( 0 );
+            Gui::ListViewItem* r1 = lv->child( 1 );
+            row0NonSelectable = ( !r0->isSelectable() && r1->isSelectable() );
+            row0PalePink = ( r0->background( 0 ).value<QColor>() == Dlg::linkedRowBackground() &&
+                             r0->background( 6 ).value<QColor>() == Dlg::linkedRowBackground() );
+            row0HasStatusAndDot = ( r0->text( 6 ) == "Already linked" &&
+                                    !r0->pixmap( 6 ).value<QPixmap>().isNull() &&
+                                    r1->text( 6 ).isEmpty() );
+
+            // Attempting to select linked row 0 must fail; row 1 remains selected:
+            r0->setSelected( true );
+            row0BlockedFromSelect = ( lv->selectedItem() == r1 );
+
+            // Toggle "Only free" ON -> row 0 hidden, row 1 visible & selected
+            cb->setChecked( true );
+            onlyFreeHidRow0 = ( lv->isRowHidden( 0, QModelIndex() ) &&
+                                !lv->isRowHidden( 1, QModelIndex() ) &&
+                                lv->selectedItem() == r1 );
+
+            // Re-sort by column 1 while "Only free" is ON -> linked row stays hidden!
+            lv->setSorting( 1, true );
+            int hiddenCount = 0;
+            for( int k = 0; k < lv->count(); ++k )
+                if( lv->isRowHidden( k, QModelIndex() ) )
+                    ++hiddenCount;
+            sortKeptRow0Hidden = ( hiddenCount == 1 );
+
+            // Toggle "Only free" OFF -> all rows visible again
+            cb->setChecked( false );
+            uncheckRestoredRow0 = ( !lv->isRowHidden( 0, QModelIndex() ) &&
+                                    !lv->isRowHidden( 1, QModelIndex() ) );
+        }
+        activeDlg->accept();
+    } );
+    const Dlg::SpinTuple chosenPair = Dlg::selectSpinPair(
+        scope, pairs, spec4d, DimW, DimZ, "Select Matching Spins", anchor );
+    QVERIFY( row0NonSelectable );
+    QVERIFY( row0PalePink );
+    QVERIFY( row0HasStatusAndDot );
+    QVERIFY( row0BlockedFromSelect );
+    QVERIFY( onlyFreeHidRow0 );
+    QVERIFY( sortKeptRow0Hidden );
+    QVERIFY( uncheckRestoredRow0 );
+    QCOMPARE( int( chosenPair.size() ), 2 );
+    QCOMPARE( chosenPair[ DimX ], cFree );
+    QCOMPARE( chosenPair[ DimY ], hFree );
+
+    // 4) If ALL candidates are already linked, OK button must be disabled!
+    sb->link( hn13, hFree );
+    bool okDisabledWhenAllLinked = false;
+    QTimer::singleShot( 0, [&]() {
+        QDialog* activeDlg = qobject_cast<QDialog*>( QApplication::activeModalWidget() );
+        if( activeDlg )
+        {
+            for( QPushButton* btn : activeDlg->findChildren<QPushButton*>() )
+            {
+                if( btn->text().contains( "OK" ) )
+                    okDisabledWhenAllLinked = !btn->isEnabled();
+            }
+            activeDlg->reject();
+        }
+    } );
+    const Dlg::SpinTuple noneChosen = Dlg::selectSpinPair(
+        scope, pairs, spec4d, DimW, DimZ, "Select Matching Spins", anchor );
+    QVERIFY( okDisabledWhenAllLinked );
+    QVERIFY( noneChosen.empty() );
+    sb->unlink( hn13, hFree );
+
+    // 5) ProposeSpinDlg with setLinkSpin(hn13): hbVal is already linked, hFree is free & pre-selected
+    ProposeSpinDlg propDlg( scope, pro, AtomType::H1, 1.91, spec4d, "Select Partner" );
+    propDlg.setLinkSpin( hn13 );
+    bool propHighlightedAndFiltered = false;
+    QTimer::singleShot( 0, [&]() {
+        Gui::ListView* lv = propDlg.getList();
+        QCheckBox* cb = propDlg.findChild<QCheckBox*>();
+        if( lv && cb && lv->columns() == 5 && lv->count() >= 2 )
+        {
+            Gui::ListViewItem* r0 = lv->child( 0 );
+            Gui::ListViewItem* r1 = lv->child( 1 );
+            const bool initOk = ( !r0->isSelectable() &&
+                                  r0->text( 4 ) == "Already linked" &&
+                                  r0->background( 0 ).value<QColor>() == Dlg::linkedRowBackground() &&
+                                  lv->selectedItem() == r1 );
+            cb->setChecked( true );
+            propHighlightedAndFiltered = ( initOk && lv->isRowHidden( 0, QModelIndex() ) &&
+                                           lv->selectedItem() == r1 );
+        }
+        propDlg.accept();
+    } );
+    QVERIFY( propDlg.exec() );
+    QVERIFY( propHighlightedAndFiltered );
+    QCOMPARE( propDlg.getSpin(), hFree );
+
+    // 6) 2-list Dlg::selectSpinPair (2D NOESY Plane): selecting hn13 on X marks hbVal as linked on Y and pre-selects hFree
+    Dlg::SpinRanking lhs( 1 ), rhs( 2 );
+    lhs[ 0 ] = std::make_pair( hn13, 0.95f );
+    rhs[ 0 ] = std::make_pair( hbVal, 0.92f );
+    rhs[ 1 ] = std::make_pair( hFree, 0.70f );
+    bool twoListMarkedY0Linked = false;
+    QTimer::singleShot( 0, [&]() {
+        QDialog* activeDlg = qobject_cast<QDialog*>( QApplication::activeModalWidget() );
+        if( activeDlg )
+        {
+            const QList<Gui::ListView*> lvs = activeDlg->findChildren<Gui::ListView*>();
+            if( lvs.size() == 2 && lvs[ 1 ]->count() == 2 )
+            {
+                Gui::ListViewItem* y0 = lvs[ 1 ]->child( 0 );
+                Gui::ListViewItem* y1 = lvs[ 1 ]->child( 1 );
+                twoListMarkedY0Linked = ( !y0->isSelectable() &&
+                                          y0->text( 4 ) == "Already linked" &&
+                                          lvs[ 1 ]->selectedItem() == y1 );
+            }
+            activeDlg->accept();
+        }
+    } );
+    const Dlg::SpinTuple twoListRes = Dlg::selectSpinPair( scope, lhs, rhs, "Select 2D NOESY" );
+    QVERIFY( twoListMarkedY0Linked );
+    QCOMPARE( int( twoListRes.size() ), 2 );
+    QCOMPARE( twoListRes[ DimX ], hn13 );
+    QCOMPARE( twoListRes[ DimY ], hFree );
 
     scope->close();
 }

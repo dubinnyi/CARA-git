@@ -20,7 +20,9 @@
 #include <Spec/Project.h>
 #include <Gui/ListView.h>
 
+class QCheckBox;
 class QComboBox;
+class QPushButton;
 
 class ProposeSpinDlg : public QDialog
 {
@@ -28,6 +30,7 @@ class ProposeSpinDlg : public QDialog
 public:
 	ProposeSpinDlg( QWidget* parent, Spec::Project*, Spec::AtomType, Spec::PPM,
 		Spec::Spectrum* = 0,const QString& title = "" );
+	~ProposeSpinDlg() override { d_inSync = true; }
 	int exec() override;
 	Spec::Spin* getSpin() const;
 	Spec::PPM getShift() const { return d_shift; }
@@ -37,9 +40,15 @@ public:
 	Gui::ListView* getList() const { return d_lv; }
 	void setAnchor( Spec::Dimension, Spec::Spin* );
 	Spec::Spin* getAnchor(Spec::Dimension d) const { return d_spins[d]; }
+	void setLinkSpin( Spec::Spin* );
+	Spec::Spin* getLinkSpin() const { return d_linkSpin; }
+	bool isSpinLinked( Spec::Spin* ) const;
 	void enableOkHook() { d_okHook = true; }
 private slots:
 	void currentIndexChanged( int );
+	void applyFilterAndSelection();
+	void updateOkState();
+	void handleAccept();
 private:
 	void runSpinFilter( bool okHook );
 
@@ -48,9 +57,14 @@ private:
 	Spec::AtomType d_atom;
 	Spec::PPM d_shift;
 	Spec::SpinPoint d_spins;
+	Root::ExRef<Spec::Spin> d_linkSpin;
 	Gui::ListView* d_lv;
 	QComboBox* d_cbo;
+	QCheckBox* d_onlyFree;
+	QPushButton* d_okBtn;
 	bool d_okHook;
+	bool d_hasStatusCol;
+	bool d_inSync;
 };
 
 #endif
