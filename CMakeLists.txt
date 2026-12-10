@@ -894,7 +894,6 @@ set(CARA_APP_FILES
     CARA/SingleAlignmentView.cpp
     CARA/StripListGadget.cpp
     CARA/AidaApplication.cpp
-    CARA/mainAida.cpp
     CARA/AidaCentral.cpp
     CARA/AidaCentralAgent.cpp
     CARA/LabelingSchemeView.cpp
@@ -941,6 +940,9 @@ set(CARA_APP_FILES
     CARA/PolyScope3.cpp
 )
 
+add_library(cara_app OBJECT ${CARA_APP_FILES})
+target_link_libraries(cara_app PRIVATE cara_common)
+
 set(CARA_PLATFORM_FILES "")
 if(WIN32)
     list(APPEND CARA_PLATFORM_FILES CARA/Cara2.rc)
@@ -953,9 +955,10 @@ endif()
 add_executable(CARA
     WIN32
     MACOSX_BUNDLE
-    ${CARA_APP_FILES}
+    CARA/mainAida.cpp
     ${CARA_PLATFORM_FILES}
     CARA/Cara2.qrc
+    $<TARGET_OBJECTS:cara_app>
     $<TARGET_OBJECTS:cara_thirdparty>
     $<TARGET_OBJECTS:naf_core>
     $<TARGET_OBJECTS:naf_gui>
@@ -990,4 +993,16 @@ if(CARA_BUILD_TESTS)
     )
     target_link_libraries(test_spin_links_nd PRIVATE cara_common Qt6::Test)
     add_test(NAME test_spin_links_nd COMMAND test_spin_links_nd)
+
+    add_executable(test_scope_perf
+        tests/test_scope_perf.cpp
+        CARA/Cara2.qrc
+        $<TARGET_OBJECTS:cara_app>
+        $<TARGET_OBJECTS:cara_thirdparty>
+        $<TARGET_OBJECTS:naf_core>
+        $<TARGET_OBJECTS:naf_gui>
+        $<TARGET_OBJECTS:naf_script>
+    )
+    target_link_libraries(test_scope_perf PRIVATE cara_common Qt6::Test)
+    add_test(NAME test_scope_perf COMMAND test_scope_perf)
 endif()
