@@ -2,10 +2,16 @@
   <strong>English</strong> | <a href="README.ru.md">Русский</a>
 </p>
 
-# CARA — Refactored & Fine-Tuned 64-bit Fork (Qt 6 / CMake / C++17)
+# CARA (Qt 6 Edition) — Refactored & Fine-Tuned 64-bit Port (Qt 6 / CMake / C++17)
 
-> **Note:** The source code of this CARA fork was refactored and fine-tuned with **Gemini 4 Neon (High)**.
-> For pre-built binaries of this fork, use the **GitHub Releases** links below (the links inside the original authors' README at the bottom point to legacy 32-bit Qt 4 builds on `cara.nmr.ch`).
+This repository provides a native 64-bit **Qt 6 / CMake / C++17** port and fine-tuned community edition of **CARA** (*Computer Aided Resonance Assignment*) for modern **Linux (`x86_64`)**, **macOS (`arm64` Apple Silicon & `x86_64` Intel)**, and **Windows (`x86_64`)**, with high-speed 2D/3D/4D spectrum I/O, statistical noise floor calibration, and 4D NOESY assignment workflow improvements.
+
+- **Original Author & Upstream Repositories:** CARA and its underlying NMR Application Framework (NAF) were created by **Rochus Keller** (ETH Zürich, GPLv2/GPLv3):
+  - Upstream CARA application: [github.com/rochus-keller/CARA](https://github.com/rochus-keller/CARA)
+  - Upstream NAF library: [github.com/rochus-keller/NAF](https://github.com/rochus-keller/NAF)
+  - Official CARA documentation & archive: http://cara.nmr.ch
+- **Academic Citation:** If you use CARA in scientific research, please cite Rochus Keller's original work: *R. L. J. Keller, "The Computer Aided Resonance Assignment Tutorial", CANTINA Verlag, 2004 (ISBN 3-88567-088-8); PhD Dissertation No. 15947, ETH Zürich, 2005.*
+- **Compatibility & Versioning:** `.cara` repository files remain **100% compatible** with upstream CARA `1.9.x` / `2.0` builds. Releases of this Qt 6 edition use `v1.9.1.6-qt6.*` tags and are published via **GitHub Releases** below (links inside the archived original README at the bottom point to legacy 32-bit Qt 4 builds).
 
 ## Downloads (GitHub Releases)
 
